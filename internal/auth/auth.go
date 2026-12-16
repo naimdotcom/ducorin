@@ -205,3 +205,14 @@ func (auth *Auth) startSession(writer http.ResponseWriter, request *http.Request
 func clearSessionCookie(writer http.ResponseWriter) {
 	http.SetCookie(writer, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
+
+// LoginSessionID returns the id of the visitor's login; ok is false without one (the Mac itself needs none).
+func (auth *Auth) LoginSessionID(request *http.Request) (int64, bool) {
+	session, ok := auth.currentSession(request)
+	return session.ID, ok
+}
+
+// ValidLoginsUsedAfter is the cutoff: a login last used before it has expired.
+func (auth *Auth) ValidLoginsUsedAfter() time.Time {
+	return auth.now().Add(-sessionIdleLimit)
+}

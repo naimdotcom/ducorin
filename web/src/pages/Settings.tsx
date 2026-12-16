@@ -2,6 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { apiDelete, apiPost, errorMessage, useApi } from '../api'
 import { Link } from 'wouter'
 import { formatAgo, formatDate, formatDuration } from '../format'
+import Appearance from '../settings/Appearance'
+import ClaudeCode from '../settings/ClaudeCode'
+import Notifications from '../settings/Notifications'
+import type { ThemeChoice } from '../theme'
 
 type Session = {
   id: number
@@ -15,13 +19,22 @@ type Session = {
 
 const minimumPasswordLength = 10
 
-export default function Settings({ local, onSignedOut }: { local: boolean; onSignedOut: () => void }) {
+type SettingsProps = {
+  local: boolean
+  onSignedOut: () => void
+  theme: [ThemeChoice, (choice: ThemeChoice) => void]
+}
+
+export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
   return (
     <main className="page">
       <Link className="link-button back-link" href="/">
         ← Projects
       </Link>
       <h1>Settings</h1>
+      <Notifications local={local} />
+      <ClaudeCode local={local} />
+      <Appearance theme={theme} />
       <Sessions onSignedOut={onSignedOut} />
       <ChangePassword local={local} />
       <Authenticator local={local} />

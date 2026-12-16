@@ -1,46 +1,76 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiGet, errorMessage } from './api'
-import type { SessionChange, TranscriptItem, TranscriptPage } from './types'
+import { apiGet, errorMessage, useApi } from './api'
+import type { Attention, SessionChange, TranscriptItem, TranscriptPage } from './types'
 
-type Listener = (change: SessionChange) => void
+// resync means events may have been missed (the stream was closed or dropped): re-read everything shown.
+type LiveEvent = { kind: 'change'; change: SessionChange } | { kind: 'attention' } | { kind: 'resync' }
+type Listener = (event: LiveEvent) => void
 
-// One EventSource for the whole app, opened while anything listens. The browser reconnects it by itself.
+// One EventSource for the whole app, open while anything listens and the page is visible.
 const listeners = new Set<Listener>()
 let source: EventSource | null = null
 
+function emit(event: LiveEvent) {
+  listeners.forEach((listener) => listener(event))
+}
+
+function connect() {
+  source?.close()
+  source = new EventSource('/api/events')
+  // Every (re)connection may have missed events, the first one included (it races the first fetch).
+  source.onopen = () => emit({ kind: 'resync' })
+  source.onmessage = (event) => emit({ kind: 'change', change: JSON.parse(event.data) as SessionChange })
+  source.addEventListener('attention', () => emit({ kind: 'attention' }))
+}
+
+function disconnect() {
+  source?.close()
+  source = null
+}
+
+// A locked phone freezes the page and its connection can die without an error. So the stream closes when
+// the page is hidden and opens fresh when it is shown again, and that reconnection catches everything up.
+function followPageVisibility() {
+  if (document.visibilityState === 'visible' && listeners.size > 0) connect()
+  else disconnect()
+}
+document.addEventListener('visibilitychange', followPageVisibility)
+window.addEventListener('online', followPageVisibility)
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) followPageVisibility()
+})
+
 function subscribe(listener: Listener): () => void {
   listeners.add(listener)
-  if (!source) {
-    source = new EventSource('/api/events')
-    source.onmessage = (event) => {
-      const change = JSON.parse(event.data) as SessionChange
-      listeners.forEach((each) => each(change))
-    }
-  }
+  if (!source && document.visibilityState === 'visible') connect()
   return () => {
     listeners.delete(listener)
-    if (listeners.size === 0 && source) {
-      source.close()
-      source = null
-    }
+    if (listeners.size === 0) disconnect()
   }
 }
 
-// useLiveChanges calls onChange for every session file change that matches the filter.
-export function useLiveChanges(onChange: Listener, filter?: (change: SessionChange) => boolean) {
-  const onChangeRef = useRef(onChange)
-  const filterRef = useRef(filter)
+function useLiveEvents(onEvent: Listener) {
+  const onEventRef = useRef(onEvent)
   useEffect(() => {
-    onChangeRef.current = onChange
-    filterRef.current = filter
+    onEventRef.current = onEvent
   })
-  useEffect(
-    () =>
-      subscribe((change) => {
-        if (!filterRef.current || filterRef.current(change)) onChangeRef.current(change)
-      }),
-    [],
-  )
+  useEffect(() => subscribe((event) => onEventRef.current(event)), [])
+}
+
+// useLiveChanges calls onChange when a session file matching the filter changes, and after reconnecting.
+export function useLiveChanges(onChange: () => void, filter?: (change: SessionChange) => boolean) {
+  useLiveEvents((event) => {
+    if (event.kind === 'resync' || (event.kind === 'change' && (!filter || filter(event.change)))) onChange()
+  })
+}
+
+// useAttention is the list of permission requests waiting for an answer and what each session is doing.
+export function useAttention() {
+  const attention = useApi<Attention>('/api/attention')
+  useLiveEvents((event) => {
+    if (event.kind === 'attention' || event.kind === 'resync') attention.reload()
+  })
+  return attention
 }
 
 type TranscriptState = { key: string; items: TranscriptItem[]; complete: boolean; error?: string }
@@ -87,8 +117,8 @@ export function useTranscript(project: string, session: string) {
     }
 
     pull()
-    const unsubscribe = subscribe((change) => {
-      if (change.project === project && change.session === session) pull()
+    const unsubscribe = subscribe((event) => {
+      if (event.kind === 'resync' || (event.kind === 'change' && event.change.project === project && event.change.session === session)) pull()
     })
     return () => {
       controller.abort()

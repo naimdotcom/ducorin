@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"tether/internal/hooks"
 	"tether/internal/sessions"
 )
 
@@ -21,6 +22,7 @@ const eventsHeartbeat = 25 * time.Second
 type sessionsAPI struct {
 	library *sessions.Library
 	watcher *sessions.Watcher
+	hub     *hooks.Hub
 }
 
 func (api *sessionsAPI) register(mux *http.ServeMux) {
@@ -91,6 +93,8 @@ func (api *sessionsAPI) handleEvents(writer http.ResponseWriter, request *http.R
 
 	changes, stop := api.watcher.Subscribe()
 	defer stop()
+	attention, stopAttention := api.hub.Subscribe()
+	defer stopAttention()
 	heartbeat := time.NewTicker(eventsHeartbeat)
 	defer heartbeat.Stop()
 	for {
@@ -102,6 +106,9 @@ func (api *sessionsAPI) handleEvents(writer http.ResponseWriter, request *http.R
 		case change := <-changes:
 			encoded, _ := json.Marshal(change)
 			fmt.Fprintf(writer, "data: %s\n\n", encoded)
+		case <-attention:
+			// Only a signal: the page fetches /api/attention itself, so it always reads the latest state.
+			fmt.Fprint(writer, "event: attention\ndata: {}\n\n")
 		}
 		flusher.Flush()
 	}
@@ -137,6 +144,21 @@ func writeAPIError(writer http.ResponseWriter, err error) {
 	} else {
 		log.Printf("api error: %v", err)
 	}
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+	json.NewEncoder(writer).Encode(map[string]string{"error": message})
+}
+
+func readJSON(writer http.ResponseWriter, request *http.Request, target any, limit int64) bool {
+	request.Body = http.MaxBytesReader(writer, request.Body, limit)
+	if err := json.NewDecoder(request.Body).Decode(target); err != nil {
+		writeMessage(writer, http.StatusBadRequest, "invalid request body")
+		return false
+	}
+	return true
+}
+
+func writeMessage(writer http.ResponseWriter, status int, message string) {
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(status)
 	json.NewEncoder(writer).Encode(map[string]string{"error": message})

@@ -1,4 +1,4 @@
-/* Chat view: dark editor-style theme written for Tether. */
+/* Chat view. Colors come from themes.css. */
 
 .chat-page {
   padding-top: 0;
@@ -14,7 +14,7 @@
   gap: 8px;
   padding: 10px 0;
   background: var(--background);
-  border-bottom: 1px solid #2d2d2d;
+  border-bottom: 1px solid var(--border);
 }
 
 .chat-header .back-link {
@@ -47,9 +47,9 @@
   gap: 6px;
   margin-top: 10px;
   padding: 10px 12px;
-  border: 1px solid #3c3c3c;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: #252526;
+  background: var(--surface);
 }
 
 .user-text {
@@ -70,7 +70,7 @@
 .user-command {
   align-self: flex-start;
   font-family: ui-monospace, Menlo, monospace;
-  color: #dcdcaa;
+  color: var(--command);
 }
 
 .chip {
@@ -82,7 +82,7 @@
 .chip summary {
   display: inline-block;
   padding: 1px 8px;
-  border: 1px solid #3c3c3c;
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
   cursor: pointer;
   list-style: none;
@@ -128,13 +128,13 @@
 }
 
 .markdown a {
-  color: #4fc1ff;
+  color: var(--link);
 }
 
 .markdown code {
   padding: 1px 4px;
   border-radius: 3px;
-  background: #2d2d2d;
+  background: var(--inline-code);
   font-family: ui-monospace, Menlo, monospace;
   font-size: 0.92em;
 }
@@ -143,7 +143,7 @@
   margin: 0 0 8px;
   padding: 10px;
   border-radius: 6px;
-  background: #181818;
+  background: var(--code-background);
   overflow-x: auto;
 }
 
@@ -162,13 +162,13 @@
 .markdown th,
 .markdown td {
   padding: 4px 8px;
-  border: 1px solid #3c3c3c;
+  border: 1px solid var(--border-strong);
 }
 
 .markdown blockquote {
   margin: 0 0 8px;
   padding-left: 10px;
-  border-left: 3px solid #3c3c3c;
+  border-left: 3px solid var(--border-strong);
   color: var(--muted);
 }
 
@@ -191,9 +191,9 @@
 
 /* Tool calls */
 .tool-call {
-  border: 1px solid #2d2d2d;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: #1b1b1b;
+  background: var(--tool-background);
   font-size: 13px;
 }
 
@@ -227,7 +227,7 @@
 }
 
 .tool-dot-running {
-  background: #cca700;
+  background: var(--warning);
 }
 
 .tool-title {
@@ -253,11 +253,11 @@
 }
 
 .added-count {
-  color: #73c991;
+  color: var(--diff-added-text);
 }
 
 .removed-count {
-  color: #f48771;
+  color: var(--diff-removed-text);
 }
 
 .tool-body {
@@ -265,7 +265,7 @@
 }
 
 .tool-error {
-  border-color: #5a1d1d;
+  border-color: var(--error-border);
 }
 
 .tool-question {
@@ -278,7 +278,7 @@
   max-height: 360px;
   overflow: auto;
   border-radius: 4px;
-  background: #141414;
+  background: var(--code-background);
   font-family: ui-monospace, Menlo, monospace;
   font-size: 12px;
   white-space: pre-wrap;
@@ -286,7 +286,7 @@
 }
 
 .command {
-  color: #dcdcaa;
+  color: var(--command);
 }
 
 .output-error {
@@ -311,7 +311,7 @@
 }
 
 .todo-in_progress .todo-icon {
-  color: #cca700;
+  color: var(--warning);
 }
 
 /* Diffs */
@@ -319,7 +319,7 @@
   max-height: 480px;
   overflow: auto;
   border-radius: 4px;
-  background: #141414;
+  background: var(--code-background);
   font-family: ui-monospace, Menlo, monospace;
   font-size: 12px;
 }
@@ -334,7 +334,7 @@
 .diff-number {
   padding-right: 6px;
   text-align: right;
-  color: #5a5a5a;
+  color: var(--faint);
   user-select: none;
 }
 
@@ -344,38 +344,38 @@
 }
 
 .diff-added {
-  background: rgba(46, 160, 67, 0.18);
+  background: var(--diff-added);
 }
 
 .diff-added .diff-marker {
-  color: #73c991;
+  color: var(--diff-added-text);
 }
 
 .diff-removed {
-  background: rgba(248, 81, 73, 0.18);
+  background: var(--diff-removed);
 }
 
 .diff-removed .diff-marker {
-  color: #f48771;
+  color: var(--diff-removed-text);
 }
 
 .diff-gap {
   padding: 2px 0;
   text-align: center;
-  color: #5a5a5a;
+  color: var(--faint);
 }
 
 /* Notes */
 .system-note {
   padding: 6px 10px;
-  border-left: 3px solid #3c3c3c;
+  border-left: 3px solid var(--border-strong);
   color: var(--muted);
   font-size: 13px;
   white-space: pre-wrap;
 }
 
 .system-warning {
-  border-color: #cca700;
+  border-color: var(--warning);
 }
 
 .system-error {
@@ -396,7 +396,7 @@
 .divider::after {
   content: '';
   flex: 1;
-  border-top: 1px solid #3c3c3c;
+  border-top: 1px solid var(--border-strong);
 }
 
 .raw-item {
@@ -415,53 +415,53 @@
 .hljs-keyword,
 .hljs-literal,
 .hljs-built_in {
-  color: #569cd6;
+  color: var(--syntax-keyword);
 }
 
 .hljs-string,
 .hljs-template-string {
-  color: #ce9178;
+  color: var(--syntax-string);
 }
 
 .hljs-number {
-  color: #b5cea8;
+  color: var(--syntax-number);
 }
 
 .hljs-comment {
-  color: #6a9955;
+  color: var(--syntax-comment);
   font-style: italic;
 }
 
 .hljs-title,
 .hljs-title.function_ {
-  color: #dcdcaa;
+  color: var(--syntax-function);
 }
 
 .hljs-type,
 .hljs-title.class_ {
-  color: #4ec9b0;
+  color: var(--syntax-type);
 }
 
 .hljs-attr,
 .hljs-variable,
 .hljs-params,
 .hljs-property {
-  color: #9cdcfe;
+  color: var(--syntax-variable);
 }
 
 .hljs-tag,
 .hljs-name {
-  color: #569cd6;
+  color: var(--syntax-keyword);
 }
 
 .hljs-meta {
-  color: #c586c0;
+  color: var(--syntax-meta);
 }
 
 .hljs-addition {
-  color: #73c991;
+  color: var(--diff-added-text);
 }
 
 .hljs-deletion {
-  color: #f48771;
+  color: var(--diff-removed-text);
 }

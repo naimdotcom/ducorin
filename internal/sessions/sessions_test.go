@@ -119,3 +119,24 @@ func TestSessionPathRefusesEscapes(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionKey(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "projects")
+	library := NewLibrary(root)
+	project, session, ok := library.SessionKey(filepath.Join(root, "-Users-me-app", "abc-123.jsonl"))
+	if !ok || project != "-Users-me-app" || session != "abc-123" {
+		t.Errorf("got %q %q %v", project, session, ok)
+	}
+	for _, path := range []string{
+		filepath.Join(root, "..", "x", "abc.jsonl"),
+		filepath.Join(root, "p", "abc", "subagents", "agent.jsonl"),
+		filepath.Join(root, "p", "abc.txt"),
+		filepath.Join(root, "abc.jsonl"),
+		"/etc/passwd",
+		"",
+	} {
+		if _, _, ok := library.SessionKey(path); ok {
+			t.Errorf("%q accepted", path)
+		}
+	}
+}

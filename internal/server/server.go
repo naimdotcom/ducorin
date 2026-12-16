@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io/fs"
 	"log"
@@ -15,14 +16,17 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"tether/internal/auth"
+	"tether/internal/hooks"
 	"tether/internal/network"
+	"tether/internal/notify"
 	"tether/internal/sessions"
 )
 
 // Server serves the same handler on localhost and, when connected, on the Tailscale address.
 type Server struct {
-	port    int
-	handler http.Handler
+	port         int
+	handler      http.Handler
+	certificates *network.Certificates
 
 	mutex         sync.Mutex
 	running       bool
@@ -30,16 +34,29 @@ type Server struct {
 	tailscaleHost string
 }
 
-func New(ui fs.FS, port int, authenticator *auth.Auth, library *sessions.Library, watcher *sessions.Watcher) *Server {
-	server := &Server{port: port, listeners: map[string]*http.Server{}}
+// Services are the parts of the app the HTTP API exposes.
+type Services struct {
+	Auth               *auth.Auth
+	Library            *sessions.Library
+	Watcher            *sessions.Watcher
+	Hub                *hooks.Hub
+	Notifier           *notify.Notifier
+	Certificates       *network.Certificates
+	ClaudeSettingsPath string
+}
+
+func New(ui fs.FS, port int, services Services) *Server {
+	server := &Server{port: port, certificates: services.Certificates, listeners: map[string]*http.Server{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	mux.HandleFunc("GET /api/connect", server.handleConnect)
 	mux.HandleFunc("GET /api/connect/qr.png", server.handleConnectQR)
-	authenticator.RegisterRoutes(mux)
-	(&sessionsAPI{library: library, watcher: watcher}).register(mux)
+	services.Auth.RegisterRoutes(mux)
+	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub}).register(mux)
+	(&hooksAPI{hub: services.Hub, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
+	(&notifyAPI{notifier: services.Notifier, auth: services.Auth, certificates: services.Certificates}).register(mux)
 	mux.Handle("/", spaHandler(ui))
-	server.handler = server.requireKnownHost(authenticator.Middleware(mux))
+	server.handler = server.requireKnownHost(services.Auth.Middleware(mux))
 	return server
 }
 
@@ -51,11 +68,19 @@ func (server *Server) requireKnownHost(next http.Handler) http.Handler {
 		if err != nil {
 			host = request.Host
 		}
+		domain := server.certificates.Domain()
 		server.mutex.Lock()
-		known := host == "127.0.0.1" || host == "localhost" || (host != "" && host == server.tailscaleHost)
+		tailscaleHost := server.tailscaleHost
 		server.mutex.Unlock()
-		if !known {
+		onTailscale := tailscaleHost != "" && (host == tailscaleHost || (domain != "" && host == domain))
+		if host != "127.0.0.1" && host != "localhost" && !onTailscale {
 			http.Error(writer, "unknown host", http.StatusMisdirectedRequest)
+			return
+		}
+		// Once Tailscale has issued a certificate, the phone uses HTTPS only: notifications and secure cookies need it.
+		if onTailscale && request.TLS == nil && domain != "" {
+			target := fmt.Sprintf("https://%s:%d%s", domain, server.port, request.URL.RequestURI())
+			http.Redirect(writer, request, target, http.StatusPermanentRedirect)
 			return
 		}
 		next.ServeHTTP(writer, request)
@@ -67,11 +92,16 @@ func (server *Server) LocalURL() string {
 }
 
 // PhoneURL is the address a phone on the same tailnet opens, or "" when Tailscale is not connected.
+// It is the HTTPS *.ts.net name when Tailscale has issued a certificate, else the plain Tailscale IP.
 func (server *Server) PhoneURL() string {
+	domain := server.certificates.Domain()
 	server.mutex.Lock()
 	defer server.mutex.Unlock()
 	if server.tailscaleHost == "" {
 		return ""
+	}
+	if domain != "" {
+		return fmt.Sprintf("https://%s:%d", domain, server.port)
 	}
 	return fmt.Sprintf("http://%s:%d", server.tailscaleHost, server.port)
 }
@@ -89,11 +119,12 @@ func (server *Server) Start() error {
 	if server.running {
 		return nil
 	}
-	if err := server.listen("127.0.0.1"); err != nil {
+	if err := server.listen("127.0.0.1", false); err != nil {
 		return err
 	}
 	server.running = true
 	server.syncTailscaleLocked()
+	go server.certificates.Refresh()
 	return nil
 }
 
@@ -113,8 +144,10 @@ func (server *Server) Stop() {
 	}
 }
 
-// SyncTailscale follows the Tailscale address as it appears, changes or disappears.
+// SyncTailscale follows the Tailscale address as it appears, changes or disappears, and keeps the
+// HTTPS certificate current (in the background: getting one can take half a minute).
 func (server *Server) SyncTailscale() {
+	go server.certificates.Refresh()
 	server.mutex.Lock()
 	defer server.mutex.Unlock()
 	if server.running {
@@ -139,18 +172,26 @@ func (server *Server) syncTailscaleLocked() {
 	if current == "" {
 		return
 	}
-	if err := server.listen(current); err != nil {
+	if err := server.listen(current, true); err != nil {
 		log.Printf("could not listen on Tailscale %s: %v", current, err)
 		return
 	}
 	server.tailscaleHost = current
 }
 
-func (server *Server) listen(host string) error {
+func (server *Server) listen(host string, tailscale bool) error {
 	address := net.JoinHostPort(host, fmt.Sprint(server.port))
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		return err
+	}
+	if tailscale {
+		tlsConfig := &tls.Config{
+			GetCertificate: server.certificates.GetCertificate,
+			MinVersion:     tls.VersionTLS12,
+			NextProtos:     []string{"http/1.1"},
+		}
+		listener = newDualListener(listener, tlsConfig, func() bool { return server.certificates.Domain() != "" })
 	}
 	httpServer := &http.Server{Handler: server.handler, ReadHeaderTimeout: 10 * time.Second}
 	server.listeners[address] = httpServer

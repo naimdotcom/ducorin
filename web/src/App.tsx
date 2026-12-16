@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react'
-import { Route, Switch } from 'wouter'
+import { lazy, Suspense, useEffect } from 'react'
+import { Route, Switch, useLocation } from 'wouter'
 import { useApi } from './api'
 import Connect from './pages/Connect'
 import Login from './pages/Login'
@@ -7,6 +7,8 @@ import Projects from './pages/Projects'
 import Sessions from './pages/Sessions'
 import Settings from './pages/Settings'
 import Setup from './pages/Setup'
+import { refreshPushSubscription } from './push'
+import { useTheme } from './theme'
 
 // The chat page carries markdown and code highlighting; load it only when a chat is opened.
 const Chat = lazy(() => import('./pages/Chat'))
@@ -15,6 +17,23 @@ type AuthStatus = { authenticated: boolean; local: boolean; setupComplete: boole
 
 export default function App() {
   const status = useApi<AuthStatus>('/api/auth/status')
+  const theme = useTheme()
+  const [, navigate] = useLocation()
+  const authenticated = status.data?.authenticated ?? false
+
+  // A tapped notification asks an open window to show its session (see public/sw.js).
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'open' && typeof event.data.path === 'string') navigate(event.data.path)
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [navigate])
+
+  useEffect(() => {
+    if (authenticated) refreshPushSubscription().catch((error: unknown) => console.warn('push subscription:', error))
+  }, [authenticated])
 
   if (!status.data) {
     return (
@@ -24,7 +43,7 @@ export default function App() {
     )
   }
 
-  const { authenticated, local, setupComplete } = status.data
+  const { local, setupComplete } = status.data
   if (!setupComplete) {
     if (local) return <Setup onDone={status.reload} />
     return (
@@ -47,7 +66,7 @@ export default function App() {
           </Suspense>
         )}
       </Route>
-      <Route path="/settings">{() => <Settings local={local} onSignedOut={status.reload} />}</Route>
+      <Route path="/settings">{() => <Settings local={local} onSignedOut={status.reload} theme={theme} />}</Route>
       <Route path="/connect">{() => <Connect />}</Route>
       <Route>{() => <Projects />}</Route>
     </Switch>

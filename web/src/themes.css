@@ -1,0 +1,240 @@
+/* Themes follow Claude Code's /theme choices. <html data-theme> picks one (see theme.ts); dark is the default.
+   Accent, permission, success, error, warning and diff colors are Claude Code's; backgrounds are Claude's
+   warm neutrals, because a terminal has none of its own to borrow. */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #1f1e1d;
+  --surface: #262624;
+  --tool-background: #232220;
+  --code-background: #191817;
+  --inline-code: #30302e;
+  --input-background: #2b2a27;
+  --hover: #2d2c29;
+  --border: #33322f;
+  --border-strong: #45443f;
+  --foreground: #e8e6dc;
+  --strong: #faf9f5;
+  --muted: #9a9893;
+  --faint: #65635e;
+  --accent: #d77757;
+  --button: #c96442;
+  --button-text: #ffffff;
+  --permission: #b1b9f9;
+  --link: #b1b9f9;
+  --ok: #4eba65;
+  --error: #ff6b80;
+  --error-border: #7a2936;
+  --warning: #ffc107;
+  --command: #fd5db1;
+  --diff-added: #225c2b;
+  --diff-removed: #7a2936;
+  --diff-added-text: #38a660;
+  --diff-removed-text: #b3596b;
+  --syntax-keyword: #569cd6;
+  --syntax-string: #ce9178;
+  --syntax-number: #b5cea8;
+  --syntax-comment: #6a9955;
+  --syntax-function: #dcdcaa;
+  --syntax-type: #4ec9b0;
+  --syntax-variable: #9cdcfe;
+  --syntax-meta: #c586c0;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --background: #faf9f5;
+  --surface: #ffffff;
+  --tool-background: #f5f4ee;
+  --code-background: #f0eee6;
+  --inline-code: #ebe9e0;
+  --input-background: #ffffff;
+  --hover: #f0eee6;
+  --border: #e5e3da;
+  --border-strong: #d1cfc5;
+  --foreground: #3d3929;
+  --strong: #141413;
+  --muted: #666666;
+  --faint: #a3a199;
+  --accent: #d77757;
+  --button: #c96442;
+  --button-text: #ffffff;
+  --permission: #5769f7;
+  --link: #5769f7;
+  --ok: #2c7a39;
+  --error: #ab2b3f;
+  --error-border: #ffa8b4;
+  --warning: #966c1e;
+  --command: #ff0087;
+  --diff-added: #c9f2d0;
+  --diff-removed: #ffd9de;
+  --diff-added-text: #2c7a39;
+  --diff-removed-text: #ab2b3f;
+  --syntax-keyword: #0000ff;
+  --syntax-string: #a31515;
+  --syntax-number: #098658;
+  --syntax-comment: #008000;
+  --syntax-function: #795e26;
+  --syntax-type: #267f99;
+  --syntax-variable: #001080;
+  --syntax-meta: #af00db;
+}
+
+/* Colorblind-friendly: blue instead of green for success and additions, so red/green never carry meaning alone. */
+[data-theme='dark-daltonized'] {
+  color-scheme: dark;
+  --background: #1f1e1d;
+  --surface: #262624;
+  --tool-background: #232220;
+  --code-background: #191817;
+  --inline-code: #30302e;
+  --input-background: #2b2a27;
+  --hover: #2d2c29;
+  --border: #33322f;
+  --border-strong: #45443f;
+  --foreground: #e8e6dc;
+  --strong: #faf9f5;
+  --muted: #9a9893;
+  --faint: #65635e;
+  --accent: #ff9933;
+  --button: #b35900;
+  --button-text: #ffffff;
+  --permission: #99ccff;
+  --link: #99ccff;
+  --ok: #3399ff;
+  --error: #ff6666;
+  --error-border: #660000;
+  --warning: #ffcc00;
+  --command: #ff99cc;
+  --diff-added: #004466;
+  --diff-removed: #660000;
+  --diff-added-text: #3399ff;
+  --diff-removed-text: #ff6666;
+  --syntax-keyword: #569cd6;
+  --syntax-string: #ffb366;
+  --syntax-number: #99ccff;
+  --syntax-comment: #8c8c8c;
+  --syntax-function: #ffe680;
+  --syntax-type: #66ccff;
+  --syntax-variable: #9cdcfe;
+  --syntax-meta: #d9a6ff;
+}
+
+[data-theme='light-daltonized'] {
+  color-scheme: light;
+  --background: #faf9f5;
+  --surface: #ffffff;
+  --tool-background: #f5f4ee;
+  --code-background: #f0eee6;
+  --inline-code: #ebe9e0;
+  --input-background: #ffffff;
+  --hover: #f0eee6;
+  --border: #e5e3da;
+  --border-strong: #d1cfc5;
+  --foreground: #3d3929;
+  --strong: #141413;
+  --muted: #666666;
+  --faint: #a3a199;
+  --accent: #e67300;
+  --button: #b35900;
+  --button-text: #ffffff;
+  --permission: #3366ff;
+  --link: #3366ff;
+  --ok: #006699;
+  --error: #cc0000;
+  --error-border: #ffcccc;
+  --warning: #995c00;
+  --command: #cc0066;
+  --diff-added: #cce6ff;
+  --diff-removed: #ffd6d6;
+  --diff-added-text: #006699;
+  --diff-removed-text: #cc0000;
+  --syntax-keyword: #0033cc;
+  --syntax-string: #994d00;
+  --syntax-number: #006699;
+  --syntax-comment: #6b6b6b;
+  --syntax-function: #7a5c00;
+  --syntax-type: #00667a;
+  --syntax-variable: #002080;
+  --syntax-meta: #7a00cc;
+}
+
+/* ANSI only: the 16 classic terminal colors on plain black or white, like a terminal set to basic colors. */
+[data-theme='dark-ansi'] {
+  color-scheme: dark;
+  --background: #000000;
+  --surface: #0d0d0d;
+  --tool-background: #0d0d0d;
+  --code-background: #000000;
+  --inline-code: #1a1a1a;
+  --input-background: #0d0d0d;
+  --hover: #1a1a1a;
+  --border: #3b3b3b;
+  --border-strong: #7f7f7f;
+  --foreground: #e5e5e5;
+  --strong: #ffffff;
+  --muted: #7f7f7f;
+  --faint: #5c5c5c;
+  --accent: #ff5555;
+  --button: #cd0000;
+  --button-text: #ffffff;
+  --permission: #5c5cff;
+  --link: #5c5cff;
+  --ok: #00cd00;
+  --error: #cd0000;
+  --error-border: #cd0000;
+  --warning: #cdcd00;
+  --command: #cd00cd;
+  --diff-added: #003300;
+  --diff-removed: #330000;
+  --diff-added-text: #00cd00;
+  --diff-removed-text: #cd0000;
+  --syntax-keyword: #5c5cff;
+  --syntax-string: #00cd00;
+  --syntax-number: #cd00cd;
+  --syntax-comment: #7f7f7f;
+  --syntax-function: #cdcd00;
+  --syntax-type: #00cdcd;
+  --syntax-variable: #e5e5e5;
+  --syntax-meta: #cd00cd;
+}
+
+[data-theme='light-ansi'] {
+  color-scheme: light;
+  --background: #ffffff;
+  --surface: #ffffff;
+  --tool-background: #f5f5f5;
+  --code-background: #f5f5f5;
+  --inline-code: #ebebeb;
+  --input-background: #ffffff;
+  --hover: #ebebeb;
+  --border: #d9d9d9;
+  --border-strong: #7f7f7f;
+  --foreground: #000000;
+  --strong: #000000;
+  --muted: #5c5c5c;
+  --faint: #7f7f7f;
+  --accent: #cd0000;
+  --button: #cd0000;
+  --button-text: #ffffff;
+  --permission: #0000ee;
+  --link: #0000ee;
+  --ok: #008700;
+  --error: #cd0000;
+  --error-border: #cd0000;
+  --warning: #875f00;
+  --command: #cd00cd;
+  --diff-added: #d7ffd7;
+  --diff-removed: #ffd7d7;
+  --diff-added-text: #008700;
+  --diff-removed-text: #cd0000;
+  --syntax-keyword: #0000ee;
+  --syntax-string: #008700;
+  --syntax-number: #cd00cd;
+  --syntax-comment: #7f7f7f;
+  --syntax-function: #875f00;
+  --syntax-type: #00878f;
+  --syntax-variable: #000000;
+  --syntax-meta: #cd00cd;
+}

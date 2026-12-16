@@ -1,12 +1,17 @@
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import PermissionCard from '../components/PermissionCard'
+import StatusDot from '../components/StatusDot'
 import { formatAgo } from '../format'
-import { useLiveChanges } from '../live'
+import { useAttention, useLiveChanges } from '../live'
+import { projectStatus } from '../status'
 import type { Project } from '../types'
 
 export default function Projects() {
   const projects = useApi<Project[]>('/api/projects')
   useLiveChanges(projects.reload)
+  const attention = useAttention()
+  const waiting = attention.data?.permissions ?? []
 
   return (
     <main className="page">
@@ -16,6 +21,14 @@ export default function Projects() {
           Settings
         </Link>
       </header>
+      {waiting.length > 0 && (
+        <section className="waiting">
+          <h2>Waiting for you</h2>
+          {waiting.map((request) => (
+            <PermissionCard key={request.id} request={request} showSession />
+          ))}
+        </section>
+      )}
       {projects.error && <p className="form-error">{projects.error.message}</p>}
       {projects.data?.length === 0 && <p className="hint">No Claude Code sessions found yet.</p>}
       <ul className="list">
@@ -23,7 +36,10 @@ export default function Projects() {
           <li key={project.id}>
             <Link className="list-row" href={`/p/${encodeURIComponent(project.id)}`}>
               <div className="list-main">
-                <strong>{project.name}</strong>
+                <strong>
+                  <StatusDot status={projectStatus(attention.data?.sessions, project.id)} />
+                  {project.name}
+                </strong>
                 <span className="hint truncate">{project.path || project.id}</span>
               </div>
               <div className="list-side">

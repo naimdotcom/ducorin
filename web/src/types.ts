@@ -48,3 +48,21 @@ export type TranscriptItem = {
 export type TranscriptPage = { items: TranscriptItem[]; next: number; size: number }
 
 export type SessionChange = { project: string; session: string }
+
+export type SessionStatus = 'working' | 'needs_you' | 'idle'
+
+// A tool call held until someone answers it (internal/hooks/hub.go).
+export type PermissionRequest = {
+  id: string
+  project: string
+  session: string
+  projectName: string
+  toolName: string
+  toolInput: Record<string, unknown> | null
+  createdAt: string
+}
+
+export type Attention = {
+  permissions: PermissionRequest[]
+  sessions: Record<string, SessionStatus> // keyed "project/session"
+}

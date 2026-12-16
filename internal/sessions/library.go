@@ -97,6 +97,21 @@ func (library *Library) projectDir(projectID string) (string, error) {
 	return dir, nil
 }
 
+// SessionKey turns a transcript path from a Claude Code hook into the project and session IDs the
+// API uses; ok is false for anything outside the sessions folder.
+func (library *Library) SessionKey(transcriptPath string) (projectID, sessionID string, ok bool) {
+	relative, err := filepath.Rel(library.root, filepath.Clean(transcriptPath))
+	if err != nil {
+		return "", "", false
+	}
+	projectID, file, found := strings.Cut(filepath.ToSlash(relative), "/")
+	sessionID, isTranscript := strings.CutSuffix(file, ".jsonl")
+	if !found || !isTranscript || !isSafeName(projectID) || !isSafeName(sessionID) {
+		return "", "", false
+	}
+	return projectID, sessionID, true
+}
+
 // SessionPath returns the session file for an ID pair, refusing anything that isn't a plain file in the project folder.
 func (library *Library) SessionPath(projectID, sessionID string) (string, error) {
 	dir, err := library.projectDir(projectID)

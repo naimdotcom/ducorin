@@ -12,7 +12,7 @@ Never write a comment to justify a workaround or to warn others off fragile code
 
 - Go lives in `cmd/` and `internal/`; the UI lives in `web/`. The UI talks to the Go side only over HTTP under `/api/` (`internal/server/server.go`). Nothing else crosses that line.
 - Don't paper over timing or sync bugs with `setTimeout`, `requestAnimationFrame`, `time.Sleep` or retry loops. Find why the state is out of step and fix the data flow. Polling is fine only when it is the design (say why), not as a patch.
-- Prefer one vetted helper over repeating a tricky primitive. In React, a data fetch goes through one shared hook, not a new `useEffect` per component. That hook is `useApi` in `web/src/api.ts` (changes go through `apiPost`/`apiDelete`); live data uses `useLiveChanges` and `useTranscript` in `web/src/live.ts`.
+- Prefer one vetted helper over repeating a tricky primitive. In React, a data fetch goes through one shared hook, not a new `useEffect` per component. That hook is `useApi` in `web/src/api.ts` (changes go through `apiPost`/`apiDelete`); live data uses `useLiveChanges`, `useTranscript` and `useAttention` in `web/src/live.ts`.
 
 ## Turning corrections into checks
 

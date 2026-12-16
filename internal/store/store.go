@@ -27,6 +27,15 @@ var migrations = []string{
 		last_seen_at INTEGER NOT NULL,
 		revoked_at   INTEGER
 	);`,
+	// login_session_id is NULL for a browser on the Mac itself, which needs no login.
+	`CREATE TABLE push_subscriptions (
+		id               INTEGER PRIMARY KEY,
+		endpoint         TEXT NOT NULL UNIQUE,
+		p256dh           TEXT NOT NULL,
+		auth             TEXT NOT NULL,
+		login_session_id INTEGER,
+		created_at       INTEGER NOT NULL
+	);`,
 }
 
 type Store struct {
@@ -191,4 +200,48 @@ func (store *Store) RevokeOtherLoginSessions(keepID int64, now time.Time) error 
 func (store *Store) DeleteSetting(key string) error {
 	_, err := store.db.Exec("DELETE FROM settings WHERE key = ?", key)
 	return err
+}
+
+type PushSubscription struct {
+	Endpoint string
+	P256dh   string
+	Auth     string
+}
+
+// SavePushSubscription stores a browser's push address; the same address subscribing again replaces the old row.
+func (store *Store) SavePushSubscription(subscription PushSubscription, loginSessionID *int64, now time.Time) error {
+	_, err := store.db.Exec(
+		`INSERT INTO push_subscriptions (endpoint, p256dh, auth, login_session_id, created_at) VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth,
+		   login_session_id = excluded.login_session_id, created_at = excluded.created_at`,
+		subscription.Endpoint, subscription.P256dh, subscription.Auth, loginSessionID, now.Unix())
+	return err
+}
+
+func (store *Store) DeletePushSubscription(endpoint string) error {
+	_, err := store.db.Exec("DELETE FROM push_subscriptions WHERE endpoint = ?", endpoint)
+	return err
+}
+
+// ActivePushSubscriptions returns the Mac's own subscriptions and those whose login is still valid,
+// so a signed-out phone stops getting notifications at once.
+func (store *Store) ActivePushSubscriptions(usedAfter time.Time) ([]PushSubscription, error) {
+	rows, err := store.db.Query(
+		`SELECT p.endpoint, p.p256dh, p.auth FROM push_subscriptions p
+		 LEFT JOIN login_sessions s ON s.id = p.login_session_id
+		 WHERE p.login_session_id IS NULL OR (s.revoked_at IS NULL AND s.last_seen_at >= ?)`,
+		usedAfter.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	subscriptions := []PushSubscription{}
+	for rows.Next() {
+		var subscription PushSubscription
+		if err := rows.Scan(&subscription.Endpoint, &subscription.P256dh, &subscription.Auth); err != nil {
+			return nil, err
+		}
+		subscriptions = append(subscriptions, subscription)
+	}
+	return subscriptions, rows.Err()
 }

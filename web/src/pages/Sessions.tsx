@@ -1,7 +1,8 @@
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import StatusDot from '../components/StatusDot'
 import { formatAgo } from '../format'
-import { useLiveChanges } from '../live'
+import { useAttention, useLiveChanges } from '../live'
 import type { Project, SessionSummary } from '../types'
 
 export default function Sessions({ projectId }: { projectId: string }) {
@@ -9,6 +10,7 @@ export default function Sessions({ projectId }: { projectId: string }) {
   const projects = useApi<Project[]>('/api/projects')
   useLiveChanges(sessions.reload, (change) => change.project === projectId)
   const project = projects.data?.find((each) => each.id === projectId)
+  const attention = useAttention()
 
   return (
     <main className="page">
@@ -23,7 +25,10 @@ export default function Sessions({ projectId }: { projectId: string }) {
           <li key={session.id}>
             <Link className="list-row" href={`/p/${encodeURIComponent(projectId)}/s/${encodeURIComponent(session.id)}`}>
               <div className="list-main">
-                <strong className="clamp-2">{session.title}</strong>
+                <strong className="clamp-2">
+                  <StatusDot status={attention.data?.sessions[`${projectId}/${session.id}`]} />
+                  {session.title}
+                </strong>
               </div>
               <div className="list-side">
                 <span>{formatAgo(session.lastActive)}</span>

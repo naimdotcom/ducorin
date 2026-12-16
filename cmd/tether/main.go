@@ -13,6 +13,9 @@ import (
 	"tether/internal/autostart"
 	"tether/internal/browser"
 	"tether/internal/config"
+	"tether/internal/hooks"
+	"tether/internal/network"
+	"tether/internal/notify"
 	"tether/internal/secrets"
 	"tether/internal/server"
 	"tether/internal/sessions"
@@ -58,7 +61,24 @@ func main() {
 	if err != nil {
 		log.Fatalf("watch sessions: %v", err)
 	}
-	appServer := server.New(ui, port, authenticator, sessions.NewLibrary(sessionsRoot), watcher)
+	library := sessions.NewLibrary(sessionsRoot)
+	notifier, err := notify.New(database, authenticator.ValidLoginsUsedAfter)
+	if err != nil {
+		log.Fatalf("notifications: %v", err)
+	}
+	claudeSettingsPath, err := hooks.ClaudeSettingsPath()
+	if err != nil {
+		log.Fatalf("claude code settings: %v", err)
+	}
+	appServer := server.New(ui, port, server.Services{
+		Auth:               authenticator,
+		Library:            library,
+		Watcher:            watcher,
+		Hub:                hooks.NewHub(library, notifier),
+		Notifier:           notifier,
+		Certificates:       network.NewCertificates(configDir),
+		ClaudeSettingsPath: claudeSettingsPath,
+	})
 
 	if err := appServer.Start(); err != nil {
 		if anotherCopyRunning(appServer.LocalURL()) {
