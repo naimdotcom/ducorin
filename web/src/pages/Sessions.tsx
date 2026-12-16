@@ -17,7 +17,12 @@ export default function Sessions({ projectId }: { projectId: string }) {
       <Link className="link-button back-link" href="/">
         ← Projects
       </Link>
-      <h1>{project?.name ?? 'Sessions'}</h1>
+      <header className="page-header">
+        <h1>{project?.name ?? 'Sessions'}</h1>
+        <Link className="primary-button new-chat-button" href={`/p/${encodeURIComponent(projectId)}/new`}>
+          + New chat
+        </Link>
+      </header>
       {project?.path && <p className="hint truncate page-subtitle">{project.path}</p>}
       {sessions.error && <p className="form-error">{sessions.error.message}</p>}
       <ul className="list">

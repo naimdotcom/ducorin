@@ -27,6 +27,10 @@ const (
 	stopGrace = 10 * time.Second
 	// Enough of stderr to say why a process failed.
 	stderrTailBytes = 2048
+	// The typing preview is sent to the phone at most this often; the transcript has the full reply.
+	previewInterval = 300 * time.Millisecond
+	// Only the end of a long reply is previewed.
+	maxPreviewBytes = 4096
 )
 
 var (
@@ -35,7 +39,6 @@ var (
 	ErrNotRunning     = errors.New("Tether is not running Claude for this session")
 	ErrStopping       = errors.New("Claude is stopping for this session; try again in a moment")
 	ErrStopped        = errors.New("Claude stopped for this session; send the message again")
-	ErrEmptyMessage   = errors.New("the message is empty")
 	errUnknownRequest = "Tether does not handle this request"
 )
 
@@ -46,6 +49,7 @@ type Attention interface {
 	SetActivity(project, session string, status hooks.Status)
 	SetTetherProcess(project, session string, running bool)
 	SetProblem(project, session, message string)
+	SetRun(project, session string, run hooks.Run)
 }
 
 type Runner struct {
@@ -60,6 +64,14 @@ type Runner struct {
 
 	mutex     sync.Mutex
 	processes map[string]*process // keyed "project/session"
+	// runs holds each session's chosen settings and what its process last reported, keyed "project/session".
+	runs map[string]hooks.Run
+
+	capabilitiesMutex sync.Mutex
+	capabilities      map[string]cachedCapabilities // keyed by folder
+
+	filesMutex sync.Mutex
+	files      map[string]cachedFiles // keyed by folder
 }
 
 // New makes a runner; claudePath may be empty to look for claude the way the user's shell would.
@@ -70,6 +82,9 @@ func New(library *sessions.Library, attention Attention, allowedRoots []string, 
 		allowedRoots: allowedRoots,
 		claudePath:   claudePath,
 		processes:    map[string]*process{},
+		runs:         map[string]hooks.Run{},
+		capabilities: map[string]cachedCapabilities{},
+		files:        map[string]cachedFiles{},
 	}
 }
 
@@ -87,19 +102,106 @@ func (runner *Runner) setup() error {
 
 // Send gives Claude a message in a session, starting a process for it when none runs. While Claude is
 // working, Claude Code queues the message itself.
-func (runner *Runner) Send(project, session, text string) error {
-	if strings.TrimSpace(text) == "" {
-		return ErrEmptyMessage
+func (runner *Runner) Send(project, session string, message Message) error {
+	if err := message.validate(); err != nil {
+		return err
 	}
-	proc, err := runner.processFor(project, session)
+	proc, err := runner.processFor(project, session, false)
 	if err != nil {
 		return err
 	}
-	runner.attention.SetProblem(project, session, "")
-	if proc.move(eventTurnStarted) == stateWorking {
-		runner.attention.SetActivity(project, session, hooks.StatusWorking)
+	return runner.deliver(proc, message)
+}
+
+// NewSession starts a new chat in a project with the given settings and first message, and returns its ID.
+func (runner *Runner) NewSession(project string, settings Settings, message Message) (string, error) {
+	if err := message.validate(); err != nil {
+		return "", err
 	}
-	return proc.write(newUserMessage(text))
+	if err := settings.validate(); err != nil {
+		return "", err
+	}
+	session := newSessionID()
+	runner.update(project, session, func(run *hooks.Run) {
+		run.Model, run.Mode, run.Effort = settings.Model, settings.Mode, settings.Effort
+	})
+	proc, err := runner.processFor(project, session, true)
+	if err != nil {
+		runner.forget(project, session)
+		return "", err
+	}
+	return session, runner.deliver(proc, message)
+}
+
+func (runner *Runner) deliver(proc *process, message Message) error {
+	runner.attention.SetProblem(proc.project, proc.session, "")
+	if proc.move(eventTurnStarted) == stateWorking {
+		runner.attention.SetActivity(proc.project, proc.session, hooks.StatusWorking)
+	}
+	return proc.write(newUserMessage(message))
+}
+
+// Configure changes a session's model, permission mode and effort. A running process gets the change
+// at once; otherwise it applies when Claude next starts for the session.
+func (runner *Runner) Configure(project, session string, settings Settings) error {
+	if err := settings.validate(); err != nil {
+		return err
+	}
+	runner.mutex.Lock()
+	proc := runner.processes[project+"/"+session]
+	runner.mutex.Unlock()
+	if proc == nil {
+		if _, err := runner.library.SessionPath(project, session); err != nil {
+			return err
+		}
+	}
+	var before hooks.Run
+	runner.update(project, session, func(run *hooks.Run) {
+		before = *run
+		run.Model, run.Mode, run.Effort = settings.Model, settings.Mode, settings.Effort
+	})
+	if proc == nil || proc.current() == stateStopping {
+		return nil
+	}
+	if settings.Model != before.Model {
+		if err := proc.write(newControlRequest(setModelRequest{Subtype: "set_model", Model: orDefault(settings.Model)})); err != nil {
+			return err
+		}
+	}
+	if settings.Mode != before.Mode {
+		if err := proc.write(newControlRequest(setModeRequest{Subtype: "set_permission_mode", Mode: orDefault(settings.Mode)})); err != nil {
+			return err
+		}
+	}
+	if settings.Effort != before.Effort && settings.Effort != "" {
+		flags := flagSettingsRequest{Subtype: "apply_flag_settings", Settings: map[string]any{"effortLevel": settings.Effort}}
+		if err := proc.write(newControlRequest(flags)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// update changes a session's run record and tells the phone when it changed.
+func (runner *Runner) update(project, session string, change func(run *hooks.Run)) {
+	key := project + "/" + session
+	runner.mutex.Lock()
+	run := runner.runs[key]
+	before := run
+	change(&run)
+	runner.runs[key] = run
+	runner.mutex.Unlock()
+	if run != before {
+		runner.attention.SetRun(project, session, run)
+	}
+}
+
+// forget drops the settings of a new chat that never started.
+func (runner *Runner) forget(project, session string) {
+	runner.mutex.Lock()
+	delete(runner.runs, project+"/"+session)
+	runner.mutex.Unlock()
+	runner.attention.SetRun(project, session, hooks.Run{})
 }
 
 // Interrupt stops the turn Claude is working on, like Esc in Claude Code.
@@ -114,7 +216,8 @@ func (runner *Runner) Interrupt(project, session string) error {
 	return proc.write(newControlRequest(subtypeOnly{Subtype: "interrupt"}))
 }
 
-func (runner *Runner) processFor(project, session string) (*process, error) {
+// processFor returns the session's process, starting one when none runs; fresh starts a new session.
+func (runner *Runner) processFor(project, session string, fresh bool) (*process, error) {
 	if err := runner.setup(); err != nil {
 		return nil, err
 	}
@@ -127,7 +230,7 @@ func (runner *Runner) processFor(project, session string) (*process, error) {
 		}
 		return proc, nil
 	}
-	proc, err := runner.start(project, session)
+	proc, err := runner.start(project, session, fresh, runner.runs[key])
 	if err == nil {
 		runner.processes[key] = proc
 	}
@@ -140,23 +243,28 @@ func (runner *Runner) processFor(project, session string) (*process, error) {
 	return proc, nil
 }
 
-func (runner *Runner) start(project, session string) (*process, error) {
+func (runner *Runner) start(project, session string, fresh bool, run hooks.Run) (*process, error) {
 	transcriptPath, err := runner.library.SessionPath(project, session)
+	if fresh {
+		transcriptPath, err = runner.library.NewSessionPath(project, session)
+	}
 	if err != nil {
 		return nil, err
 	}
-	folder, err := runner.library.ProjectPath(project)
+	folder, err := runner.projectFolder(project)
 	if err != nil {
 		return nil, err
 	}
-	folder, err = runner.allowedFolder(folder)
-	if err != nil {
-		return nil, err
-	}
+	arguments := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+		"--include-partial-messages", "--permission-prompt-tool", "stdio"}
+	arguments = append(arguments, startArguments(run)...)
 	// "--resume=" keeps an ID that starts with "-" from reading as an option.
-	command := exec.Command(runner.claudePath,
-		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-		"--permission-prompt-tool", "stdio", "--resume="+session)
+	if fresh {
+		arguments = append(arguments, "--session-id="+session)
+	} else {
+		arguments = append(arguments, "--resume="+session)
+	}
+	command := exec.Command(runner.claudePath, arguments...)
 	command.Dir = folder
 	command.Env = runner.environment
 	stdin, err := command.StdinPipe()
@@ -189,6 +297,15 @@ func (runner *Runner) start(project, session string) (*process, error) {
 	}
 	proc.idleTimer = time.AfterFunc(idleTimeout, func() { runner.stopIfIdle(proc) })
 	return proc, nil
+}
+
+// projectFolder is the project's folder, if Tether may run Claude there.
+func (runner *Runner) projectFolder(project string) (string, error) {
+	folder, err := runner.library.ProjectPath(project)
+	if err != nil {
+		return "", err
+	}
+	return runner.allowedFolder(folder)
 }
 
 // allowedFolder resolves symlinks first, so a link inside an allowed root can't point outside it.
@@ -238,11 +355,37 @@ func (runner *Runner) handle(proc *process, line []byte) {
 		if message.Subtype == "init" && proc.move(eventTurnStarted) == stateWorking {
 			runner.attention.SetActivity(proc.project, proc.session, hooks.StatusWorking)
 		}
+		// The mode changes by itself too, for example when Claude leaves plan mode.
+		runner.update(proc.project, proc.session, func(run *hooks.Run) {
+			if message.PermissionMode != "" {
+				run.Mode = message.PermissionMode
+			}
+			if message.Subtype == "init" && message.Model != "" {
+				run.ActiveModel = message.Model
+			}
+		})
+	case "stream_event":
+		if message.ParentToolUseID == nil {
+			runner.handleStream(proc, message.Event)
+		}
+	case "assistant":
+		// The finished message is in the transcript now, so the preview of it goes.
+		if message.ParentToolUseID == nil {
+			runner.setPreview(proc, "")
+		}
 	case "result":
 		if proc.move(eventTurnEnded) == stateIdle {
 			runner.attention.SetActivity(proc.project, proc.session, hooks.StatusIdle)
 		}
 		proc.idleTimer.Reset(idleTimeout)
+		proc.preview = ""
+		runner.update(proc.project, proc.session, func(run *hooks.Run) {
+			run.Preview = ""
+			// Helper models (titles, summaries) are listed too; the chat's own model sets the window.
+			if usage, ok := message.ModelUsage[run.ActiveModel]; ok && usage.ContextWindow > 0 {
+				run.ContextWindow = usage.ContextWindow
+			}
+		})
 	case "control_request":
 		var request toolRequest
 		json.Unmarshal(message.Request, &request)
@@ -254,6 +397,40 @@ func (runner *Runner) handle(proc *process, line []byte) {
 	case "control_cancel_request":
 		proc.cancelAsk(message.RequestID)
 	}
+}
+
+// handleStream follows the reply as Claude writes it: how full the context is, and a typing preview.
+func (runner *Runner) handleStream(proc *process, raw json.RawMessage) {
+	var event streamEvent
+	if json.Unmarshal(raw, &event) != nil {
+		return
+	}
+	switch event.Type {
+	case "message_start":
+		proc.preview = ""
+		runner.update(proc.project, proc.session, func(run *hooks.Run) {
+			run.ContextUsed = event.Message.Usage.contextSize()
+			run.Preview = ""
+		})
+	case "content_block_delta":
+		if event.Delta.Type != "text_delta" {
+			return
+		}
+		proc.preview += event.Delta.Text
+		if len(proc.preview) > maxPreviewBytes {
+			proc.preview = proc.preview[len(proc.preview)-maxPreviewBytes:]
+		}
+		if time.Since(proc.previewSent) >= previewInterval {
+			runner.setPreview(proc, proc.preview)
+		}
+	}
+}
+
+// setPreview is only called from the goroutine that reads the process's output.
+func (runner *Runner) setPreview(proc *process, preview string) {
+	proc.preview = preview
+	proc.previewSent = time.Now()
+	runner.update(proc.project, proc.session, func(run *hooks.Run) { run.Preview = strings.ToValidUTF8(preview, "") })
 }
 
 // ask holds a tool request for the phone and sends back the answer.
@@ -310,6 +487,7 @@ func (runner *Runner) exited(proc *process, waitError error) {
 	runner.mutex.Unlock()
 	runner.attention.SetTetherProcess(proc.project, proc.session, false)
 	runner.attention.SetActivity(proc.project, proc.session, hooks.StatusIdle)
+	runner.update(proc.project, proc.session, func(run *hooks.Run) { run.Preview = "" })
 	if waitError != nil && !stopping {
 		problem := lastLine(proc.stderr.String())
 		if problem == "" {
@@ -364,6 +542,10 @@ type process struct {
 	idleTimer *time.Timer
 
 	writeMutex sync.Mutex
+
+	// The reply being written and when the phone last saw it; used only by the output goroutine.
+	preview     string
+	previewSent time.Time
 
 	mutex sync.Mutex
 	state state

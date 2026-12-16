@@ -1,26 +1,44 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Link } from 'wouter'
-import { useApi } from '../api'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'wouter'
+import { apiPost, apiPut, errorMessage, useApi } from '../api'
 import '../chat/chat.css'
-import Composer from '../chat/Composer'
+import Composer, { type ComposerNote } from '../chat/Composer'
+import { defaultSettings, formatTokens } from '../chat/runSettings'
+import Sheet, { SheetOption } from '../chat/Sheet'
 import Transcript from '../chat/Transcript'
 import PermissionCard from '../components/PermissionCard'
 import StatusDot from '../components/StatusDot'
+import { formatAgo } from '../format'
 import { useAttention, useTranscript } from '../live'
-import type { SessionSummary } from '../types'
+import type { OutgoingMessage, RunSettings, SessionSummary } from '../types'
 
 // Within this many pixels of the bottom counts as "at the bottom", so new messages keep it scrolled down.
 const stickToBottomSlack = 120
 
+type MenuState = { kind: 'closed' } | { kind: 'open' } | { kind: 'failed'; message: string }
+
 export default function Chat({ projectId, sessionId }: { projectId: string; sessionId: string }) {
+  const projectPath = `/p/${encodeURIComponent(projectId)}`
+  const base = `/api/projects/${encodeURIComponent(projectId)}/sessions/${encodeURIComponent(sessionId)}`
   const transcript = useTranscript(projectId, sessionId)
   const sessions = useApi<SessionSummary[]>(`/api/projects/${encodeURIComponent(projectId)}/sessions`)
   const session = sessions.data?.find((each) => each.id === sessionId)
   const atBottom = useRef(true)
   const attention = useAttention()
+  const [menu, setMenu] = useState<MenuState>({ kind: 'closed' })
+  const [, navigate] = useLocation()
   const key = `${projectId}/${sessionId}`
   const waiting = attention.data?.permissions.filter((request) => request.project === projectId && request.session === sessionId) ?? []
   const status = attention.data?.sessions[key]
+  const tether = attention.data?.tether[key] ?? false
+  const elsewhereAt = attention.data?.elsewhere[key]
+  const problem = attention.data?.problems[key]
+  const run = attention.data?.runs[key]
+  const busy = status === 'working' || status === 'needs_you'
+  const preview = busy ? run?.preview : undefined
+  // A chat just started from the phone has no file until Claude writes its first line.
+  const starting = tether && transcript.error === 'not found'
+  const title = session?.title ?? transcript.items.find((item) => item.kind === 'user')?.text ?? 'New chat'
 
   useEffect(() => {
     const onScroll = () => {
@@ -33,26 +51,69 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
 
   useLayoutEffect(() => {
     if (atBottom.current) window.scrollTo(0, document.documentElement.scrollHeight)
-  }, [transcript.items.length, waiting.length])
+  }, [transcript.items.length, waiting.length, preview])
 
   const followNewMessages = () => {
     atBottom.current = true
     window.scrollTo(0, document.documentElement.scrollHeight)
   }
 
+  const submit = async (message: OutgoingMessage) => {
+    await apiPost(`${base}/messages`, message)
+    followNewMessages()
+  }
+
+  const stop = () => apiPost(`${base}/interrupt`, {})
+
+  const changeSettings = (settings: RunSettings) => apiPut(`${base}/settings`, settings)
+
+  const newChat = () => navigate(`${projectPath}/new`)
+
+  const runFromMenu = async (action: () => Promise<unknown>) => {
+    try {
+      await action()
+      setMenu({ kind: 'closed' })
+    } catch (caught) {
+      setMenu({ kind: 'failed', message: errorMessage(caught) })
+    }
+  }
+
+  const usedElsewhere = !tether && elsewhereAt !== undefined
+  // A second Claude on the same chat would write into the same file at the same time.
+  const blockedByElsewhere = usedElsewhere && busy
+  const notes: ComposerNote[] = []
+  if (usedElsewhere) {
+    notes.push({
+      kind: 'warning',
+      text: blockedByElsewhere
+        ? 'Claude is working on this chat in VS Code or a terminal. Wait until it finishes there.'
+        : `Used in VS Code or a terminal ${formatAgo(elsewhereAt!)}. Messages sent here show up there only after reopening the chat.`,
+    })
+  }
+  if (problem) notes.push({ kind: 'error', text: problem })
+  const contextHigh = run !== undefined && run.contextWindow > 0 && run.contextUsed / run.contextWindow >= 0.8
+
   return (
     <main className="page chat-page">
       <header className="chat-header">
-        <Link className="link-button back-link" href={`/p/${encodeURIComponent(projectId)}`}>
+        <Link className="link-button back-link" href={projectPath}>
           ← Sessions
         </Link>
         <StatusDot status={status} />
-        <div className="chat-title truncate">{session?.title ?? 'Session'}</div>
+        <div className="chat-title truncate">{title}</div>
         {session && <span className="source-badge">{session.source}</span>}
+        <button type="button" className="header-menu-button" onClick={() => setMenu({ kind: 'open' })} aria-label="Chat menu" title="Chat menu">
+          ⋯
+        </button>
       </header>
-      {transcript.error && <p className="form-error">{transcript.error}</p>}
-      {transcript.loading && <p className="hint">Loading…</p>}
+      {transcript.error && !starting && <p className="form-error">{transcript.error}</p>}
+      {(transcript.loading || starting) && <p className="hint">{starting ? 'Starting Claude…' : 'Loading…'}</p>}
       <Transcript key={key} items={transcript.items} />
+      {preview && (
+        <div className="typing-preview" aria-live="polite">
+          {preview}
+        </div>
+      )}
       <footer className="chat-footer">
         {waiting.length > 0 && (
           <section className="waiting chat-waiting">
@@ -64,14 +125,39 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
         <Composer
           key={key}
           projectId={projectId}
-          sessionId={sessionId}
+          draftKey={`tether.draft.${key}`}
+          settings={run ?? defaultSettings}
+          activeModel={run?.activeModel}
+          context={run && run.contextWindow > 0 ? { used: run.contextUsed, window: run.contextWindow } : undefined}
           status={status}
-          tether={attention.data?.tether[key] ?? false}
-          elsewhereAt={attention.data?.elsewhere[key]}
-          problem={attention.data?.problems[key]}
-          onSent={followNewMessages}
+          notes={notes}
+          blocked={blockedByElsewhere}
+          onSettingsChange={changeSettings}
+          submit={submit}
+          stop={tether ? stop : undefined}
+          onNewChat={newChat}
         />
       </footer>
+
+      {menu.kind !== 'closed' && (
+        <Sheet title="Chat" onClose={() => setMenu({ kind: 'closed' })}>
+          {menu.kind === 'failed' && <p className="sheet-note form-error">{menu.message}</p>}
+          {run && run.contextWindow > 0 && (
+            <p className={`sheet-note${contextHigh ? ' context-high' : ''}`}>
+              Context: {formatTokens(run.contextUsed)} of {formatTokens(run.contextWindow)} tokens used
+              {contextHigh && '. Compacting frees space.'}
+            </p>
+          )}
+          <SheetOption label="New chat" description="Start a fresh conversation in this project." onClick={newChat} />
+          <SheetOption
+            label="Compact conversation"
+            description="Summarize the chat so far to free up context."
+            disabled={blockedByElsewhere}
+            onClick={() => runFromMenu(() => submit({ text: '/compact', images: [] }))}
+          />
+          {tether && busy && <SheetOption label="Stop Claude" description="Stop the current turn, like Esc." onClick={() => runFromMenu(stop)} />}
+        </Sheet>
+      )}
     </main>
   )
 }

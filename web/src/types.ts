@@ -76,4 +76,33 @@ export type Attention = {
   tether: Record<string, boolean> // sessions Tether runs a Claude process for
   elsewhere: Record<string, string> // use from VS Code or a terminal in the last 10 minutes
   problems: Record<string, string> // why Tether's Claude process stopped
+  runs: Record<string, Run>
 }
+
+// How Tether runs a session; '' means Claude Code's own default (internal/runner/settings.go).
+export type RunSettings = { model: string; mode: string; effort: string }
+
+// A session's settings and what Tether's Claude process last reported (internal/hooks/hub.go Run).
+export type Run = RunSettings & {
+  activeModel: string
+  contextUsed: number
+  contextWindow: number
+  preview: string
+}
+
+export type SlashCommand = { name: string; description: string; argumentHint: string }
+
+export type ModelOption = {
+  value: string
+  displayName: string
+  description: string
+  supportedEffortLevels?: string[]
+  supportsAutoMode?: boolean
+}
+
+// What Claude Code offers in a project folder (internal/runner/capabilities.go).
+export type Capabilities = { commands: SlashCommand[]; models: ModelOption[] }
+
+export type ImageAttachment = { mediaType: string; data: string }
+
+export type OutgoingMessage = { text: string; images: ImageAttachment[] }

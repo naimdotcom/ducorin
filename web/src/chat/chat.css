@@ -140,6 +140,406 @@
   color: var(--error);
 }
 
+/* Composer tools: attach, @, /, mic. 40 px targets so a thumb hits them. */
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -8px;
+}
+
+.tool-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tool-button:active,
+.tool-button:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+.tool-text {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 18px;
+}
+
+.tool-listening {
+  color: var(--button-text);
+  background: var(--error);
+  animation: composer-pulse 1.2s ease-in-out infinite;
+}
+
+.composer-toolbar .composer-status {
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.composer-images {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+}
+
+.composer-image {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.composer-image img {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+}
+
+.composer-image-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Mode, model and context, under the input like the VS Code extension's footer. */
+.composer-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.meta-chip {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.meta-chip:active,
+.meta-chip:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+.meta-mode-acceptEdits {
+  border-color: var(--permission);
+  color: var(--permission);
+}
+
+.meta-mode-plan {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.meta-mode-auto,
+.meta-mode-bypassPermissions {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.context-meter {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.context-high {
+  color: var(--warning);
+}
+
+/* / and @ suggestions, above the input. */
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  max-height: 40dvh;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.suggestion {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.suggestion:last-child {
+  border-bottom: none;
+}
+
+.suggestion:active,
+.suggestion:hover {
+  background: var(--hover);
+}
+
+.suggestion-name {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-argument {
+  color: var(--faint);
+}
+
+.suggestion-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-note {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* The reply Claude is writing, until it lands in the transcript. */
+.typing-preview {
+  margin-top: 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.header-menu-button {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.header-menu-button:hover {
+  background: var(--hover);
+}
+
+.new-chat-intro {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 0;
+}
+
+.new-chat-intro h1 {
+  margin: 0;
+}
+
+/* Bottom sheets */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.45);
+  animation: sheet-fade 0.15s ease-out;
+}
+
+.sheet {
+  width: min(560px, 100%);
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-bottom: env(safe-area-inset-bottom);
+  border: 1px solid var(--border-strong);
+  border-bottom: none;
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+  animation: sheet-rise 0.18s ease-out;
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 4px 18px;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.sheet-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 8px 12px;
+}
+
+.sheet-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sheet-option:hover,
+.sheet-option:active {
+  background: var(--hover);
+}
+
+.sheet-option:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sheet-option-selected .sheet-option-label {
+  color: var(--accent);
+}
+
+.sheet-option-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sheet-option-label {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.sheet-option-description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.sheet-option-check {
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.sheet-section {
+  margin: 14px 10px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sheet-note {
+  margin: 4px 10px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.effort-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 10px 8px;
+}
+
+.effort-chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.effort-chip-selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--button-text);
+}
+
 .chat-header {
   position: sticky;
   top: 0;

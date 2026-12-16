@@ -79,6 +79,21 @@ type Snapshot struct {
 	Elsewhere map[string]time.Time `json:"elsewhere"`
 	// Problems is why Tether's process for a session stopped unexpectedly.
 	Problems map[string]string `json:"problems"`
+	// Runs are the settings and live state of sessions Tether runs or was told how to run.
+	Runs map[string]Run `json:"runs"`
+}
+
+// Run is how Tether runs Claude for a session and what that process last reported.
+// Empty settings mean Claude Code's own default.
+type Run struct {
+	Model         string `json:"model"`
+	Mode          string `json:"mode"`
+	Effort        string `json:"effort"`
+	ActiveModel   string `json:"activeModel"`
+	ContextUsed   int    `json:"contextUsed"`
+	ContextWindow int    `json:"contextWindow"`
+	// Preview is the reply Claude is writing, before it reaches the transcript.
+	Preview string `json:"preview"`
 }
 
 type Hub struct {
@@ -91,6 +106,7 @@ type Hub struct {
 	tether      map[string]bool
 	elsewhere   map[string]time.Time
 	problems    map[string]string
+	runs        map[string]Run
 	subscribers map[chan struct{}]struct{}
 }
 
@@ -103,6 +119,7 @@ func NewHub(library *sessions.Library, notifier *notify.Notifier) *Hub {
 		tether:      map[string]bool{},
 		elsewhere:   map[string]time.Time{},
 		problems:    map[string]string{},
+		runs:        map[string]Run{},
 		subscribers: map[chan struct{}]struct{}{},
 	}
 }
@@ -373,6 +390,18 @@ func (hub *Hub) SetProblem(project, id, message string) {
 	}
 }
 
+// SetRun records how Tether runs a session and what its process reported.
+func (hub *Hub) SetRun(project, id string, run Run) {
+	key := session{project: project, id: id}.key()
+	hub.mutex.Lock()
+	changed := hub.runs[key] != run
+	hub.runs[key] = run
+	hub.mutex.Unlock()
+	if changed {
+		hub.broadcast()
+	}
+}
+
 func (hub *Hub) setActivity(current session, status Status) {
 	hub.mutex.Lock()
 	changed := hub.activity[current.key()] != status
@@ -394,6 +423,7 @@ func (hub *Hub) Snapshot() Snapshot {
 		Tether:      map[string]bool{},
 		Elsewhere:   map[string]time.Time{},
 		Problems:    map[string]string{},
+		Runs:        map[string]Run{},
 	}
 	for key, status := range hub.activity {
 		snapshot.Sessions[key] = status
@@ -410,6 +440,9 @@ func (hub *Hub) Snapshot() Snapshot {
 	}
 	for key, message := range hub.problems {
 		snapshot.Problems[key] = message
+	}
+	for key, run := range hub.runs {
+		snapshot.Runs[key] = run
 	}
 	for _, permission := range hub.permissions {
 		snapshot.Permissions = append(snapshot.Permissions, *permission)

@@ -29,7 +29,8 @@ func TestMain(m *testing.M) {
 }
 
 // fakeClaude answers each user message with an init and a result. "tool" first asks to run Bash,
-// "slow" waits for an interrupt, "crash" fails.
+// "slow" waits for an interrupt, "crash" fails, "stream" streams a reply. It answers initialize and
+// appends every other control request's subtype to the log's ".controls" file.
 func fakeClaude(logPath string) {
 	folder, _ := os.Getwd()
 	os.WriteFile(logPath, []byte(folder+"\n"+strings.Join(os.Args[1:], " ")), 0o600)
@@ -45,11 +46,28 @@ func fakeClaude(logPath string) {
 	}
 	for {
 		message := next()
+		if message["type"] == "control_request" {
+			request := message["request"].(map[string]any)
+			if request["subtype"] == "initialize" {
+				output.Encode(map[string]any{"type": "control_response", "response": map[string]any{
+					"subtype": "success", "request_id": message["request_id"], "response": map[string]any{
+						"commands": []any{map[string]any{"name": "compact", "description": "Compact"}, map[string]any{"name": "heapdump"}, map[string]any{"name": "__internal"}},
+						"models":   []any{map[string]any{"value": "opus", "displayName": "Opus", "supportsAutoMode": true}},
+						"account":  map[string]any{"email": "someone@example.com"},
+					}}})
+				continue
+			}
+			controls, _ := os.OpenFile(logPath+".controls", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+			encoded, _ := json.Marshal(request)
+			fmt.Fprintln(controls, string(encoded))
+			controls.Close()
+			continue
+		}
 		if message["type"] != "user" {
 			continue
 		}
-		text := message["message"].(map[string]any)["content"].(string)
-		output.Encode(map[string]any{"type": "system", "subtype": "init"})
+		text, _ := message["message"].(map[string]any)["content"].(string)
+		output.Encode(map[string]any{"type": "system", "subtype": "init", "model": "claude-opus-4-8", "permissionMode": "plan"})
 		switch text {
 		case "tool":
 			output.Encode(map[string]any{"type": "control_request", "request_id": "r1", "request": map[string]any{
@@ -62,6 +80,13 @@ func fakeClaude(logPath string) {
 			for request := next(); request["type"] != "control_request"; request = next() {
 			}
 			output.Encode(map[string]any{"type": "result", "subtype": "error_during_execution", "is_error": true})
+		case "stream":
+			output.Encode(map[string]any{"type": "stream_event", "parent_tool_use_id": nil, "event": map[string]any{
+				"type": "message_start", "message": map[string]any{"usage": map[string]any{"input_tokens": 10, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 90}}}})
+			output.Encode(map[string]any{"type": "stream_event", "parent_tool_use_id": nil, "event": map[string]any{
+				"type": "content_block_delta", "delta": map[string]any{"type": "text_delta", "text": "Hel"}}})
+			output.Encode(map[string]any{"type": "result", "subtype": "success", "result": "Hello", "modelUsage": map[string]any{
+				"claude-opus-4-8": map[string]any{"contextWindow": 200000}, "claude-haiku-4-5": map[string]any{"contextWindow": 1000000}}})
 		case "crash":
 			fmt.Fprintln(os.Stderr, "boom")
 			os.Exit(3)
@@ -78,6 +103,15 @@ type fakeAttention struct {
 	problem  string
 	asked    []hooks.Input
 	decision hooks.Decision
+	run      hooks.Run
+	runs     []hooks.Run
+}
+
+func (attention *fakeAttention) SetRun(project, session string, run hooks.Run) {
+	attention.mutex.Lock()
+	attention.run = run
+	attention.runs = append(attention.runs, run)
+	attention.mutex.Unlock()
 }
 
 func (attention *fakeAttention) HoldForPhone(ctx context.Context, input hooks.Input) (hooks.Decision, bool) {
@@ -152,6 +186,8 @@ func newFixture(t *testing.T, allowedRoot func(root string) string) fixture {
 	return fixture{runner: runner, attention: attention, folder: folder, logPath: logPath}
 }
 
+func text(value string) Message { return Message{Text: value} }
+
 func insideRoot(root string) string { return filepath.Join(root, "work") }
 
 func lastActivity(attention *fakeAttention) hooks.Status {
@@ -163,7 +199,7 @@ func lastActivity(attention *fakeAttention) hooks.Status {
 
 func TestSendResumesInTheProjectFolder(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	if err := fixture.runner.Send(testProject, testSession, "hello"); err != nil {
+	if err := fixture.runner.Send(testProject, testSession, text("hello")); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the turn to end", func() bool {
@@ -186,7 +222,7 @@ func TestSendResumesInTheProjectFolder(t *testing.T) {
 
 func TestToolRequestGoesToThePhone(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	if err := fixture.runner.Send(testProject, testSession, "tool"); err != nil {
+	if err := fixture.runner.Send(testProject, testSession, text("tool")); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the tool request", func() bool {
@@ -203,7 +239,7 @@ func TestInterrupt(t *testing.T) {
 	if err := fixture.runner.Interrupt(testProject, testSession); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("interrupt with nothing running = %v", err)
 	}
-	if err := fixture.runner.Send(testProject, testSession, "slow"); err != nil {
+	if err := fixture.runner.Send(testProject, testSession, text("slow")); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "working", func() bool {
@@ -219,14 +255,14 @@ func TestInterrupt(t *testing.T) {
 
 func TestCrashIsReported(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	if err := fixture.runner.Send(testProject, testSession, "crash"); err != nil {
+	if err := fixture.runner.Send(testProject, testSession, text("crash")); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the problem", func() bool {
 		return fixture.attention.read(func(a *fakeAttention) bool { return !a.tether && strings.Contains(a.problem, "boom") })
 	})
 	// The next message starts a new process and clears the problem.
-	if err := fixture.runner.Send(testProject, testSession, "hello"); err != nil {
+	if err := fixture.runner.Send(testProject, testSession, text("hello")); err != nil {
 		t.Fatal(err)
 	}
 	if fixture.attention.read(func(a *fakeAttention) bool { return a.problem != "" }) {
@@ -237,7 +273,7 @@ func TestCrashIsReported(t *testing.T) {
 func TestFolderOutsideAllowedRoots(t *testing.T) {
 	fixture := newFixture(t, func(root string) string { return filepath.Join(root, "elsewhere") })
 	os.MkdirAll(filepath.Join(filepath.Dir(fixture.logPath), "elsewhere"), 0o700)
-	if err := fixture.runner.Send(testProject, testSession, "hello"); !errors.Is(err, ErrOutsideRoots) {
+	if err := fixture.runner.Send(testProject, testSession, text("hello")); !errors.Is(err, ErrOutsideRoots) {
 		t.Fatalf("send = %v, want ErrOutsideRoots", err)
 	}
 }
@@ -245,11 +281,11 @@ func TestFolderOutsideAllowedRoots(t *testing.T) {
 func TestUnknownSession(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
 	for _, session := range []string{"missing", "../abc-123", "-abc"} {
-		if err := fixture.runner.Send(testProject, session, "hello"); !errors.Is(err, sessions.ErrNotFound) {
+		if err := fixture.runner.Send(testProject, session, text("hello")); !errors.Is(err, sessions.ErrNotFound) {
 			t.Errorf("send to %q = %v, want ErrNotFound", session, err)
 		}
 	}
-	if err := fixture.runner.Send(testProject, testSession, "  \n"); !errors.Is(err, ErrEmptyMessage) {
+	if err := fixture.runner.Send(testProject, testSession, text("  \n")); !errors.Is(err, ErrEmptyMessage) {
 		t.Errorf("empty send = %v", err)
 	}
 }

@@ -12,6 +12,7 @@ import { useTheme } from './theme'
 
 // The chat page carries markdown and code highlighting; load it only when a chat is opened.
 const Chat = lazy(() => import('./pages/Chat'))
+const NewChat = lazy(() => import('./pages/NewChat'))
 
 type AuthStatus = { authenticated: boolean; local: boolean; setupComplete: boolean }
 
@@ -59,6 +60,13 @@ export default function App() {
     <Switch>
       <Route path="/">{() => <Projects />}</Route>
       <Route path="/p/:project">{(params) => <Sessions projectId={params.project} />}</Route>
+      <Route path="/p/:project/new">
+        {(params) => (
+          <Suspense fallback={<main className="page hint">Loading…</main>}>
+            <NewChat projectId={params.project} />
+          </Suspense>
+        )}
+      </Route>
       <Route path="/p/:project/s/:session">
         {(params) => (
           <Suspense fallback={<main className="page hint">Loading…</main>}>

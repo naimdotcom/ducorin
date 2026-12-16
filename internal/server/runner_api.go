@@ -7,28 +7,48 @@ import (
 	"tether/internal/runner"
 )
 
-// A message is typed or dictated on a phone; this is far more than that needs.
-const maxMessageBodyBytes = 256 << 10
+// A message can carry up to four phone photos as base64; the phone shrinks them first, so this is plenty.
+const maxMessageBodyBytes = 32 << 20
+
+const maxSettingsBodyBytes = 4 << 10
 
 type runnerAPI struct {
 	runner *runner.Runner
 }
 
 func (api *runnerAPI) register(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/projects/{project}/sessions", api.handleNewSession)
 	mux.HandleFunc("POST /api/projects/{project}/sessions/{session}/messages", api.handleSend)
 	mux.HandleFunc("POST /api/projects/{project}/sessions/{session}/interrupt", api.handleInterrupt)
+	mux.HandleFunc("PUT /api/projects/{project}/sessions/{session}/settings", api.handleSettings)
+	mux.HandleFunc("GET /api/projects/{project}/capabilities", api.handleCapabilities)
+	mux.HandleFunc("GET /api/projects/{project}/files", api.handleFiles)
 }
 
-type sendRequest struct {
-	Text string `json:"text"`
+type newSessionRequest struct {
+	runner.Message
+	Settings runner.Settings `json:"settings"`
 }
 
-func (api *runnerAPI) handleSend(writer http.ResponseWriter, request *http.Request) {
-	var body sendRequest
+func (api *runnerAPI) handleNewSession(writer http.ResponseWriter, request *http.Request) {
+	var body newSessionRequest
 	if !readJSON(writer, request, &body, maxMessageBodyBytes) {
 		return
 	}
-	err := api.runner.Send(request.PathValue("project"), request.PathValue("session"), body.Text)
+	session, err := api.runner.NewSession(request.PathValue("project"), body.Settings, body.Message)
+	if err != nil {
+		api.reply(writer, request, err)
+		return
+	}
+	writeJSON(writer, request, map[string]string{"sessionId": session})
+}
+
+func (api *runnerAPI) handleSend(writer http.ResponseWriter, request *http.Request) {
+	var body runner.Message
+	if !readJSON(writer, request, &body, maxMessageBodyBytes) {
+		return
+	}
+	err := api.runner.Send(request.PathValue("project"), request.PathValue("session"), body)
 	api.reply(writer, request, err)
 }
 
@@ -37,11 +57,38 @@ func (api *runnerAPI) handleInterrupt(writer http.ResponseWriter, request *http.
 	api.reply(writer, request, err)
 }
 
+func (api *runnerAPI) handleSettings(writer http.ResponseWriter, request *http.Request) {
+	var body runner.Settings
+	if !readJSON(writer, request, &body, maxSettingsBodyBytes) {
+		return
+	}
+	err := api.runner.Configure(request.PathValue("project"), request.PathValue("session"), body)
+	api.reply(writer, request, err)
+}
+
+func (api *runnerAPI) handleCapabilities(writer http.ResponseWriter, request *http.Request) {
+	capabilities, err := api.runner.Capabilities(request.PathValue("project"))
+	if err != nil {
+		api.reply(writer, request, err)
+		return
+	}
+	writeJSON(writer, request, capabilities)
+}
+
+func (api *runnerAPI) handleFiles(writer http.ResponseWriter, request *http.Request) {
+	files, err := api.runner.Files(request.PathValue("project"), request.URL.Query().Get("q"))
+	if err != nil {
+		api.reply(writer, request, err)
+		return
+	}
+	writeJSON(writer, request, files)
+}
+
 func (api *runnerAPI) reply(writer http.ResponseWriter, request *http.Request, err error) {
 	switch {
 	case err == nil:
 		writeJSON(writer, request, map[string]bool{"ok": true})
-	case errors.Is(err, runner.ErrEmptyMessage):
+	case errors.Is(err, runner.ErrEmptyMessage), errors.Is(err, runner.ErrInvalidImage), errors.Is(err, runner.ErrInvalidSettings):
 		writeMessage(writer, http.StatusBadRequest, err.Error())
 	case errors.Is(err, runner.ErrOutsideRoots):
 		writeMessage(writer, http.StatusForbidden, err.Error())

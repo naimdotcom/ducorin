@@ -129,6 +129,18 @@ func (library *Library) SessionPath(projectID, sessionID string) (string, error)
 	return path, nil
 }
 
+// NewSessionPath is where Claude Code will write a session that does not exist yet.
+func (library *Library) NewSessionPath(projectID, sessionID string) (string, error) {
+	dir, err := library.projectDir(projectID)
+	if err != nil {
+		return "", err
+	}
+	if !isSafeName(sessionID) {
+		return "", ErrNotFound
+	}
+	return filepath.Join(dir, sessionID+".jsonl"), nil
+}
+
 type sessionFile struct {
 	id      string
 	path    string

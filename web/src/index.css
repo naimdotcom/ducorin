@@ -311,6 +311,11 @@ code {
   cursor: pointer;
 }
 
+.new-chat-button {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
 .primary-button:disabled,
 .secondary-button:disabled {
   opacity: 0.5;
