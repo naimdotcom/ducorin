@@ -14,6 +14,7 @@ import (
 	"tether/internal/browser"
 	"tether/internal/config"
 	"tether/internal/server"
+	"tether/internal/store"
 	"tether/internal/tray"
 	"tether/web"
 )
@@ -29,11 +30,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	token, err := config.LoadOrCreateToken()
+	configDir, err := config.Dir()
 	if err != nil {
-		log.Fatalf("login token: %v", err)
+		log.Fatalf("config folder: %v", err)
 	}
-	appServer := server.New(ui, port, auth.New(token))
+	database, err := store.Open(filepath.Join(configDir, "tether.db"))
+	if err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	defer database.Close()
+	authenticator := auth.New(database)
+	appServer := server.New(ui, port, authenticator)
 
 	if err := appServer.Start(); err != nil {
 		if anotherCopyRunning(appServer.LocalURL()) {
@@ -44,6 +51,10 @@ func main() {
 		log.Fatalf("cannot start: %v", err)
 	}
 	log.Printf("%s running at %s", AppName, appServer.LocalURL())
+
+	if !authenticator.SetupComplete() {
+		browser.Open(appServer.LocalURL() + "/setup")
+	}
 
 	if err := autostart.Refresh(); err != nil {
 		log.Printf("launch at login refresh: %v", err)

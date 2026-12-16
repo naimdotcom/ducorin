@@ -23,7 +23,6 @@ import (
 type Server struct {
 	port    int
 	handler http.Handler
-	auth    *auth.Auth
 
 	mutex         sync.Mutex
 	running       bool
@@ -32,14 +31,34 @@ type Server struct {
 }
 
 func New(ui fs.FS, port int, authenticator *auth.Auth) *Server {
-	server := &Server{port: port, auth: authenticator, listeners: map[string]*http.Server{}}
+	server := &Server{port: port, listeners: map[string]*http.Server{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	mux.HandleFunc("GET /api/connect", server.handleConnect)
 	mux.HandleFunc("GET /api/connect/qr.png", server.handleConnectQR)
+	authenticator.RegisterRoutes(mux)
 	mux.Handle("/", spaHandler(ui))
-	server.handler = authenticator.Middleware(mux)
+	server.handler = server.requireKnownHost(authenticator.Middleware(mux))
 	return server
+}
+
+// requireKnownHost answers only to the addresses Tether listens on. This stops DNS rebinding:
+// a website pointing its own domain at this computer would arrive with that domain as Host.
+func (server *Server) requireKnownHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		host, _, err := net.SplitHostPort(request.Host)
+		if err != nil {
+			host = request.Host
+		}
+		server.mutex.Lock()
+		known := host == "127.0.0.1" || host == "localhost" || (host != "" && host == server.tailscaleHost)
+		server.mutex.Unlock()
+		if !known {
+			http.Error(writer, "unknown host", http.StatusMisdirectedRequest)
+			return
+		}
+		next.ServeHTTP(writer, request)
+	})
 }
 
 func (server *Server) LocalURL() string {
@@ -77,17 +96,20 @@ func (server *Server) Start() error {
 	return nil
 }
 
+// Stop releases the lock before waiting for open requests, because those requests take the lock too.
 func (server *Server) Stop() {
 	server.mutex.Lock()
-	defer server.mutex.Unlock()
-	for address, httpServer := range server.listeners {
+	stopping := server.listeners
+	server.listeners = map[string]*http.Server{}
+	server.running = false
+	server.tailscaleHost = ""
+	server.mutex.Unlock()
+
+	for _, httpServer := range stopping {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		httpServer.Shutdown(ctx)
 		cancel()
-		delete(server.listeners, address)
 	}
-	server.running = false
-	server.tailscaleHost = ""
 }
 
 // SyncTailscale follows the Tailscale address as it appears, changes or disappears.
@@ -145,7 +167,7 @@ func handleHealth(writer http.ResponseWriter, _ *http.Request) {
 	json.NewEncoder(writer).Encode(map[string]bool{"ok": true})
 }
 
-// The connect endpoints carry the login token inside the QR code, so they answer only on this computer.
+// The phone QR page is for the Mac's own screen; other devices have no use for it.
 func (server *Server) handleConnect(writer http.ResponseWriter, request *http.Request) {
 	if !auth.IsLocal(request) {
 		http.Error(writer, "only available on this computer", http.StatusForbidden)
@@ -165,7 +187,7 @@ func (server *Server) handleConnectQR(writer http.ResponseWriter, request *http.
 		http.Error(writer, "Tailscale is not connected", http.StatusServiceUnavailable)
 		return
 	}
-	image, err := qrcode.Encode(phoneURL+server.auth.LoginPath(), qrcode.Medium, 512)
+	image, err := qrcode.Encode(phoneURL, qrcode.Medium, 512)
 	if err != nil {
 		http.Error(writer, err.Error(), http.StatusInternalServerError)
 		return

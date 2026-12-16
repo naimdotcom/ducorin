@@ -41,3 +41,29 @@ export function useApi<T>(path: string | null): ApiState<T> {
     reload,
   }
 }
+
+export class ApiError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+// The one way components send changes to the Go side. Throws ApiError with the server's message.
+export async function apiPost<T = unknown>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const responseBody = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new ApiError(response.status, responseBody.error ?? `${response.status} ${response.statusText}`)
+  }
+  return responseBody as T
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}

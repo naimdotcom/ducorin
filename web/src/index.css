@@ -57,3 +57,77 @@ body {
   color: var(--muted);
   font-size: 14px;
 }
+
+.auth-form {
+  width: min(320px, calc(100vw - 48px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.auth-form h1 {
+  text-align: center;
+}
+
+.auth-form h2 {
+  margin: 12px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.setup-form .qr {
+  width: 200px;
+  height: 200px;
+  margin: 0 auto;
+}
+
+.auth-form input {
+  padding: 10px 12px;
+  border: 1px solid #3c3c3c;
+  border-radius: 6px;
+  background: #2a2a2a;
+  color: var(--foreground);
+  font-size: 16px;
+}
+
+.auth-form input:focus {
+  outline: 1px solid #569cd6;
+  border-color: #569cd6;
+}
+
+.code-input {
+  text-align: center;
+  letter-spacing: 0.4em;
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+.auth-form button[type='submit'] {
+  padding: 10px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #0e639c;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.auth-form button[type='submit']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.link-button {
+  border: none;
+  background: none;
+  color: #569cd6;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 14px;
+}

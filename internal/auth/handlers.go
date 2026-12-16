@@ -1,0 +1,263 @@
+package auth
+
+import (
+	"encoding/json"
+	"log"
+	"math"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/skip2/go-qrcode"
+)
+
+const maxRequestBodyBytes = 64 * 1024
+
+func (auth *Auth) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/auth/status", auth.handleStatus)
+	mux.HandleFunc("POST /api/auth/login", auth.handleLogin)
+	mux.HandleFunc("POST /api/auth/logout", auth.handleLogout)
+	mux.HandleFunc("GET /api/setup/totp.png", localOnly(auth.handleSetupTOTPImage))
+	mux.HandleFunc("POST /api/setup", localOnly(auth.handleSetup))
+}
+
+func localOnly(handler http.HandlerFunc) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		if !IsLocal(request) {
+			writeError(writer, http.StatusForbidden, "only available on the computer running Tether")
+			return
+		}
+		handler(writer, request)
+	}
+}
+
+func (auth *Auth) handleStatus(writer http.ResponseWriter, request *http.Request) {
+	local := IsLocal(request)
+	authenticated := local
+	if !local {
+		_, authenticated = auth.currentSession(request)
+	}
+	writeJSON(writer, http.StatusOK, map[string]bool{
+		"authenticated": authenticated,
+		"local":         local,
+		"setupComplete": auth.SetupComplete(),
+	})
+}
+
+type loginRequest struct {
+	Method string `json:"method"`
+	Secret string `json:"secret"`
+}
+
+func (auth *Auth) handleLogin(writer http.ResponseWriter, request *http.Request) {
+	var body loginRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	if !auth.SetupComplete() {
+		writeError(writer, http.StatusConflict, "Finish setup on your Mac first")
+		return
+	}
+
+	auth.loginMutex.Lock()
+	defer auth.loginMutex.Unlock()
+
+	now := auth.now()
+	if now.Before(auth.lockedUntil) {
+		retryAfterSeconds := int(math.Ceil(auth.lockedUntil.Sub(now).Seconds()))
+		writer.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
+		writeError(writer, http.StatusTooManyRequests, "Too many failed attempts. Try again later.")
+		return
+	}
+
+	var ok bool
+	var failureMessage string
+	switch body.Method {
+	case "password":
+		ok = auth.checkPassword(body.Secret)
+		failureMessage = "Wrong password"
+	case "totp":
+		ok = auth.useTOTPCode(strings.ReplaceAll(body.Secret, " ", ""))
+		failureMessage = "Wrong or already used code"
+	default:
+		writeError(writer, http.StatusBadRequest, "unknown login method")
+		return
+	}
+
+	if !ok {
+		auth.recordFailedLogin(request)
+		writeError(writer, http.StatusUnauthorized, failureMessage)
+		return
+	}
+	auth.failedLogins = 0
+	if err := auth.startSession(writer, request, body.Method); err != nil {
+		log.Printf("start login session: %v", err)
+		writeError(writer, http.StatusInternalServerError, "could not log in")
+		return
+	}
+	log.Printf("login by %s from %s", body.Method, clientIP(request))
+	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// recordFailedLogin counts failures across all devices; the caller holds loginMutex.
+func (auth *Auth) recordFailedLogin(request *http.Request) {
+	now := auth.now()
+	if auth.failedLogins == 0 || now.Sub(auth.firstFailureAt) > lockoutDuration {
+		auth.failedLogins = 0
+		auth.firstFailureAt = now
+	}
+	auth.failedLogins++
+	log.Printf("failed login %d/%d from %s", auth.failedLogins, maxFailedLogins, clientIP(request))
+	if auth.failedLogins >= maxFailedLogins {
+		auth.lockedUntil = now.Add(lockoutDuration)
+		auth.failedLogins = 0
+		log.Printf("login locked for %s", lockoutDuration)
+	}
+}
+
+func (auth *Auth) checkPassword(password string) bool {
+	hash, ok, err := auth.store.Setting(settingPasswordHash)
+	if err != nil || !ok {
+		return false
+	}
+	return verifyPassword(password, hash)
+}
+
+// useTOTPCode accepts each code once: its time step must be newer than the last accepted one.
+// The caller holds loginMutex.
+func (auth *Auth) useTOTPCode(code string) bool {
+	secret, ok, err := auth.store.Setting(settingTOTPSecret)
+	if err != nil || !ok {
+		return false
+	}
+	step, matched := matchTOTPStep(secret, code, auth.now())
+	if !matched {
+		return false
+	}
+	lastStepText, _, _ := auth.store.Setting(settingTOTPLastStep)
+	lastStep, _ := strconv.ParseInt(lastStepText, 10, 64)
+	if step <= lastStep {
+		return false
+	}
+	if err := auth.store.SetSettings(map[string]string{settingTOTPLastStep: strconv.FormatInt(step, 10)}); err != nil {
+		log.Printf("save authenticator step: %v", err)
+		return false
+	}
+	return true
+}
+
+func (auth *Auth) handleLogout(writer http.ResponseWriter, request *http.Request) {
+	if session, ok := auth.currentSession(request); ok {
+		if err := auth.store.RevokeLoginSession(session.ID, auth.now()); err != nil {
+			log.Printf("revoke login session: %v", err)
+		}
+	}
+	clearSessionCookie(writer)
+	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (auth *Auth) handleSetupTOTPImage(writer http.ResponseWriter, _ *http.Request) {
+	if auth.SetupComplete() {
+		writeError(writer, http.StatusConflict, "setup is already complete")
+		return
+	}
+	auth.loginMutex.Lock()
+	defer auth.loginMutex.Unlock()
+	if auth.pendingTOTPKey == "" {
+		key, err := newTOTPKey(computerName())
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, err.Error())
+			return
+		}
+		image, err := qrcode.Encode(key.URL(), qrcode.Medium, 512)
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, err.Error())
+			return
+		}
+		auth.pendingTOTPKey = key.Secret()
+		auth.pendingTOTPImage = image
+	}
+	writer.Header().Set("Content-Type", "image/png")
+	writer.Header().Set("Cache-Control", "no-store")
+	writer.Write(auth.pendingTOTPImage)
+}
+
+type setupRequest struct {
+	Password string `json:"password"`
+	Code     string `json:"code"`
+}
+
+func (auth *Auth) handleSetup(writer http.ResponseWriter, request *http.Request) {
+	var body setupRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	if auth.SetupComplete() {
+		writeError(writer, http.StatusConflict, "setup is already complete")
+		return
+	}
+	if utf8.RuneCountInString(body.Password) < minimumPasswordLength {
+		writeError(writer, http.StatusBadRequest, "Password must be at least "+strconv.Itoa(minimumPasswordLength)+" characters")
+		return
+	}
+
+	auth.loginMutex.Lock()
+	defer auth.loginMutex.Unlock()
+	if auth.pendingTOTPKey == "" {
+		writeError(writer, http.StatusBadRequest, "Load the authenticator QR code first")
+		return
+	}
+	step, ok := matchTOTPStep(auth.pendingTOTPKey, strings.ReplaceAll(body.Code, " ", ""), auth.now())
+	if !ok {
+		writeError(writer, http.StatusBadRequest, "That code doesn't match. Check the authenticator app and try again.")
+		return
+	}
+	passwordHash, err := hashPassword(body.Password)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, err.Error())
+		return
+	}
+	err = auth.store.SetSettings(map[string]string{
+		settingPasswordHash: passwordHash,
+		settingTOTPSecret:   auth.pendingTOTPKey,
+		settingTOTPLastStep: strconv.FormatInt(step, 10),
+	})
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, err.Error())
+		return
+	}
+	auth.pendingTOTPKey = ""
+	auth.pendingTOTPImage = nil
+	log.Printf("setup complete")
+	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// computerName labels the entry in the authenticator app, e.g. "Tether (Naims-MacBook-Air)".
+func computerName() string {
+	name, err := os.Hostname()
+	if err != nil {
+		return "this computer"
+	}
+	return strings.TrimSuffix(name, ".local")
+}
+
+func readJSON(writer http.ResponseWriter, request *http.Request, target any) bool {
+	request.Body = http.MaxBytesReader(writer, request.Body, maxRequestBodyBytes)
+	if err := json.NewDecoder(request.Body).Decode(target); err != nil {
+		writeError(writer, http.StatusBadRequest, "invalid request body")
+		return false
+	}
+	return true
+}
+
+func writeJSON(writer http.ResponseWriter, status int, body any) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+	json.NewEncoder(writer).Encode(body)
+}
+
+func writeError(writer http.ResponseWriter, status int, message string) {
+	writeJSON(writer, status, map[string]string{"error": message})
+}
