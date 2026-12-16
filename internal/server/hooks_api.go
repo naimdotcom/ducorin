@@ -16,6 +16,9 @@ const hookPath = "/api/hook"
 // Hook input carries the tool call, and a Write can carry a whole file.
 const maxHookBodyBytes = 32 << 20
 
+// A reply carries typed answers to up to four questions.
+const maxReplyBodyBytes = 64 << 10
+
 type hooksAPI struct {
 	hub          *hooks.Hub
 	settingsPath string
@@ -33,11 +36,8 @@ func (api *hooksAPI) register(mux *http.ServeMux) {
 
 type permissionOutput struct {
 	HookSpecificOutput struct {
-		HookEventName string `json:"hookEventName"`
-		Decision      struct {
-			Behavior string `json:"behavior"`
-			Message  string `json:"message,omitempty"`
-		} `json:"decision"`
+		HookEventName string         `json:"hookEventName"`
+		Decision      hooks.Decision `json:"decision"`
 	} `json:"hookSpecificOutput"`
 }
 
@@ -56,19 +56,14 @@ func (api *hooksAPI) handleHook(writer http.ResponseWriter, request *http.Reques
 		writer.WriteHeader(http.StatusOK)
 		return
 	}
-	allowed, answered := api.hub.RequestPermission(request.Context(), input)
+	decision, answered := api.hub.RequestPermission(request.Context(), input)
 	if !answered {
 		writer.WriteHeader(http.StatusOK)
 		return
 	}
 	var output permissionOutput
 	output.HookSpecificOutput.HookEventName = "PermissionRequest"
-	output.HookSpecificOutput.Decision.Behavior = "deny"
-	output.HookSpecificOutput.Decision.Message = "The user denied this from their phone (Tether)."
-	if allowed {
-		output.HookSpecificOutput.Decision.Behavior = "allow"
-		output.HookSpecificOutput.Decision.Message = ""
-	}
+	output.HookSpecificOutput.Decision = decision
 	writer.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(writer).Encode(output)
 }
@@ -78,15 +73,18 @@ func (api *hooksAPI) handleAttention(writer http.ResponseWriter, request *http.R
 }
 
 func (api *hooksAPI) handleAnswer(writer http.ResponseWriter, request *http.Request) {
-	var body struct {
-		Allow bool `json:"allow"`
-	}
-	if !readJSON(writer, request, &body, 1024) {
+	var reply hooks.Reply
+	if !readJSON(writer, request, &reply, maxReplyBodyBytes) {
 		return
 	}
-	if err := api.hub.Answer(request.PathValue("id"), body.Allow); err != nil {
+	if err := api.hub.Answer(request.PathValue("id"), reply); err != nil {
 		if errors.Is(err, hooks.ErrNoSuchPermission) {
 			writeMessage(writer, http.StatusGone, err.Error())
+			return
+		}
+		var replyError hooks.ReplyError
+		if errors.As(err, &replyError) {
+			writeMessage(writer, http.StatusBadRequest, replyError.Error())
 			return
 		}
 		writeAPIError(writer, err)

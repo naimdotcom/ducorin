@@ -70,11 +70,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("claude code settings: %v", err)
 	}
+	hub := hooks.NewHub(library, notifier)
 	appServer := server.New(ui, port, server.Services{
 		Auth:               authenticator,
 		Library:            library,
 		Watcher:            watcher,
-		Hub:                hooks.NewHub(library, notifier),
+		Hub:                hub,
 		Notifier:           notifier,
 		Certificates:       network.NewCertificates(configDir),
 		ClaudeSettingsPath: claudeSettingsPath,
@@ -89,6 +90,16 @@ func main() {
 		log.Fatalf("cannot start: %v", err)
 	}
 	log.Printf("%s running at %s", AppName, appServer.LocalURL())
+	notify.HandleMacActions(notify.MacActions{
+		Answer: func(permissionID string, allow bool) error {
+			choice := hooks.ChoiceDeny
+			if allow {
+				choice = hooks.ChoiceAllow
+			}
+			return hub.Answer(permissionID, hooks.Reply{Choice: choice})
+		},
+		Open: func(path string) { browser.Open(appServer.LocalURL() + path) },
+	})
 
 	if !authenticator.SetupComplete() {
 		browser.Open(appServer.LocalURL() + "/setup")

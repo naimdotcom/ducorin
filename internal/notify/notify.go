@@ -3,6 +3,7 @@ package notify
 import (
 	"log"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"tether/internal/store"
@@ -24,6 +25,44 @@ type Message struct {
 	URL   string `json:"url"`
 	// Tag makes a newer notification replace an older one for the same session.
 	Tag string `json:"tag"`
+	// PermissionID, when set, gives the Mac notification Allow and Deny buttons for that held request.
+	PermissionID string `json:"permissionId,omitempty"`
+}
+
+// MacActions handle what is clicked on a Mac notification: Answer for Allow and Deny, Open for the
+// notification itself (path is the Message's URL).
+type MacActions struct {
+	Answer func(permissionID string, allow bool) error
+	Open   func(path string)
+}
+
+var macActions atomic.Pointer[MacActions]
+
+// HandleMacActions sets what Mac notification clicks do; until then they do nothing.
+func HandleMacActions(actions MacActions) {
+	macActions.Store(&actions)
+}
+
+// macAction names match the action identifiers the Mac notification sends.
+const (
+	macActionAllow = "allow"
+	macActionDeny  = "deny"
+	macActionOpen  = "open"
+)
+
+func handleMacAction(action, permissionID, path string) {
+	actions := macActions.Load()
+	if actions == nil {
+		return
+	}
+	switch action {
+	case macActionAllow, macActionDeny:
+		if err := actions.Answer(permissionID, action == macActionAllow); err != nil {
+			log.Printf("answer from mac notification: %v", err)
+		}
+	case macActionOpen:
+		actions.Open(path)
+	}
 }
 
 type Preferences struct {
@@ -50,6 +89,7 @@ func New(database *store.Store, validLoginsUsedAfter func() time.Time) (*Notifie
 	if err != nil {
 		return nil, err
 	}
+	startMac()
 	return &Notifier{store: database, push: push}, nil
 }
 

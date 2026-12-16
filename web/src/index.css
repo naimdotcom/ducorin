@@ -370,6 +370,12 @@ code {
 .chat-waiting {
   position: sticky;
   bottom: 0;
+  /* A tall card scrolls inside; pinned to the bottom, its top would otherwise be out of reach. */
+  max-height: 75dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
   margin: 16px 0 0;
   padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
   background: var(--background);
@@ -419,8 +425,201 @@ code {
   gap: 8px;
 }
 
-.permission-actions .link-button {
+.permission-session {
+  display: inline-block;
+  margin-top: 10px;
+}
+
+/* Answers read like Claude Code's own numbered dialog, with buttons big enough for a thumb. */
+.answer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.answer-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--input-background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.answer-option:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.answer-option[aria-pressed='true'] {
+  border-color: var(--permission);
+  box-shadow: inset 0 0 0 1px var(--permission);
+}
+
+.answer-option:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.answer-number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.answer-description {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.answer-other,
+.answer-explain textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--input-background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px; /* 16px or more stops iOS from zooming in on focus */
+}
+
+.answer-explain textarea {
+  margin: 8px 0 10px;
+  resize: vertical;
+}
+
+.question {
+  margin: 10px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.question legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+}
+
+.question-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 4px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+
+.question-tab {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.question-tab[aria-current='step'] {
+  border-color: var(--permission);
+  background: var(--code-background);
+  color: var(--permission);
+}
+
+.question-review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+
+.review-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.review-question {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.review-answer {
+  font-weight: 500;
+}
+
+.review-missing {
+  color: var(--warning);
+}
+
+.question-skip {
   margin-left: auto;
+}
+
+/* On a phone a long question or a long list of options gets its own scroll area, so the
+   options and the buttons below them stay in reach. */
+.question-text {
+  display: block;
+  max-height: 30dvh;
+  overflow-y: auto;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.question .answer-list {
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.question-text,
+.question .answer-list,
+.question-tabs,
+.question-review,
+.permission-body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.question legend {
+  width: 100%;
+}
+
+/* Back, Next and Send stay visible at the bottom of the card while the rest scrolls. */
+.question-form .permission-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--surface);
 }
 
 .choice-list {

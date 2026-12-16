@@ -3,6 +3,7 @@ package hooks
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -125,14 +126,24 @@ func waitForPermission(t *testing.T, hub *Hub) Permission {
 	}
 }
 
+type requestResult struct {
+	decision Decision
+	answered bool
+}
+
+func requestInBackground(hub *Hub, input Input) chan requestResult {
+	result := make(chan requestResult, 1)
+	go func() {
+		decision, answered := hub.RequestPermission(context.Background(), input)
+		result <- requestResult{decision, answered}
+	}()
+	return result
+}
+
 func TestPermissionAnsweredFromPhone(t *testing.T) {
-	for _, allow := range []bool{true, false} {
+	for _, choice := range []Choice{ChoiceAllow, ChoiceDeny} {
 		hub, transcript := newTestHub(t)
-		result := make(chan [2]bool)
-		go func() {
-			allowed, answered := hub.RequestPermission(context.Background(), permissionInput(transcript))
-			result <- [2]bool{allowed, answered}
-		}()
+		result := requestInBackground(hub, permissionInput(transcript))
 		permission := waitForPermission(t, hub)
 		if permission.Project != "-Users-me-app" || permission.Session != "abc-123" || permission.ProjectName != "app" {
 			t.Errorf("permission = %+v", permission)
@@ -140,13 +151,17 @@ func TestPermissionAnsweredFromPhone(t *testing.T) {
 		if status := hub.Snapshot().Sessions["-Users-me-app/abc-123"]; status != StatusNeedsYou {
 			t.Errorf("status = %q, want needs_you", status)
 		}
-		if err := hub.Answer(permission.ID, allow); err != nil {
+		if err := hub.Answer(permission.ID, Reply{Choice: choice, Message: "use make test"}); err != nil {
 			t.Fatal(err)
 		}
-		if got := <-result; got != [2]bool{allow, true} {
-			t.Errorf("allow=%v: got %v", allow, got)
+		got := <-result
+		if !got.answered || got.decision.Behavior != string(choice) {
+			t.Errorf("%s: got %+v", choice, got)
 		}
-		if err := hub.Answer(permission.ID, true); err != ErrNoSuchPermission {
+		if choice == ChoiceDeny && !strings.Contains(got.decision.Message, "use make test") {
+			t.Errorf("deny message = %q, want the user's words", got.decision.Message)
+		}
+		if err := hub.Answer(permission.ID, Reply{Choice: ChoiceAllow}); err != ErrNoSuchPermission {
 			t.Errorf("second answer: %v", err)
 		}
 	}
@@ -193,16 +208,66 @@ func TestPermissionGivenUpByClaude(t *testing.T) {
 	}
 }
 
+func TestAllowAlwaysSendsBackOnlyOfferedSuggestions(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	input := permissionInput(transcript)
+	offered := `{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test"}],"behavior":"allow","destination":"localSettings"}`
+	input.PermissionSuggestions = []json.RawMessage{
+		json.RawMessage(offered),
+		json.RawMessage(`{"type":"setMode","mode":"bypassPermissions","destination":"session"}`),
+	}
+	result := requestInBackground(hub, input)
+	permission := waitForPermission(t, hub)
+	if len(permission.Suggestions) != 1 || permission.Suggestions[0].Label != "Yes, and don't ask again for Bash(npm test) in this project" {
+		t.Fatalf("suggestions = %+v, want only the rule, with bypass dropped", permission.Suggestions)
+	}
+	var replyError ReplyError
+	if err := hub.Answer(permission.ID, Reply{Choice: ChoiceAllowAlways, Suggestion: 1}); !errors.As(err, &replyError) {
+		t.Fatalf("unknown suggestion: err = %v, want ReplyError", err)
+	}
+	if err := hub.Answer(permission.ID, Reply{Choice: ChoiceAllowAlways, Suggestion: 0}); err != nil {
+		t.Fatal(err)
+	}
+	got := <-result
+	if got.decision.Behavior != "allow" || len(got.decision.UpdatedPermissions) != 1 || string(got.decision.UpdatedPermissions[0]) != offered {
+		t.Errorf("decision = %+v", got.decision)
+	}
+}
+
+func TestQuestionAnsweredFromPhone(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	input := permissionInput(transcript)
+	input.ToolName = "AskUserQuestion"
+	input.ToolInput = json.RawMessage(`{"questions":[` +
+		`{"question":"Which framework?","header":"Framework","options":[{"label":"React"},{"label":"Vue"}],"multiSelect":false},` +
+		`{"question":"Which extras?","header":"Extras","options":[{"label":"Tests"},{"label":"Docs"}],"multiSelect":true}]}`)
+	result := requestInBackground(hub, input)
+	permission := waitForPermission(t, hub)
+
+	var replyError ReplyError
+	if err := hub.Answer(permission.ID, Reply{Choice: ChoiceAllow, Answers: map[string]string{"Which framework?": "Vue"}}); !errors.As(err, &replyError) {
+		t.Fatalf("missing answer: err = %v, want ReplyError", err)
+	}
+	answers := map[string]string{"Which framework?": "Vue", "Which extras?": "Tests, Docs"}
+	if err := hub.Answer(permission.ID, Reply{Choice: ChoiceAllow, Answers: answers}); err != nil {
+		t.Fatal(err)
+	}
+	got := <-result
+	var updated struct {
+		Questions []json.RawMessage `json:"questions"`
+		Answers   map[string]string `json:"answers"`
+	}
+	json.Unmarshal(got.decision.UpdatedInput, &updated)
+	if got.decision.Behavior != "allow" || len(updated.Questions) != 2 || updated.Answers["Which extras?"] != "Tests, Docs" {
+		t.Errorf("decision = %+v, updated input = %s", got.decision, got.decision.UpdatedInput)
+	}
+}
+
 func TestPermissionNotHeldWhenOffOrOutsideSessions(t *testing.T) {
 	hub, transcript := newTestHub(t)
 	outside := permissionInput("/tmp/elsewhere/x.jsonl")
 	if _, answered := hub.RequestPermission(context.Background(), outside); answered {
 		t.Error("transcript outside the sessions folder must not be held")
-	}
-	question := permissionInput(transcript)
-	question.ToolName = "AskUserQuestion"
-	if _, answered := hub.RequestPermission(context.Background(), question); answered {
-		t.Error("AskUserQuestion must stay at the Mac")
 	}
 	hub.notifier.SetPreferences(notify.Preferences{AnswerFromPhone: false})
 	if _, answered := hub.RequestPermission(context.Background(), permissionInput(transcript)); answered {

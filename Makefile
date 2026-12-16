@@ -15,11 +15,13 @@ web:
 	touch web/dist/.gitkeep
 
 # macOS menu bar app: no Dock icon (LSUIElement), double-click to start.
+# Signed ad-hoc because macOS lets only a signed bundle ask to show notifications.
 app: build
 	rm -rf $(APP_BUNDLE)
 	mkdir -p $(APP_BUNDLE)/Contents/MacOS
 	cp packaging/macos/Info.plist $(APP_BUNDLE)/Contents/Info.plist
 	cp bin/$(NAME) $(APP_BUNDLE)/Contents/MacOS/$(NAME)
+	codesign --force --sign - $(APP_BUNDLE)
 
 run: build
 	./bin/$(NAME)

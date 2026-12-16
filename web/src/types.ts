@@ -59,8 +59,15 @@ export type PermissionRequest = {
   projectName: string
   toolName: string
   toolInput: Record<string, unknown> | null
+  suggestions: { label: string }[] // Claude Code's "don't ask again" options, in its order
   createdAt: string
 }
+
+// The answer to a held request; the server checks it against what was asked.
+export type PermissionReply =
+  | { choice: 'allow'; answers?: Record<string, string> }
+  | { choice: 'allow_always'; suggestion: number }
+  | { choice: 'deny'; message?: string }
 
 export type Attention = {
   permissions: PermissionRequest[]

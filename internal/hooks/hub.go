@@ -42,9 +42,11 @@ type Input struct {
 	ToolName             string          `json:"tool_name"`
 	ToolInput            json.RawMessage `json:"tool_input"`
 	LastAssistantMessage string          `json:"last_assistant_message"`
+	// PermissionSuggestions are the "don't ask again" updates Claude Code offers with a PermissionRequest.
+	PermissionSuggestions []json.RawMessage `json:"permission_suggestions"`
 }
 
-// Permission is a tool call waiting for approval from the phone.
+// Permission is a tool call (or an AskUserQuestion) waiting for an answer from Tether.
 type Permission struct {
 	ID          string          `json:"id"`
 	Project     string          `json:"project"`
@@ -52,11 +54,12 @@ type Permission struct {
 	ProjectName string          `json:"projectName"`
 	ToolName    string          `json:"toolName"`
 	ToolInput   json.RawMessage `json:"toolInput"`
+	Suggestions []Suggestion    `json:"suggestions"`
 	CreatedAt   time.Time       `json:"createdAt"`
 
 	inputKey string
 	done     chan struct{}
-	allowed  *bool // set once, before done closes; nil when resolved without an answer
+	decision *Decision // set once, before done closes; nil when resolved without an answer
 }
 
 type Snapshot struct {
@@ -149,30 +152,30 @@ func (hub *Hub) handleNotification(current session, input Input) {
 			return
 		}
 		hub.setActivity(current, StatusNeedsYou)
-		hub.notifyAttention(current, "Needs your permission", input.Message)
+		hub.notifyAttention(current, "Needs your permission", input.Message, "")
 	case "elicitation_dialog", "agent_needs_input":
 		hub.setActivity(current, StatusNeedsYou)
-		hub.notifyAttention(current, "Has a question for you", input.Message)
+		hub.notifyAttention(current, "Has a question for you", input.Message, "")
 	case "idle_prompt":
 		hub.setActivity(current, StatusIdle)
 	}
 }
 
-func (hub *Hub) notifyAttention(current session, headline, detail string) {
+// notifyAttention notifies that a session waits; permissionID lets the Mac notification answer it.
+func (hub *Hub) notifyAttention(current session, headline, detail, permissionID string) {
 	body := headline
 	if detail != "" {
 		body += "\n" + detail
 	}
-	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: current.name, Body: body, URL: current.url(), Tag: "session-" + current.id})
+	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: current.name, Body: body, URL: current.url(), Tag: "session-" + current.id, PermissionID: permissionID})
 }
 
-// RequestPermission holds Claude Code's permission request until the phone answers, the request is
+// RequestPermission holds Claude Code's permission request until Tether answers, the request is
 // answered at the Mac, or Claude Code gives up. ok is false when Tether does not answer.
-func (hub *Hub) RequestPermission(ctx context.Context, input Input) (allowed bool, ok bool) {
+func (hub *Hub) RequestPermission(ctx context.Context, input Input) (decision Decision, ok bool) {
 	current, known := hub.sessionOf(input)
-	// AskUserQuestion needs typed answers, which the phone can't send yet; it stays at the Mac.
-	if !known || input.ToolName == "AskUserQuestion" || !hub.notifier.Preferences().AnswerFromPhone {
-		return false, false
+	if !known || !hub.notifier.Preferences().AnswerFromPhone {
+		return Decision{}, false
 	}
 	permission := &Permission{
 		ID:          randomID(),
@@ -181,6 +184,7 @@ func (hub *Hub) RequestPermission(ctx context.Context, input Input) (allowed boo
 		ProjectName: current.name,
 		ToolName:    input.ToolName,
 		ToolInput:   input.ToolInput,
+		Suggestions: suggestionsOf(input.PermissionSuggestions),
 		CreatedAt:   time.Now(),
 		inputKey:    inputKey(input.ToolName, input.ToolInput),
 		done:        make(chan struct{}),
@@ -191,7 +195,12 @@ func (hub *Hub) RequestPermission(ctx context.Context, input Input) (allowed boo
 	hub.broadcast()
 
 	notifyLater := time.AfterFunc(attentionDelay, func() {
-		hub.notifyAttention(current, "Wants to use "+input.ToolName, describeTool(input.ToolName, input.ToolInput))
+		if input.ToolName == "AskUserQuestion" {
+			// Questions need choosing on a screen, so the Mac notification has no buttons for them.
+			hub.notifyAttention(current, "Has a question for you", describeTool(input.ToolName, input.ToolInput), "")
+			return
+		}
+		hub.notifyAttention(current, "Wants to use "+input.ToolName, describeTool(input.ToolName, input.ToolInput), permission.ID)
 	})
 	defer notifyLater.Stop()
 
@@ -200,31 +209,42 @@ func (hub *Hub) RequestPermission(ctx context.Context, input Input) (allowed boo
 	case <-ctx.Done():
 		hub.resolve(permission.ID, nil)
 	}
-	if permission.allowed == nil {
-		return false, false
+	if permission.decision == nil {
+		return Decision{}, false
 	}
-	return *permission.allowed, true
+	return *permission.decision, true
 }
 
 var ErrNoSuchPermission = errors.New("this request was already answered or withdrawn")
 
-// Answer is the phone's decision on a held request.
-func (hub *Hub) Answer(id string, allow bool) error {
-	if !hub.resolve(id, &allow) {
+// Answer resolves a held request with an answer from the phone or a Mac notification.
+func (hub *Hub) Answer(id string, reply Reply) error {
+	hub.mutex.Lock()
+	permission, ok := hub.permissions[id]
+	hub.mutex.Unlock()
+	if !ok {
+		return ErrNoSuchPermission
+	}
+	// decide reads only fields fixed at creation, so it needs no lock.
+	decision, err := permission.decide(reply)
+	if err != nil {
+		return err
+	}
+	if !hub.resolve(id, &decision) {
 		return ErrNoSuchPermission
 	}
 	return nil
 }
 
 // resolve removes a held request and wakes its waiting hook; it reports false if it was already gone.
-func (hub *Hub) resolve(id string, allowed *bool) bool {
+func (hub *Hub) resolve(id string, decision *Decision) bool {
 	hub.mutex.Lock()
 	permission, ok := hub.permissions[id]
 	if ok {
 		delete(hub.permissions, id)
-		permission.allowed = allowed
+		permission.decision = decision
 		close(permission.done)
-		if allowed != nil && *allowed {
+		if decision != nil && decision.Behavior == "allow" {
 			hub.activity[permission.Project+"/"+permission.Session] = StatusWorking
 		}
 	}
@@ -329,6 +349,11 @@ func inputKey(toolName string, toolInput json.RawMessage) string {
 func describeTool(toolName string, toolInput json.RawMessage) string {
 	var fields map[string]any
 	json.Unmarshal(toolInput, &fields)
+	if toolName == "AskUserQuestion" {
+		if questions := questionsOf(toolInput); len(questions) > 0 {
+			return questions[0].Question
+		}
+	}
 	for _, name := range []string{"command", "file_path", "notebook_path", "url", "pattern", "query", "description"} {
 		if value, ok := fields[name].(string); ok && value != "" {
 			if name == "file_path" || name == "notebook_path" {
