@@ -7,6 +7,16 @@ export type ApiState<T> = {
   reload: () => void
 }
 
+// apiGet is the one GET primitive; components use it through useApi or useTranscript, never directly.
+export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(path, { signal })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new ApiError(response.status, body.error ?? `${response.status} ${response.statusText}`)
+  }
+  return (await response.json()) as T
+}
+
 type ApiResult<T> = { path: string; requestKey: string; data?: T; error?: Error }
 
 // The one way components fetch from the Go side. Pass null to skip fetching.
@@ -19,11 +29,7 @@ export function useApi<T>(path: string | null): ApiState<T> {
   useEffect(() => {
     if (path === null || requestKey === null) return
     const controller = new AbortController()
-    fetch(path, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
-        return (await response.json()) as T
-      })
+    apiGet<T>(path, controller.signal)
       .then((data) => setResult({ path, requestKey, data }))
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return

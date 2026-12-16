@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"log"
@@ -17,6 +16,7 @@ import (
 
 	"tether/internal/auth"
 	"tether/internal/network"
+	"tether/internal/sessions"
 )
 
 // Server serves the same handler on localhost and, when connected, on the Tailscale address.
@@ -30,13 +30,14 @@ type Server struct {
 	tailscaleHost string
 }
 
-func New(ui fs.FS, port int, authenticator *auth.Auth) *Server {
+func New(ui fs.FS, port int, authenticator *auth.Auth, library *sessions.Library, watcher *sessions.Watcher) *Server {
 	server := &Server{port: port, listeners: map[string]*http.Server{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	mux.HandleFunc("GET /api/connect", server.handleConnect)
 	mux.HandleFunc("GET /api/connect/qr.png", server.handleConnectQR)
 	authenticator.RegisterRoutes(mux)
+	(&sessionsAPI{library: library, watcher: watcher}).register(mux)
 	mux.Handle("/", spaHandler(ui))
 	server.handler = server.requireKnownHost(authenticator.Middleware(mux))
 	return server
@@ -162,9 +163,8 @@ func (server *Server) listen(host string) error {
 	return nil
 }
 
-func handleHealth(writer http.ResponseWriter, _ *http.Request) {
-	writer.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(writer).Encode(map[string]bool{"ok": true})
+func handleHealth(writer http.ResponseWriter, request *http.Request) {
+	writeJSON(writer, request, map[string]bool{"ok": true})
 }
 
 // The phone QR page is for the Mac's own screen; other devices have no use for it.
@@ -173,8 +173,7 @@ func (server *Server) handleConnect(writer http.ResponseWriter, request *http.Re
 		http.Error(writer, "only available on this computer", http.StatusForbidden)
 		return
 	}
-	writer.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(writer).Encode(map[string]string{"phoneUrl": server.PhoneURL()})
+	writeJSON(writer, request, map[string]string{"phoneUrl": server.PhoneURL()})
 }
 
 func (server *Server) handleConnectQR(writer http.ResponseWriter, request *http.Request) {

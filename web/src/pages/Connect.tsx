@@ -1,4 +1,4 @@
-import { useApi } from './api'
+import { useApi } from '../api'
 
 export default function Connect() {
   const connect = useApi<{ phoneUrl: string }>('/api/connect')

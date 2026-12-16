@@ -15,6 +15,7 @@ import (
 	"tether/internal/config"
 	"tether/internal/secrets"
 	"tether/internal/server"
+	"tether/internal/sessions"
 	"tether/internal/store"
 	"tether/internal/tray"
 	"tether/web"
@@ -48,7 +49,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("read authenticator secret: %v", err)
 	}
-	appServer := server.New(ui, port, authenticator)
+
+	sessionsRoot, err := sessions.DefaultRoot()
+	if err != nil {
+		log.Fatalf("sessions folder: %v", err)
+	}
+	watcher, err := sessions.Watch(sessionsRoot)
+	if err != nil {
+		log.Fatalf("watch sessions: %v", err)
+	}
+	appServer := server.New(ui, port, authenticator, sessions.NewLibrary(sessionsRoot), watcher)
 
 	if err := appServer.Start(); err != nil {
 		if anotherCopyRunning(appServer.LocalURL()) {

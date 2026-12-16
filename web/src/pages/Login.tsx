@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { apiPost, errorMessage } from './api'
+import { apiPost, errorMessage } from '../api'
 
 type Method = 'password' | 'totp'
 

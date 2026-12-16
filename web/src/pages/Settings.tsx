@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { apiDelete, apiPost, errorMessage, useApi } from './api'
+import { apiDelete, apiPost, errorMessage, useApi } from '../api'
+import { Link } from 'wouter'
+import { formatAgo, formatDate, formatDuration } from '../format'
 
 type Session = {
   id: number
@@ -16,13 +18,18 @@ const minimumPasswordLength = 10
 export default function Settings({ local, onSignedOut }: { local: boolean; onSignedOut: () => void }) {
   return (
     <main className="page">
-      <a className="link-button back-link" href="/">
-        ← Back
-      </a>
-      <h1>Security settings</h1>
+      <Link className="link-button back-link" href="/">
+        ← Projects
+      </Link>
+      <h1>Settings</h1>
       <Sessions onSignedOut={onSignedOut} />
       <ChangePassword local={local} />
       <Authenticator local={local} />
+      {!local && (
+        <button type="button" className="secondary-button" onClick={() => apiPost('/api/auth/logout', {}).finally(onSignedOut)}>
+          Log out of this device
+        </button>
+      )}
     </main>
   )
 }
@@ -242,23 +249,4 @@ function Authenticator({ local }: { local: boolean }) {
       )}
     </section>
   )
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-}
-
-function formatAgo(iso: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
-  if (seconds < 120) return 'just now'
-  if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`
-  if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`
-  return `${Math.round(seconds / 86400)} days ago`
-}
-
-function formatDuration(startIso: string, endIso: string): string {
-  const minutes = Math.max(0, (new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000)
-  if (minutes < 60) return `${Math.round(minutes)} min`
-  if (minutes < 1440) return `${Math.round(minutes / 60)} h`
-  return `${Math.round(minutes / 1440)} days`
 }
