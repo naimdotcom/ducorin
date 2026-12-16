@@ -156,3 +156,33 @@ func (store *Store) RevokeLoginSession(id int64, now time.Time) error {
 	_, err := store.db.Exec("UPDATE login_sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", now.Unix(), id)
 	return err
 }
+
+// ActiveLoginSessions lists sessions that are not revoked and were used after usedAfter, most recent first.
+func (store *Store) ActiveLoginSessions(usedAfter time.Time) ([]LoginSession, error) {
+	rows, err := store.db.Query(
+		`SELECT id, method, ip, user_agent, created_at, last_seen_at FROM login_sessions
+		 WHERE revoked_at IS NULL AND last_seen_at >= ? ORDER BY last_seen_at DESC`,
+		usedAfter.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	sessions := []LoginSession{}
+	for rows.Next() {
+		var session LoginSession
+		var createdAt, lastSeenAt int64
+		if err := rows.Scan(&session.ID, &session.Method, &session.IP, &session.UserAgent, &createdAt, &lastSeenAt); err != nil {
+			return nil, err
+		}
+		session.CreatedAt = time.Unix(createdAt, 0)
+		session.LastSeenAt = time.Unix(lastSeenAt, 0)
+		sessions = append(sessions, session)
+	}
+	return sessions, rows.Err()
+}
+
+// RevokeOtherLoginSessions signs out every session except keepID (pass 0 to sign out all).
+func (store *Store) RevokeOtherLoginSessions(keepID int64, now time.Time) error {
+	_, err := store.db.Exec("UPDATE login_sessions SET revoked_at = ? WHERE revoked_at IS NULL AND id != ?", now.Unix(), keepID)
+	return err
+}

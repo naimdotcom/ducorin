@@ -51,17 +51,25 @@ export class ApiError extends Error {
 }
 
 // The one way components send changes to the Go side. Throws ApiError with the server's message.
-export async function apiPost<T = unknown>(path: string, body: unknown): Promise<T> {
+async function send<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
   })
   const responseBody = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new ApiError(response.status, responseBody.error ?? `${response.status} ${response.statusText}`)
   }
   return responseBody as T
+}
+
+export function apiPost<T = unknown>(path: string, body: unknown): Promise<T> {
+  return send<T>('POST', path, body)
+}
+
+export function apiDelete<T = unknown>(path: string): Promise<T> {
+  return send<T>('DELETE', path)
 }
 
 export function errorMessage(error: unknown): string {

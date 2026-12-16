@@ -58,7 +58,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
 
         <h2>2. Authenticator</h2>
         <p className="hint">Scan with Google Authenticator, 1Password or a similar app, then type the code it shows.</p>
-        <img className="qr" src="/api/setup/totp.png" alt="Authenticator QR code" />
+        <img className="qr" src="/api/totp/pending.png" alt="Authenticator QR code" />
         <input
           className="code-input"
           inputMode="numeric"

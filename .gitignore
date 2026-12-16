@@ -12,6 +12,14 @@ node_modules/
 config.json
 .env
 .env.*
+auth.json
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+*.p12
 
 # Logs and OS junk
 *.log

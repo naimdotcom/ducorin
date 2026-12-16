@@ -131,3 +131,97 @@ body {
   color: var(--error);
   font-size: 14px;
 }
+
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.page h1 {
+  font-size: 22px;
+  margin: 8px 0 16px;
+}
+
+.back-link {
+  display: inline-block;
+  padding-left: 0;
+  text-decoration: none;
+}
+
+.card {
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: #232323;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.auth-form.wide {
+  width: 100%;
+}
+
+.align-start {
+  align-self: flex-start;
+  padding-left: 0;
+}
+
+.session-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.session-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #333;
+}
+
+.session-list .hint {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #0e639c;
+  color: #fff;
+  font-size: 12px;
+}
+
+.secondary-button {
+  padding: 8px 12px;
+  border: 1px solid #3c3c3c;
+  border-radius: 6px;
+  background: #2a2a2a;
+  color: var(--foreground);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.danger {
+  color: var(--error);
+}
+
+.form-success {
+  margin: 0;
+  color: var(--ok);
+  font-size: 14px;
+}
+
+.small-qr {
+  width: 200px;
+  height: 200px;
+  margin: 0 auto;
+}

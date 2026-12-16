@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -81,7 +82,7 @@ func (app *testApp) code(secret string, at time.Time) string {
 // completeSetup runs first-run setup from the Mac and returns the authenticator secret.
 func (app *testApp) completeSetup() string {
 	app.t.Helper()
-	if response := app.do("GET", "/api/setup/totp.png", requestOptions{local: true}); response.Code != http.StatusOK {
+	if response := app.do("GET", "/api/totp/pending.png", requestOptions{local: true}); response.Code != http.StatusOK {
 		app.t.Fatalf("totp image: %d", response.Code)
 	}
 	secret := app.auth.pendingTOTPKey
@@ -130,7 +131,7 @@ func TestRemoteRequestsNeedLogin(t *testing.T) {
 
 func TestSetupOnlyFromThisComputer(t *testing.T) {
 	app := newTestApp(t)
-	if response := app.do("GET", "/api/setup/totp.png", requestOptions{}); response.Code != http.StatusUnauthorized {
+	if response := app.do("GET", "/api/totp/pending.png", requestOptions{}); response.Code != http.StatusUnauthorized {
 		t.Fatalf("remote setup image: got %d", response.Code)
 	}
 	if response := app.do("POST", "/api/setup", requestOptions{body: `{}`}); response.Code != http.StatusUnauthorized {
@@ -145,14 +146,14 @@ func TestLoggedInPhoneCannotRunSetup(t *testing.T) {
 	app := newTestApp(t)
 	app.completeSetup()
 	cookie := sessionCookie(t, app.login("password", testPassword))
-	if response := app.do("GET", "/api/setup/totp.png", requestOptions{cookie: cookie}); response.Code != http.StatusForbidden {
+	if response := app.do("GET", "/api/totp/pending.png", requestOptions{cookie: cookie}); response.Code != http.StatusForbidden {
 		t.Fatalf("logged-in remote setup image: got %d", response.Code)
 	}
 }
 
 func TestSetupRejectsWrongCodeAndShortPassword(t *testing.T) {
 	app := newTestApp(t)
-	app.do("GET", "/api/setup/totp.png", requestOptions{local: true})
+	app.do("GET", "/api/totp/pending.png", requestOptions{local: true})
 	secret := app.auth.pendingTOTPKey
 
 	short := `{"password":"short","code":"` + app.code(secret, app.clock) + `"}`
@@ -281,5 +282,140 @@ func TestPasswordHashRoundTrip(t *testing.T) {
 	}
 	if !verifyPassword(testPassword, hash) || verifyPassword("other password", hash) {
 		t.Fatal("password verification is wrong")
+	}
+}
+
+func (app *testApp) changePassword(options requestOptions, method, secret, newPassword string) *httptest.ResponseRecorder {
+	body, _ := json.Marshal(changePasswordRequest{Method: method, Secret: secret, NewPassword: newPassword})
+	options.body = string(body)
+	return app.do("POST", "/api/auth/password", options)
+}
+
+func TestPhoneNeedsProofToChangePassword(t *testing.T) {
+	app := newTestApp(t)
+	app.completeSetup()
+	cookie := sessionCookie(t, app.login("password", testPassword))
+
+	if response := app.changePassword(requestOptions{cookie: cookie}, "password", "wrong password", "a new password here"); response.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong current password: got %d", response.Code)
+	}
+	if response := app.changePassword(requestOptions{cookie: cookie}, "password", testPassword, "short"); response.Code != http.StatusBadRequest {
+		t.Fatalf("short new password: got %d", response.Code)
+	}
+	if response := app.changePassword(requestOptions{cookie: cookie}, "password", testPassword, "a new password here"); response.Code != http.StatusOK {
+		t.Fatalf("right current password: got %d", response.Code)
+	}
+	if response := app.login("password", testPassword); response.Code != http.StatusUnauthorized {
+		t.Fatal("old password must stop working")
+	}
+	if response := app.login("password", "a new password here"); response.Code != http.StatusOK {
+		t.Fatalf("new password: got %d", response.Code)
+	}
+}
+
+func TestPasswordChangeSignsOutOtherDevices(t *testing.T) {
+	app := newTestApp(t)
+	app.completeSetup()
+	phone := sessionCookie(t, app.login("password", testPassword))
+	laptop := sessionCookie(t, app.login("password", testPassword))
+
+	app.changePassword(requestOptions{cookie: phone}, "password", testPassword, "a new password here")
+	if response := app.do("GET", "/api/private", requestOptions{cookie: phone}); response.Code != http.StatusOK {
+		t.Fatalf("device that changed the password stays signed in: got %d", response.Code)
+	}
+	if response := app.do("GET", "/api/private", requestOptions{cookie: laptop}); response.Code != http.StatusUnauthorized {
+		t.Fatalf("other device must be signed out: got %d", response.Code)
+	}
+}
+
+func TestMacChangesPasswordWithoutProof(t *testing.T) {
+	app := newTestApp(t)
+	app.completeSetup()
+	if response := app.changePassword(requestOptions{local: true}, "", "", "a new password here"); response.Code != http.StatusOK {
+		t.Fatalf("Mac recovery path: got %d", response.Code)
+	}
+}
+
+func TestPasswordChangeCountsTowardLockout(t *testing.T) {
+	app := newTestApp(t)
+	app.completeSetup()
+	cookie := sessionCookie(t, app.login("password", testPassword))
+	for attempt := 1; attempt <= maxFailedLogins; attempt++ {
+		app.changePassword(requestOptions{cookie: cookie}, "password", "wrong password", "a new password here")
+	}
+	if response := app.changePassword(requestOptions{cookie: cookie}, "password", testPassword, "a new password here"); response.Code != http.StatusTooManyRequests {
+		t.Fatalf("guessing through password change must lock: got %d", response.Code)
+	}
+}
+
+func TestSignOutOtherDevices(t *testing.T) {
+	app := newTestApp(t)
+	app.completeSetup()
+	phone := sessionCookie(t, app.login("password", testPassword))
+	laptop := sessionCookie(t, app.login("password", testPassword))
+
+	response := app.do("GET", "/api/auth/sessions", requestOptions{cookie: phone})
+	var sessions []sessionView
+	json.Unmarshal(response.Body.Bytes(), &sessions)
+	if len(sessions) != 2 {
+		t.Fatalf("expected 2 sessions, got %d", len(sessions))
+	}
+
+	app.do("POST", "/api/auth/sessions/revoke-others", requestOptions{cookie: phone, body: `{}`})
+	if response := app.do("GET", "/api/private", requestOptions{cookie: phone}); response.Code != http.StatusOK {
+		t.Fatalf("asking device stays signed in: got %d", response.Code)
+	}
+	if response := app.do("GET", "/api/private", requestOptions{cookie: laptop}); response.Code != http.StatusUnauthorized {
+		t.Fatalf("other device must be signed out: got %d", response.Code)
+	}
+}
+
+func TestSignOutOneDevice(t *testing.T) {
+	app := newTestApp(t)
+	app.completeSetup()
+	phone := sessionCookie(t, app.login("password", testPassword))
+	sessions, _ := app.auth.store.ActiveLoginSessions(app.clock.Add(-time.Hour))
+
+	app.do("DELETE", "/api/auth/sessions/"+strconv.FormatInt(sessions[0].ID, 10), requestOptions{local: true})
+	if response := app.do("GET", "/api/private", requestOptions{cookie: phone}); response.Code != http.StatusUnauthorized {
+		t.Fatalf("signed-out device: got %d", response.Code)
+	}
+}
+
+func TestAuthenticatorResetOnlyOnMac(t *testing.T) {
+	app := newTestApp(t)
+	oldSecret := app.completeSetup()
+	cookie := sessionCookie(t, app.login("password", testPassword))
+
+	if response := app.do("POST", "/api/auth/totp", requestOptions{cookie: cookie, body: `{"code":"123456"}`}); response.Code != http.StatusForbidden {
+		t.Fatalf("phone reset: got %d", response.Code)
+	}
+
+	app.do("GET", "/api/totp/pending.png", requestOptions{local: true})
+	newSecret := app.auth.pendingTOTPKey
+	body := `{"code":"` + app.code(newSecret, app.clock) + `"}`
+	if response := app.do("POST", "/api/auth/totp", requestOptions{local: true, body: body}); response.Code != http.StatusOK {
+		t.Fatalf("Mac reset: got %d %s", response.Code, response.Body)
+	}
+	app.clock = app.clock.Add(time.Minute)
+	if response := app.login("totp", app.code(oldSecret, app.clock)); response.Code != http.StatusUnauthorized {
+		t.Fatal("old authenticator must stop working")
+	}
+	if response := app.login("totp", app.code(newSecret, app.clock)); response.Code != http.StatusOK {
+		t.Fatalf("new authenticator: got %d", response.Code)
+	}
+}
+
+func TestDescribeDevice(t *testing.T) {
+	cases := map[string]string{
+		"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36":                       "Chrome on Android",
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1": "Safari on iPhone",
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0":             "Edge on Mac",
+		"curl/8.7.1": "Unknown device",
+	}
+	for userAgent, want := range cases {
+		if got := describeDevice(userAgent); got != want {
+			t.Errorf("describeDevice(%q) = %q, want %q", userAgent, got, want)
+		}
 	}
 }

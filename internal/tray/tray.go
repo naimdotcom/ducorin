@@ -31,6 +31,7 @@ func onReady(appName string, appServer *server.Server) {
 	toggleItem := systray.AddMenuItem("", "")
 	openLocalItem := systray.AddMenuItem("Open on this computer", "")
 	openPhoneItem := systray.AddMenuItem("Open on phone…", "")
+	settingsItem := systray.AddMenuItem("Security settings…", "")
 	systray.AddSeparator()
 	launchAtLoginItem := systray.AddMenuItemCheckbox("Launch at login", "", autostart.Enabled())
 	if !autostart.Supported() {
@@ -46,10 +47,12 @@ func onReady(appName string, appServer *server.Server) {
 			statusItem.SetTitle("● Running")
 			toggleItem.SetTitle("Stop server")
 			openLocalItem.Enable()
+			settingsItem.Enable()
 		} else {
 			statusItem.SetTitle("○ Stopped")
 			toggleItem.SetTitle("Start server")
 			openLocalItem.Disable()
+			settingsItem.Disable()
 		}
 		switch {
 		case !running:
@@ -85,6 +88,8 @@ func onReady(appName string, appServer *server.Server) {
 			case <-openPhoneItem.ClickedCh:
 				// The QR page is shown on this computer; the code inside it points at the Tailscale address.
 				openURL(appServer.LocalURL() + "/connect")
+			case <-settingsItem.ClickedCh:
+				openURL(appServer.LocalURL() + "/settings")
 			case <-launchAtLoginItem.ClickedCh:
 				toggleLaunchAtLogin(launchAtLoginItem)
 			case <-quitItem.ClickedCh:

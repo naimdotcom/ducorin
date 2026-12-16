@@ -19,8 +19,13 @@ func (auth *Auth) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/status", auth.handleStatus)
 	mux.HandleFunc("POST /api/auth/login", auth.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", auth.handleLogout)
-	mux.HandleFunc("GET /api/setup/totp.png", localOnly(auth.handleSetupTOTPImage))
+	mux.HandleFunc("GET /api/totp/pending.png", localOnly(auth.handlePendingTOTPImage))
 	mux.HandleFunc("POST /api/setup", localOnly(auth.handleSetup))
+	mux.HandleFunc("GET /api/auth/sessions", auth.handleListSessions)
+	mux.HandleFunc("DELETE /api/auth/sessions/{id}", auth.handleRevokeSession)
+	mux.HandleFunc("POST /api/auth/sessions/revoke-others", auth.handleRevokeOtherSessions)
+	mux.HandleFunc("POST /api/auth/password", auth.handleChangePassword)
+	mux.HandleFunc("POST /api/auth/totp", localOnly(auth.handleResetTOTP))
 }
 
 func localOnly(handler http.HandlerFunc) http.HandlerFunc {
@@ -63,35 +68,9 @@ func (auth *Auth) handleLogin(writer http.ResponseWriter, request *http.Request)
 
 	auth.loginMutex.Lock()
 	defer auth.loginMutex.Unlock()
-
-	now := auth.now()
-	if now.Before(auth.lockedUntil) {
-		retryAfterSeconds := int(math.Ceil(auth.lockedUntil.Sub(now).Seconds()))
-		writer.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
-		writeError(writer, http.StatusTooManyRequests, "Too many failed attempts. Try again later.")
+	if !auth.verifySecret(writer, request, body.Method, body.Secret) {
 		return
 	}
-
-	var ok bool
-	var failureMessage string
-	switch body.Method {
-	case "password":
-		ok = auth.checkPassword(body.Secret)
-		failureMessage = "Wrong password"
-	case "totp":
-		ok = auth.useTOTPCode(strings.ReplaceAll(body.Secret, " ", ""))
-		failureMessage = "Wrong or already used code"
-	default:
-		writeError(writer, http.StatusBadRequest, "unknown login method")
-		return
-	}
-
-	if !ok {
-		auth.recordFailedLogin(request)
-		writeError(writer, http.StatusUnauthorized, failureMessage)
-		return
-	}
-	auth.failedLogins = 0
 	if err := auth.startSession(writer, request, body.Method); err != nil {
 		log.Printf("start login session: %v", err)
 		writeError(writer, http.StatusInternalServerError, "could not log in")
@@ -99,6 +78,40 @@ func (auth *Auth) handleLogin(writer http.ResponseWriter, request *http.Request)
 	}
 	log.Printf("login by %s from %s", body.Method, clientIP(request))
 	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// verifySecret checks a password or authenticator code under the shared lockout, writing the error
+// response itself when it fails. Login and password change both use it, so neither can be brute-forced.
+// The caller holds loginMutex.
+func (auth *Auth) verifySecret(writer http.ResponseWriter, request *http.Request, method, secret string) bool {
+	now := auth.now()
+	if now.Before(auth.lockedUntil) {
+		retryAfterSeconds := int(math.Ceil(auth.lockedUntil.Sub(now).Seconds()))
+		writer.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
+		writeError(writer, http.StatusTooManyRequests, "Too many failed attempts. Try again later.")
+		return false
+	}
+
+	var ok bool
+	var failureMessage string
+	switch method {
+	case "password":
+		ok = auth.checkPassword(secret)
+		failureMessage = "Wrong password"
+	case "totp":
+		ok = auth.useTOTPCode(strings.ReplaceAll(secret, " ", ""))
+		failureMessage = "Wrong or already used code"
+	default:
+		writeError(writer, http.StatusBadRequest, "unknown method")
+		return false
+	}
+	if !ok {
+		auth.recordFailedLogin(request)
+		writeError(writer, http.StatusUnauthorized, failureMessage)
+		return false
+	}
+	auth.failedLogins = 0
+	return true
 }
 
 // recordFailedLogin counts failures across all devices; the caller holds loginMutex.
@@ -158,11 +171,9 @@ func (auth *Auth) handleLogout(writer http.ResponseWriter, request *http.Request
 	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func (auth *Auth) handleSetupTOTPImage(writer http.ResponseWriter, _ *http.Request) {
-	if auth.SetupComplete() {
-		writeError(writer, http.StatusConflict, "setup is already complete")
-		return
-	}
+// handlePendingTOTPImage shows the QR code of a new authenticator key, used by first-run setup and by reset.
+// The key only takes effect once a code from it is confirmed.
+func (auth *Auth) handlePendingTOTPImage(writer http.ResponseWriter, _ *http.Request) {
 	auth.loginMutex.Lock()
 	defer auth.loginMutex.Unlock()
 	if auth.pendingTOTPKey == "" {
