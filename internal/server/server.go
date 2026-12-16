@@ -15,6 +15,7 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
+	"tether/internal/auth"
 	"tether/internal/network"
 )
 
@@ -22,6 +23,7 @@ import (
 type Server struct {
 	port    int
 	handler http.Handler
+	auth    *auth.Auth
 
 	mutex         sync.Mutex
 	running       bool
@@ -29,14 +31,14 @@ type Server struct {
 	tailscaleHost string
 }
 
-func New(ui fs.FS, port int) *Server {
-	server := &Server{port: port, listeners: map[string]*http.Server{}}
+func New(ui fs.FS, port int, authenticator *auth.Auth) *Server {
+	server := &Server{port: port, auth: authenticator, listeners: map[string]*http.Server{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	mux.HandleFunc("GET /api/connect", server.handleConnect)
 	mux.HandleFunc("GET /api/connect/qr.png", server.handleConnectQR)
 	mux.Handle("/", spaHandler(ui))
-	server.handler = mux
+	server.handler = authenticator.Middleware(mux)
 	return server
 }
 
@@ -143,18 +145,27 @@ func handleHealth(writer http.ResponseWriter, _ *http.Request) {
 	json.NewEncoder(writer).Encode(map[string]bool{"ok": true})
 }
 
-func (server *Server) handleConnect(writer http.ResponseWriter, _ *http.Request) {
+// The connect endpoints carry the login token inside the QR code, so they answer only on this computer.
+func (server *Server) handleConnect(writer http.ResponseWriter, request *http.Request) {
+	if !auth.IsLocal(request) {
+		http.Error(writer, "only available on this computer", http.StatusForbidden)
+		return
+	}
 	writer.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(writer).Encode(map[string]string{"phoneUrl": server.PhoneURL()})
 }
 
-func (server *Server) handleConnectQR(writer http.ResponseWriter, _ *http.Request) {
+func (server *Server) handleConnectQR(writer http.ResponseWriter, request *http.Request) {
+	if !auth.IsLocal(request) {
+		http.Error(writer, "only available on this computer", http.StatusForbidden)
+		return
+	}
 	phoneURL := server.PhoneURL()
 	if phoneURL == "" {
 		http.Error(writer, "Tailscale is not connected", http.StatusServiceUnavailable)
 		return
 	}
-	image, err := qrcode.Encode(phoneURL, qrcode.Medium, 512)
+	image, err := qrcode.Encode(phoneURL+server.auth.LoginPath(), qrcode.Medium, 512)
 	if err != nil {
 		http.Error(writer, err.Error(), http.StatusInternalServerError)
 		return

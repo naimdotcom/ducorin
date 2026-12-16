@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"tether/internal/auth"
 	"tether/internal/autostart"
 	"tether/internal/browser"
+	"tether/internal/config"
 	"tether/internal/server"
 	"tether/internal/tray"
 	"tether/web"
@@ -27,7 +29,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	appServer := server.New(ui, port)
+	token, err := config.LoadOrCreateToken()
+	if err != nil {
+		log.Fatalf("login token: %v", err)
+	}
+	appServer := server.New(ui, port, auth.New(token))
 
 	if err := appServer.Start(); err != nil {
 		if anotherCopyRunning(appServer.LocalURL()) {
@@ -56,17 +62,13 @@ func anotherCopyRunning(localURL string) bool {
 	return response.StatusCode == http.StatusOK
 }
 
-// The .app has no terminal, so logs also go to a file in the OS config folder.
+// The .app has no terminal, so logs also go to a file in the config folder.
 func setupLogging() {
-	configDir, err := os.UserConfigDir()
+	configDir, err := config.Dir()
 	if err != nil {
 		return
 	}
-	logDir := filepath.Join(configDir, AppName)
-	if err := os.MkdirAll(logDir, 0o700); err != nil {
-		return
-	}
-	logFile, err := os.OpenFile(filepath.Join(logDir, "tether.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	logFile, err := os.OpenFile(filepath.Join(configDir, "tether.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
 	}

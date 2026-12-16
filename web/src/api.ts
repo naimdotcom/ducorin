@@ -1,0 +1,43 @@
+import { useCallback, useEffect, useState } from 'react'
+
+export type ApiState<T> = {
+  data: T | undefined
+  error: Error | undefined
+  loading: boolean
+  reload: () => void
+}
+
+type ApiResult<T> = { path: string; requestKey: string; data?: T; error?: Error }
+
+// The one way components fetch from the Go side. Pass null to skip fetching.
+// While reloading the same path, the previous data stays visible so live updates don't flicker.
+export function useApi<T>(path: string | null): ApiState<T> {
+  const [reloadCount, setReloadCount] = useState(0)
+  const [result, setResult] = useState<ApiResult<T>>()
+  const requestKey = path === null ? null : `${path}#${reloadCount}`
+
+  useEffect(() => {
+    if (path === null || requestKey === null) return
+    const controller = new AbortController()
+    fetch(path, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+        return (await response.json()) as T
+      })
+      .then((data) => setResult({ path, requestKey, data }))
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) return
+        setResult({ path, requestKey, error: caught instanceof Error ? caught : new Error(String(caught)) })
+      })
+    return () => controller.abort()
+  }, [path, requestKey])
+
+  const reload = useCallback(() => setReloadCount((count) => count + 1), [])
+  const isCurrent = result?.requestKey === requestKey
+  return {
+    data: result?.path === path ? result.data : undefined,
+    error: isCurrent ? result?.error : undefined,
+    loading: requestKey !== null && !isCurrent,
+    reload,
+  }
+}

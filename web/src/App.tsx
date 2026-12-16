@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useApi } from './api'
 import Connect from './Connect'
-
-type HealthState = 'checking' | 'ok' | 'down'
 
 export default function App() {
   if (window.location.pathname === '/connect') return <Connect />
@@ -9,23 +7,14 @@ export default function App() {
 }
 
 function Home() {
-  const [health, setHealth] = useState<HealthState>('checking')
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((response) => response.json())
-      .then((body) => setHealth(body.ok ? 'ok' : 'down'))
-      .catch(() => setHealth('down'))
-  }, [])
+  const health = useApi<{ ok: boolean }>('/api/health')
 
   return (
     <main className="placeholder">
       <h1>Tether</h1>
-      <p className={`health health-${health}`}>
-        {health === 'checking' && 'Checking server…'}
-        {health === 'ok' && 'Server OK'}
-        {health === 'down' && 'Server not reachable'}
-      </p>
+      {health.loading && <p className="health">Checking server…</p>}
+      {!health.loading && health.data?.ok && <p className="health health-ok">Server OK</p>}
+      {!health.loading && !health.data?.ok && <p className="health health-down">Server not reachable</p>}
     </main>
   )
 }

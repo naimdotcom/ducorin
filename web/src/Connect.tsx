@@ -1,24 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useApi } from './api'
 
 export default function Connect() {
-  const [phoneUrl, setPhoneUrl] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
+  const connect = useApi<{ phoneUrl: string }>('/api/connect')
 
-  useEffect(() => {
-    fetch('/api/connect')
-      .then((response) => response.json())
-      .then((body) => setPhoneUrl(body.phoneUrl || null))
-      .catch(() => setPhoneUrl(null))
-      .finally(() => setLoaded(true))
-  }, [])
+  if (connect.loading) return <main className="placeholder" />
 
-  if (!loaded) return <main className="placeholder" />
-
-  if (!phoneUrl) {
+  if (!connect.data?.phoneUrl) {
     return (
       <main className="placeholder">
         <h1>Open on phone</h1>
-        <p className="health health-down">Tailscale is not connected on this computer.</p>
+        <p className="health health-down">
+          {connect.error ? 'Only available on the computer running Tether.' : 'Tailscale is not connected on this computer.'}
+        </p>
       </main>
     )
   }
@@ -26,9 +19,9 @@ export default function Connect() {
   return (
     <main className="placeholder">
       <h1>Open on phone</h1>
-      <img className="qr" src="/api/connect/qr.png" alt={`QR code for ${phoneUrl}`} />
-      <p className="phone-url">{phoneUrl}</p>
-      <p className="hint">Your phone needs Tailscale, signed in to the same account.</p>
+      <img className="qr" src="/api/connect/qr.png" alt={`QR code for ${connect.data.phoneUrl}`} />
+      <p className="phone-url">{connect.data.phoneUrl}</p>
+      <p className="hint">Scan once to log in. Your phone needs Tailscale, signed in to the same account.</p>
     </main>
   )
 }
