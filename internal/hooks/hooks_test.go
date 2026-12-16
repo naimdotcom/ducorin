@@ -299,3 +299,44 @@ func TestSessionStatusFollowsEvents(t *testing.T) {
 		t.Error("ended session still listed")
 	}
 }
+
+func TestUseElsewhereIsRemembered(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	const key = "-Users-me-app/abc-123"
+	hub.Handle(Input{Event: "UserPromptSubmit", TranscriptPath: transcript})
+	if _, ok := hub.Snapshot().Elsewhere[key]; !ok {
+		t.Fatal("a prompt from VS Code was not remembered")
+	}
+
+	// Events from Tether's own process are not use elsewhere.
+	hub, transcript = newTestHub(t)
+	hub.SetTetherProcess("-Users-me-app", "abc-123", true)
+	hub.Handle(Input{Event: "UserPromptSubmit", TranscriptPath: transcript})
+	snapshot := hub.Snapshot()
+	if _, ok := snapshot.Elsewhere[key]; ok {
+		t.Error("Tether's own prompt counted as use elsewhere")
+	}
+	if !snapshot.Tether[key] {
+		t.Error("Tether process not listed")
+	}
+}
+
+func TestHoldForPhoneIgnoresThePreference(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	hub.notifier.SetPreferences(notify.Preferences{AnswerFromPhone: false})
+	if _, answered := hub.RequestPermission(context.Background(), permissionInput(transcript)); answered {
+		t.Fatal("hook request held although answering from the phone is off")
+	}
+	result := make(chan requestResult, 1)
+	go func() {
+		decision, answered := hub.HoldForPhone(context.Background(), permissionInput(transcript))
+		result <- requestResult{decision, answered}
+	}()
+	permission := waitForPermission(t, hub)
+	if err := hub.Answer(permission.ID, Reply{Choice: ChoiceAllow}); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-result; !got.answered || got.decision.Behavior != "allow" {
+		t.Errorf("got %+v", got)
+	}
+}

@@ -16,6 +16,7 @@ import (
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
+	"tether/internal/runner"
 	"tether/internal/secrets"
 	"tether/internal/server"
 	"tether/internal/sessions"
@@ -38,6 +39,10 @@ func main() {
 	configDir, err := config.Dir()
 	if err != nil {
 		log.Fatalf("config folder: %v", err)
+	}
+	settings, err := config.Load(configDir)
+	if err != nil {
+		log.Fatalf("config.json: %v", err)
 	}
 	database, err := store.Open(filepath.Join(configDir, "tether.db"))
 	if err != nil {
@@ -71,11 +76,14 @@ func main() {
 		log.Fatalf("claude code settings: %v", err)
 	}
 	hub := hooks.NewHub(library, notifier)
+	// Claude processes end with Tether: their input closes when it exits, and Claude Code then exits too.
+	claudeRunner := runner.New(library, hub, settings.AllowedRoots, "")
 	appServer := server.New(ui, port, server.Services{
 		Auth:               authenticator,
 		Library:            library,
 		Watcher:            watcher,
 		Hub:                hub,
+		Runner:             claudeRunner,
 		Notifier:           notifier,
 		Certificates:       network.NewCertificates(configDir),
 		ClaudeSettingsPath: claudeSettingsPath,

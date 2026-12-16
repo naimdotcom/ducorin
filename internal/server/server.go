@@ -19,6 +19,7 @@ import (
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
+	"tether/internal/runner"
 	"tether/internal/sessions"
 )
 
@@ -40,6 +41,7 @@ type Services struct {
 	Library            *sessions.Library
 	Watcher            *sessions.Watcher
 	Hub                *hooks.Hub
+	Runner             *runner.Runner
 	Notifier           *notify.Notifier
 	Certificates       *network.Certificates
 	ClaudeSettingsPath string
@@ -54,6 +56,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 	services.Auth.RegisterRoutes(mux)
 	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub}).register(mux)
 	(&hooksAPI{hub: services.Hub, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
+	(&runnerAPI{runner: services.Runner}).register(mux)
 	(&notifyAPI{notifier: services.Notifier, auth: services.Auth, certificates: services.Certificates}).register(mux)
 	mux.Handle("/", spaHandler(ui))
 	server.handler = server.requireKnownHost(services.Auth.Middleware(mux))

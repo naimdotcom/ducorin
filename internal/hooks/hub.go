@@ -22,6 +22,13 @@ import (
 // the Mac right away is not disturbed. Tether waits the same way before notifying.
 const attentionDelay = 5 * time.Second
 
+// Hook events from VS Code or a terminal are remembered this long, to warn before the phone sends to the
+// same chat: that window may still have it open.
+const elsewhereMemory = 10 * time.Minute
+
+// A new hook event from elsewhere refreshes the phone only when the remembered time is older than this.
+const elsewhereRefresh = time.Minute
+
 // Status is what a session is doing, as the phone shows it.
 type Status string
 
@@ -62,9 +69,16 @@ type Permission struct {
 	decision *Decision // set once, before done closes; nil when resolved without an answer
 }
 
+// Snapshot maps are keyed "project/session".
 type Snapshot struct {
 	Permissions []Permission      `json:"permissions"`
-	Sessions    map[string]Status `json:"sessions"` // keyed "project/session"
+	Sessions    map[string]Status `json:"sessions"`
+	// Tether lists the sessions Tether runs a Claude Code process for.
+	Tether map[string]bool `json:"tether"`
+	// Elsewhere is the last hook event from a Claude Code that Tether does not run (VS Code, a terminal).
+	Elsewhere map[string]time.Time `json:"elsewhere"`
+	// Problems is why Tether's process for a session stopped unexpectedly.
+	Problems map[string]string `json:"problems"`
 }
 
 type Hub struct {
@@ -74,6 +88,9 @@ type Hub struct {
 	mutex       sync.Mutex
 	permissions map[string]*Permission
 	activity    map[string]Status
+	tether      map[string]bool
+	elsewhere   map[string]time.Time
+	problems    map[string]string
 	subscribers map[chan struct{}]struct{}
 }
 
@@ -83,6 +100,9 @@ func NewHub(library *sessions.Library, notifier *notify.Notifier) *Hub {
 		notifier:    notifier,
 		permissions: map[string]*Permission{},
 		activity:    map[string]Status{},
+		tether:      map[string]bool{},
+		elsewhere:   map[string]time.Time{},
+		problems:    map[string]string{},
 		subscribers: map[chan struct{}]struct{}{},
 	}
 }
@@ -111,6 +131,9 @@ func (hub *Hub) Handle(input Input) {
 	current, ok := hub.sessionOf(input)
 	if !ok {
 		return
+	}
+	if input.Event != "SessionEnd" {
+		hub.noteUse(current)
 	}
 	switch input.Event {
 	case "UserPromptSubmit":
@@ -174,9 +197,27 @@ func (hub *Hub) notifyAttention(current session, headline, detail, permissionID 
 // answered at the Mac, or Claude Code gives up. ok is false when Tether does not answer.
 func (hub *Hub) RequestPermission(ctx context.Context, input Input) (decision Decision, ok bool) {
 	current, known := hub.sessionOf(input)
-	if !known || !hub.notifier.Preferences().AnswerFromPhone {
+	if !known {
 		return Decision{}, false
 	}
+	hub.noteUse(current)
+	if !hub.notifier.Preferences().AnswerFromPhone {
+		return Decision{}, false
+	}
+	return hub.hold(ctx, current, input)
+}
+
+// HoldForPhone holds a permission request from a Claude Code process Tether runs. Nobody sits at a
+// terminal for those, so the phone answers whatever the "answer from the phone" preference says.
+func (hub *Hub) HoldForPhone(ctx context.Context, input Input) (decision Decision, ok bool) {
+	current, known := hub.sessionOf(input)
+	if !known {
+		return Decision{}, false
+	}
+	return hub.hold(ctx, current, input)
+}
+
+func (hub *Hub) hold(ctx context.Context, current session, input Input) (decision Decision, ok bool) {
 	permission := &Permission{
 		ID:          randomID(),
 		Project:     current.project,
@@ -282,6 +323,56 @@ func (hub *Hub) hasPermission(current session) bool {
 	return false
 }
 
+// noteUse remembers that a Claude Code Tether does not run used this session just now.
+func (hub *Hub) noteUse(current session) {
+	now := time.Now()
+	hub.mutex.Lock()
+	if hub.tether[current.key()] {
+		hub.mutex.Unlock()
+		return
+	}
+	stale := now.Sub(hub.elsewhere[current.key()]) > elsewhereRefresh
+	hub.elsewhere[current.key()] = now
+	hub.mutex.Unlock()
+	if stale {
+		hub.broadcast()
+	}
+}
+
+// SetActivity records what a session Tether runs is doing.
+func (hub *Hub) SetActivity(project, id string, status Status) {
+	hub.setActivity(session{project: project, id: id}, status)
+}
+
+// SetTetherProcess records whether Tether runs a Claude Code process for a session.
+func (hub *Hub) SetTetherProcess(project, id string, running bool) {
+	key := session{project: project, id: id}.key()
+	hub.mutex.Lock()
+	if running {
+		hub.tether[key] = true
+	} else {
+		delete(hub.tether, key)
+	}
+	hub.mutex.Unlock()
+	hub.broadcast()
+}
+
+// SetProblem records why Tether's process for a session stopped; an empty message clears it.
+func (hub *Hub) SetProblem(project, id, message string) {
+	key := session{project: project, id: id}.key()
+	hub.mutex.Lock()
+	changed := hub.problems[key] != message
+	if message == "" {
+		delete(hub.problems, key)
+	} else {
+		hub.problems[key] = message
+	}
+	hub.mutex.Unlock()
+	if changed {
+		hub.broadcast()
+	}
+}
+
 func (hub *Hub) setActivity(current session, status Status) {
 	hub.mutex.Lock()
 	changed := hub.activity[current.key()] != status
@@ -297,9 +388,28 @@ func (hub *Hub) setActivity(current session, status Status) {
 func (hub *Hub) Snapshot() Snapshot {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
-	snapshot := Snapshot{Permissions: []Permission{}, Sessions: map[string]Status{}}
+	snapshot := Snapshot{
+		Permissions: []Permission{},
+		Sessions:    map[string]Status{},
+		Tether:      map[string]bool{},
+		Elsewhere:   map[string]time.Time{},
+		Problems:    map[string]string{},
+	}
 	for key, status := range hub.activity {
 		snapshot.Sessions[key] = status
+	}
+	for key := range hub.tether {
+		snapshot.Tether[key] = true
+	}
+	for key, at := range hub.elsewhere {
+		if time.Since(at) > elsewhereMemory {
+			delete(hub.elsewhere, key)
+			continue
+		}
+		snapshot.Elsewhere[key] = at
+	}
+	for key, message := range hub.problems {
+		snapshot.Problems[key] = message
 	}
 	for _, permission := range hub.permissions {
 		snapshot.Permissions = append(snapshot.Permissions, *permission)

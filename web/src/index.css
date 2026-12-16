@@ -368,17 +368,13 @@ code {
 }
 
 .chat-waiting {
-  position: sticky;
-  bottom: 0;
   /* A tall card scrolls inside; pinned to the bottom, its top would otherwise be out of reach. */
-  max-height: 75dvh;
+  max-height: 55dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
-  margin: 16px 0 0;
-  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
-  background: var(--background);
+  margin: 0;
 }
 
 .permission-card {

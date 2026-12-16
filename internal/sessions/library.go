@@ -179,13 +179,7 @@ func (library *Library) ListProjects() ([]Project, error) {
 		if err != nil || len(files) == 0 {
 			continue
 		}
-		// The folder name can't be decoded reliably (spaces and dashes both become "-"), so read cwd instead.
-		path := ""
-		for _, file := range files {
-			if path = library.summary(file).cwd; path != "" {
-				break
-			}
-		}
+		path := library.folderOf(files)
 		name := filepath.Base(path)
 		if path == "" {
 			name = entry.Name()
@@ -200,6 +194,33 @@ func (library *Library) ListProjects() ([]Project, error) {
 	}
 	sort.Slice(projects, func(a, b int) bool { return projects[a].LastActive.After(projects[b].LastActive) })
 	return projects, nil
+}
+
+// ProjectPath is the folder Claude Code ran in for a project, as its session files record it.
+func (library *Library) ProjectPath(projectID string) (string, error) {
+	dir, err := library.projectDir(projectID)
+	if err != nil {
+		return "", err
+	}
+	files, err := library.sessionFiles(dir)
+	if err != nil {
+		return "", err
+	}
+	path := library.folderOf(files)
+	if path == "" {
+		return "", ErrNotFound
+	}
+	return path, nil
+}
+
+// The folder name can't be decoded reliably (spaces and dashes both become "-"), so read cwd instead.
+func (library *Library) folderOf(files []sessionFile) string {
+	for _, file := range files {
+		if path := library.summary(file).cwd; path != "" {
+			return path
+		}
+	}
+	return ""
 }
 
 func (library *Library) ListSessions(projectID string) ([]Session, error) {

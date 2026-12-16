@@ -69,7 +69,11 @@ export type PermissionReply =
   | { choice: 'allow_always'; suggestion: number }
   | { choice: 'deny'; message?: string }
 
+// Every map is keyed "project/session" (internal/hooks/hub.go Snapshot).
 export type Attention = {
   permissions: PermissionRequest[]
-  sessions: Record<string, SessionStatus> // keyed "project/session"
+  sessions: Record<string, SessionStatus>
+  tether: Record<string, boolean> // sessions Tether runs a Claude process for
+  elsewhere: Record<string, string> // use from VS Code or a terminal in the last 10 minutes
+  problems: Record<string, string> // why Tether's Claude process stopped
 }
