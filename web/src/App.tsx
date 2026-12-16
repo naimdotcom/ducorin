@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
+import Connect from './Connect'
 
 type HealthState = 'checking' | 'ok' | 'down'
 
 export default function App() {
+  if (window.location.pathname === '/connect') return <Connect />
+  return <Home />
+}
+
+function Home() {
   const [health, setHealth] = useState<HealthState>('checking')
 
   useEffect(() => {

@@ -1,6 +1,8 @@
 NAME := tether
+APP_NAME := Tether
+APP_BUNDLE := bin/$(APP_NAME).app
 
-.PHONY: build web run dev clean
+.PHONY: build app web run dev clean
 
 build: web
 	go build -o bin/$(NAME) ./cmd/$(NAME)
@@ -10,6 +12,13 @@ web:
 	npm --prefix web ci
 	npm --prefix web run build
 	touch web/dist/.gitkeep
+
+# macOS menu bar app: no Dock icon (LSUIElement), double-click to start.
+app: build
+	rm -rf $(APP_BUNDLE)
+	mkdir -p $(APP_BUNDLE)/Contents/MacOS
+	cp packaging/macos/Info.plist $(APP_BUNDLE)/Contents/Info.plist
+	cp bin/$(NAME) $(APP_BUNDLE)/Contents/MacOS/$(NAME)
 
 run: build
 	./bin/$(NAME)
