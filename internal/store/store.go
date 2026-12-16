@@ -41,7 +41,8 @@ func Open(path string) (*Store, error) {
 	}
 	file.Close()
 
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	// secure_delete overwrites deleted data (old password hashes, signed-out sessions) instead of leaving it in free pages.
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=secure_delete(1)")
 	if err != nil {
 		return nil, err
 	}
@@ -184,5 +185,10 @@ func (store *Store) ActiveLoginSessions(usedAfter time.Time) ([]LoginSession, er
 // RevokeOtherLoginSessions signs out every session except keepID (pass 0 to sign out all).
 func (store *Store) RevokeOtherLoginSessions(keepID int64, now time.Time) error {
 	_, err := store.db.Exec("UPDATE login_sessions SET revoked_at = ? WHERE revoked_at IS NULL AND id != ?", now.Unix(), keepID)
+	return err
+}
+
+func (store *Store) DeleteSetting(key string) error {
+	_, err := store.db.Exec("DELETE FROM settings WHERE key = ?", key)
 	return err
 }

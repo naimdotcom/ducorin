@@ -140,16 +140,10 @@ func (auth *Auth) handleResetTOTP(writer http.ResponseWriter, request *http.Requ
 		writeError(writer, http.StatusBadRequest, "That code doesn't match. Check the authenticator app and try again.")
 		return
 	}
-	err := auth.store.SetSettings(map[string]string{
-		settingTOTPSecret:   auth.pendingTOTPKey,
-		settingTOTPLastStep: strconv.FormatInt(step, 10),
-	})
-	if err != nil {
+	if err := auth.adoptPendingTOTPKey(step, nil); err != nil {
 		writeError(writer, http.StatusInternalServerError, err.Error())
 		return
 	}
-	auth.pendingTOTPKey = ""
-	auth.pendingTOTPImage = nil
 	log.Printf("authenticator reset")
 	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
 }

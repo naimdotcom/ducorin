@@ -3,26 +3,32 @@ package tray
 import (
 	_ "embed"
 	"log"
+	"strconv"
 	"time"
 
 	"fyne.io/systray"
 
 	"tether/internal/autostart"
 	"tether/internal/browser"
+	"tether/internal/power"
 	"tether/internal/server"
+	"tether/internal/store"
 )
 
 //go:embed trayicon.png
 var trayIcon []byte
 
+// Tailscale gives no event when its address appears or changes, so this checks on a timer by design.
 const tailscalePollInterval = 15 * time.Second
 
+const settingKeepAwake = "keep_awake"
+
 // Run shows the menu bar icon and blocks until the user quits.
-func Run(appName string, appServer *server.Server) {
-	systray.Run(func() { onReady(appName, appServer) }, appServer.Stop)
+func Run(appName string, appServer *server.Server, database *store.Store) {
+	systray.Run(func() { onReady(appName, appServer, database) }, appServer.Stop)
 }
 
-func onReady(appName string, appServer *server.Server) {
+func onReady(appName string, appServer *server.Server, database *store.Store) {
 	systray.SetTemplateIcon(trayIcon, trayIcon)
 	systray.SetTooltip(appName)
 
@@ -33,6 +39,12 @@ func onReady(appName string, appServer *server.Server) {
 	openPhoneItem := systray.AddMenuItem("Open on phone…", "")
 	settingsItem := systray.AddMenuItem("Security settings…", "")
 	systray.AddSeparator()
+	keepAwakeItem := systray.AddMenuItemCheckbox("Keep Mac awake", "Stops sleep while plugged in, so Tether and Claude keep working", false)
+	if !power.Supported() {
+		keepAwakeItem.Hide()
+	} else if value, _, _ := database.Setting(settingKeepAwake); value == "true" {
+		setKeepAwake(keepAwakeItem, database, true)
+	}
 	launchAtLoginItem := systray.AddMenuItemCheckbox("Launch at login", "", autostart.Enabled())
 	if !autostart.Supported() {
 		launchAtLoginItem.Disable()
@@ -90,6 +102,8 @@ func onReady(appName string, appServer *server.Server) {
 				openURL(appServer.LocalURL() + "/connect")
 			case <-settingsItem.ClickedCh:
 				openURL(appServer.LocalURL() + "/settings")
+			case <-keepAwakeItem.ClickedCh:
+				setKeepAwake(keepAwakeItem, database, !keepAwakeItem.Checked())
 			case <-launchAtLoginItem.ClickedCh:
 				toggleLaunchAtLogin(launchAtLoginItem)
 			case <-quitItem.ClickedCh:
@@ -98,6 +112,21 @@ func onReady(appName string, appServer *server.Server) {
 			}
 		}
 	}()
+}
+
+func setKeepAwake(item *systray.MenuItem, database *store.Store, on bool) {
+	if err := power.KeepAwake(on); err != nil {
+		log.Printf("keep awake: %v", err)
+		return
+	}
+	if on {
+		item.Check()
+	} else {
+		item.Uncheck()
+	}
+	if err := database.SetSettings(map[string]string{settingKeepAwake: strconv.FormatBool(on)}); err != nil {
+		log.Printf("save keep awake: %v", err)
+	}
 }
 
 func toggleLaunchAtLogin(item *systray.MenuItem) {

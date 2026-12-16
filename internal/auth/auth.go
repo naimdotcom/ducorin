@@ -8,10 +8,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"tether/internal/secrets"
 	"tether/internal/store"
 )
 
@@ -28,14 +30,19 @@ const (
 
 const (
 	settingPasswordHash = "password_hash"
-	settingTOTPSecret   = "totp_secret"
 	settingTOTPLastStep = "totp_last_step"
 )
 
 // Auth decides who may use Tether: this computer always, other devices only with a login session.
 type Auth struct {
-	store *store.Store
-	now   func() time.Time
+	store   *store.Store
+	secrets secrets.Store
+	now     func() time.Time
+
+	// The authenticator secret is read from the secret store once, at startup: on macOS a Keychain
+	// prompt (after an update) then appears while the user is at the Mac, not during a phone login.
+	secretMutex sync.RWMutex
+	totpSecret  string
 
 	// loginMutex serializes logins and setup so lockout counting and TOTP replay checks can't race.
 	loginMutex       sync.Mutex
@@ -46,8 +53,41 @@ type Auth struct {
 	pendingTOTPImage []byte
 }
 
-func New(store *store.Store) *Auth {
-	return &Auth{store: store, now: time.Now}
+func New(store *store.Store, secretStore secrets.Store) (*Auth, error) {
+	secret, err := secretStore.Load()
+	if err != nil {
+		return nil, err
+	}
+	return &Auth{store: store, secrets: secretStore, now: time.Now, totpSecret: secret}, nil
+}
+
+func (auth *Auth) currentTOTPSecret() string {
+	auth.secretMutex.RLock()
+	defer auth.secretMutex.RUnlock()
+	return auth.totpSecret
+}
+
+// adoptPendingTOTPKey makes the confirmed pending key the authenticator, used by setup and by reset.
+// step is the time step of the confirming code, so that code can't be used again to log in.
+// The caller holds loginMutex.
+func (auth *Auth) adoptPendingTOTPKey(step int64, extraSettings map[string]string) error {
+	if err := auth.secrets.Save(auth.pendingTOTPKey); err != nil {
+		return err
+	}
+	auth.secretMutex.Lock()
+	auth.totpSecret = auth.pendingTOTPKey
+	auth.secretMutex.Unlock()
+
+	settings := map[string]string{settingTOTPLastStep: strconv.FormatInt(step, 10)}
+	for key, value := range extraSettings {
+		settings[key] = value
+	}
+	if err := auth.store.SetSettings(settings); err != nil {
+		return err
+	}
+	auth.pendingTOTPKey = ""
+	auth.pendingTOTPImage = nil
+	return nil
 }
 
 // IsLocal reports whether the request comes from this computer itself.
@@ -74,8 +114,7 @@ func (auth *Auth) SetupComplete() bool {
 		log.Printf("read settings: %v", err)
 		return false
 	}
-	_, hasTOTP, _ := auth.store.Setting(settingTOTPSecret)
-	return hasPassword && hasTOTP
+	return hasPassword && auth.currentTOTPSecret() != ""
 }
 
 // publicAPIPaths can be called without logging in; everything else under /api/ needs a session.

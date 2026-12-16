@@ -13,6 +13,7 @@ import (
 	"tether/internal/autostart"
 	"tether/internal/browser"
 	"tether/internal/config"
+	"tether/internal/secrets"
 	"tether/internal/server"
 	"tether/internal/store"
 	"tether/internal/tray"
@@ -39,7 +40,14 @@ func main() {
 		log.Fatalf("database: %v", err)
 	}
 	defer database.Close()
-	authenticator := auth.New(database)
+	secretStore, err := secrets.New(database)
+	if err != nil {
+		log.Fatalf("secret store: %v", err)
+	}
+	authenticator, err := auth.New(database, secretStore)
+	if err != nil {
+		log.Fatalf("read authenticator secret: %v", err)
+	}
 	appServer := server.New(ui, port, authenticator)
 
 	if err := appServer.Start(); err != nil {
@@ -60,7 +68,7 @@ func main() {
 		log.Printf("launch at login refresh: %v", err)
 	}
 
-	tray.Run(AppName, appServer)
+	tray.Run(AppName, appServer, database)
 }
 
 func anotherCopyRunning(localURL string) bool {

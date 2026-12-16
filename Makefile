@@ -4,8 +4,9 @@ APP_BUNDLE := bin/$(APP_NAME).app
 
 .PHONY: build app web run dev clean
 
+# -s -w drops debug symbols and -trimpath drops local folder paths from the binary: about a third smaller.
 build: web
-	go build -o bin/$(NAME) ./cmd/$(NAME)
+	go build -trimpath -ldflags="-s -w" -o bin/$(NAME) ./cmd/$(NAME)
 
 # Vite empties dist/ on build; put .gitkeep back so `go build` works on a fresh clone.
 web:

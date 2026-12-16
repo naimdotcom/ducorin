@@ -141,8 +141,8 @@ func (auth *Auth) checkPassword(password string) bool {
 // useTOTPCode accepts each code once: its time step must be newer than the last accepted one.
 // The caller holds loginMutex.
 func (auth *Auth) useTOTPCode(code string) bool {
-	secret, ok, err := auth.store.Setting(settingTOTPSecret)
-	if err != nil || !ok {
+	secret := auth.currentTOTPSecret()
+	if secret == "" {
 		return false
 	}
 	step, matched := matchTOTPStep(secret, code, auth.now())
@@ -230,17 +230,10 @@ func (auth *Auth) handleSetup(writer http.ResponseWriter, request *http.Request)
 		writeError(writer, http.StatusInternalServerError, err.Error())
 		return
 	}
-	err = auth.store.SetSettings(map[string]string{
-		settingPasswordHash: passwordHash,
-		settingTOTPSecret:   auth.pendingTOTPKey,
-		settingTOTPLastStep: strconv.FormatInt(step, 10),
-	})
-	if err != nil {
+	if err := auth.adoptPendingTOTPKey(step, map[string]string{settingPasswordHash: passwordHash}); err != nil {
 		writeError(writer, http.StatusInternalServerError, err.Error())
 		return
 	}
-	auth.pendingTOTPKey = ""
-	auth.pendingTOTPImage = nil
 	log.Printf("setup complete")
 	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
 }

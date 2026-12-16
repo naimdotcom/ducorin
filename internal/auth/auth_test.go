@@ -17,6 +17,12 @@ import (
 
 const testPassword = "correct horse battery"
 
+// memorySecrets stands in for the Keychain so tests never touch the real one.
+type memorySecrets struct{ secret string }
+
+func (secrets *memorySecrets) Load() (string, error)    { return secrets.secret, nil }
+func (secrets *memorySecrets) Save(secret string) error { secrets.secret = secret; return nil }
+
 type testApp struct {
 	t       *testing.T
 	auth    *Auth
@@ -33,7 +39,11 @@ func newTestApp(t *testing.T) *testApp {
 	t.Cleanup(func() { database.Close() })
 
 	app := &testApp{t: t, clock: time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)}
-	app.auth = New(database)
+	authenticator, err := New(database, &memorySecrets{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.auth = authenticator
 	app.auth.now = func() time.Time { return app.clock }
 
 	mux := http.NewServeMux()
@@ -417,5 +427,16 @@ func TestDescribeDevice(t *testing.T) {
 		if got := describeDevice(userAgent); got != want {
 			t.Errorf("describeDevice(%q) = %q, want %q", userAgent, got, want)
 		}
+	}
+}
+
+func TestAuthenticatorSecretStaysOutOfDatabase(t *testing.T) {
+	app := newTestApp(t)
+	secret := app.completeSetup()
+	if _, found, _ := app.auth.store.Setting("totp_secret"); found {
+		t.Fatal("the authenticator secret must live in the secret store, not the database")
+	}
+	if stored, _ := app.auth.secrets.Load(); stored != secret {
+		t.Fatal("the secret store must hold the confirmed secret")
 	}
 }
