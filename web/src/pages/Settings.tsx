@@ -1,6 +1,7 @@
+import { ChevronLeft } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { apiDelete, apiPost, errorMessage, useApi } from '../api'
-import { Link } from 'wouter'
+import IconLink from '../components/IconLink'
 import { formatAgo, formatDate, formatDuration } from '../format'
 import Appearance from '../settings/Appearance'
 import ClaudeCode from '../settings/ClaudeCode'
@@ -28,10 +29,12 @@ type SettingsProps = {
 export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
   return (
     <main className="page">
-      <Link className="link-button back-link" href="/">
-        ← Projects
-      </Link>
-      <h1>Settings</h1>
+      <header className="page-header">
+        <IconLink href="/" label="Projects">
+          <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+        </IconLink>
+        <h1>Settings</h1>
+      </header>
       <Notifications local={local} />
       <ClaudeCode local={local} />
       <Appearance theme={theme} />

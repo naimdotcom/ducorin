@@ -1,5 +1,7 @@
+import { ChevronLeft, Plus } from 'lucide-react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import IconLink from '../components/IconLink'
 import StatusDot from '../components/StatusDot'
 import { formatAgo } from '../format'
 import { useAttention, useLiveChanges } from '../live'
@@ -14,13 +16,14 @@ export default function Sessions({ projectId }: { projectId: string }) {
 
   return (
     <main className="page">
-      <Link className="link-button back-link" href="/">
-        ← Projects
-      </Link>
       <header className="page-header">
-        <h1>{project?.name ?? 'Sessions'}</h1>
+        <IconLink href="/" label="Projects">
+          <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+        </IconLink>
+        <h1 className="truncate">{project?.name ?? 'Sessions'}</h1>
         <Link className="primary-button new-chat-button" href={`/p/${encodeURIComponent(projectId)}/new`}>
-          + New chat
+          <Plus size={16} strokeWidth={2} aria-hidden="true" />
+          New chat
         </Link>
       </header>
       {project?.path && <p className="hint truncate page-subtitle">{project.path}</p>}

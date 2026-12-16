@@ -1,11 +1,13 @@
+import { ChevronLeft, Ellipsis, FolderOpen } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { apiPost, apiPut, errorMessage, useApi } from '../api'
 import '../chat/chat.css'
 import Composer, { type ComposerNote } from '../chat/Composer'
 import { defaultSettings, formatTokens } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
 import Transcript from '../chat/Transcript'
+import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
 import StatusDot from '../components/StatusDot'
 import { formatAgo } from '../format'
@@ -96,14 +98,17 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   return (
     <main className="page chat-page">
       <header className="chat-header">
-        <Link className="link-button back-link" href={projectPath}>
-          ← Sessions
-        </Link>
+        <IconLink href={projectPath} label="Sessions">
+          <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+        </IconLink>
+        <IconLink href="/" label="Projects">
+          <FolderOpen size={18} strokeWidth={1.75} aria-hidden="true" />
+        </IconLink>
         <StatusDot status={status} />
         <div className="chat-title truncate">{title}</div>
         {session && <span className="source-badge">{session.source}</span>}
-        <button type="button" className="header-menu-button" onClick={() => setMenu({ kind: 'open' })} aria-label="Chat menu" title="Chat menu">
-          ⋯
+        <button type="button" className="icon-button" onClick={() => setMenu({ kind: 'open' })} aria-label="Chat menu" title="Chat menu">
+          <Ellipsis size={20} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </header>
       {transcript.error && !starting && <p className="form-error">{transcript.error}</p>}

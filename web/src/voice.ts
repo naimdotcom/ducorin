@@ -30,6 +30,30 @@ const errorMessages: Record<string, string> = {
   'audio-capture': 'No microphone found.',
 }
 
+const wordChar = /[\p{L}\p{M}\p{N}_]/u
+
+function isWordPrefix(segment: string, prefix: string): boolean {
+  if (!prefix || !segment.startsWith(prefix)) return false
+  return segment.length === prefix.length || !wordChar.test(segment[prefix.length])
+}
+
+// Collapse cumulative results (e.g. Android Chrome with continuous=true) while keeping separate segments.
+function mergeResults(results: ArrayLike<SpeechResult>): string {
+  const kept: string[] = []
+  for (let i = 0; i < results.length; i++) {
+    const segment = results[i][0].transcript
+    if (!segment) continue
+    const normalized = segment.trim().toLowerCase()
+    const prevNormalized = kept.length > 0 ? kept[kept.length - 1].trim().toLowerCase() : ''
+    if (isWordPrefix(normalized, prevNormalized)) {
+      kept[kept.length - 1] = segment
+    } else {
+      kept.push(segment)
+    }
+  }
+  return kept.join('')
+}
+
 // useDictation turns speech into text. onText gets everything said since start, interim words included,
 // so the caller can show it as it comes.
 export function useDictation(onText: (spoken: string) => void) {
@@ -48,8 +72,7 @@ export function useDictation(onText: (spoken: string) => void) {
     listener.interimResults = true
     listener.lang = navigator.language
     listener.onresult = (event) => {
-      const spoken = Array.from(event.results, (result) => result[0].transcript).join('')
-      onTextRef.current(spoken)
+      onTextRef.current(mergeResults(event.results))
     }
     listener.onerror = (event) => {
       if (event.error === 'no-speech' || event.error === 'aborted') return

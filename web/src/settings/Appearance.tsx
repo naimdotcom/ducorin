@@ -1,4 +1,5 @@
-import { themeChoices, type ThemeChoice } from '../theme'
+import { Check } from 'lucide-react'
+import { resolveTheme, themeChoices, type ThemeChoice } from '../theme'
 
 export default function Appearance({ theme }: { theme: [ThemeChoice, (choice: ThemeChoice) => void] }) {
   const [choice, choose] = theme
@@ -24,13 +25,26 @@ export default function Appearance({ theme }: { theme: [ThemeChoice, (choice: Th
           <span style={{ background: 'var(--warning)' }} />
         </div>
       </div>
-      <div className="choice-list" role="radiogroup">
-        {themeChoices.map((option) => (
-          <label key={option.id} className="choice">
-            <input type="radio" name="theme" checked={choice === option.id} onChange={() => choose(option.id)} />
-            {option.label}
-          </label>
-        ))}
+      <div className="theme-grid" role="radiogroup" aria-label="Theme">
+        {themeChoices.map((option) => {
+          const selected = choice === option.id
+          const previewTheme = option.id === 'auto' ? resolveTheme('auto') : option.id
+          return (
+            <label key={option.id} className={`theme-card${selected ? ' theme-card-selected' : ''}`} data-theme={previewTheme}>
+              <input className="sr-only" type="radio" name="theme" checked={selected} onChange={() => choose(option.id)} />
+              <span className="theme-card-top">
+                <span className="theme-card-dots" aria-hidden="true">
+                  <span style={{ background: 'var(--accent)' }} />
+                  <span style={{ background: 'var(--permission)' }} />
+                  <span style={{ background: 'var(--ok)' }} />
+                  <span style={{ background: 'var(--error)' }} />
+                </span>
+                {selected && <Check size={15} strokeWidth={2.5} className="theme-card-check" aria-hidden="true" />}
+              </span>
+              <span className="theme-card-name">{option.label}</span>
+            </label>
+          )
+        })}
       </div>
       <p className="hint">Saved on this device only.</p>
     </section>

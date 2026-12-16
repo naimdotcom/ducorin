@@ -349,24 +349,6 @@
   overflow-wrap: anywhere;
 }
 
-.header-menu-button {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--foreground);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.header-menu-button:hover {
-  background: var(--hover);
-}
-
 .new-chat-intro {
   flex: 1;
   display: flex;
@@ -378,6 +360,7 @@
 
 .new-chat-intro h1 {
   margin: 0;
+  color: var(--strong);
 }
 
 /* Bottom sheets */
@@ -547,18 +530,20 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 0;
+  padding: calc(10px + env(safe-area-inset-top)) 0 10px;
   background: var(--background);
   border-bottom: 1px solid var(--border);
 }
 
-.chat-header .back-link {
-  flex-shrink: 0;
+.chat-header .status-dot {
+  margin-right: 0;
 }
 
 .chat-title {
   flex: 1;
   font-weight: 600;
+  font-size: 15px;
+  color: var(--strong);
   min-width: 0;
 }
 
@@ -583,7 +568,7 @@
   margin-top: 10px;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--surface);
 }
 
@@ -727,7 +712,7 @@
 /* Tool calls */
 .tool-call {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--tool-background);
   font-size: 13px;
 }

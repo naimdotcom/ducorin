@@ -1,5 +1,7 @@
+import { Settings } from 'lucide-react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
 import StatusDot from '../components/StatusDot'
 import { formatAgo } from '../format'
@@ -17,9 +19,9 @@ export default function Projects() {
     <main className="page">
       <header className="page-header">
         <h1>Projects</h1>
-        <Link className="link-button" href="/settings">
-          Settings
-        </Link>
+        <IconLink href="/settings" label="Settings">
+          <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
+        </IconLink>
       </header>
       {waiting.length > 0 && (
         <section className="waiting">
