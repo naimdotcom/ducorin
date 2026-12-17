@@ -1,0 +1,32 @@
+.connect-page {
+  min-height: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.connect-header {
+  flex: none;
+  min-height: 60px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.connect-heading { min-width: 0; flex: 1; }
+.connect-heading h1 { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.25; }
+.connect-heading div { color: var(--muted); font-size: 13px; }
+.connect-content { flex: 1; overflow: auto; padding: 20px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.connect-content .qr { width: 220px; height: 220px; object-fit: contain; box-sizing: content-box; padding: 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); }
+.connect-content .phone-url { margin: 0; text-align: center; font: 12.5px/1.4 'JetBrains Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
+.connect-steps { align-self: stretch; display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.connect-steps > div { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.connect-steps b { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--foreground); color: var(--background); display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.connect-copy { align-self: stretch; height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--tool-background); color: var(--foreground); font: 650 15px Inter, system-ui, sans-serif; }
+.connect-loading { margin: auto; }
+.connect-error { margin: auto 24px; text-align: center; }

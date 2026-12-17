@@ -84,7 +84,7 @@ export default function Diagnostics() {
   }
 
   return (
-    <main className="page">
+      <main className="page diagnostics-page">
       <header className="page-header">
         <DrawerButton />
         <IconLink href="/settings" label="Settings">
@@ -103,11 +103,16 @@ export default function Diagnostics() {
         </button>
       </header>
 
-      {diagnostics.error && <p className="form-error">{diagnostics.error.message}</p>}
-      {diagnostics.loading && !diagnostics.data && <p className="hint">Running checks…</p>}
+      {diagnostics.error && <p className="form-error diagnostics-message">{diagnostics.error.message}</p>}
+      {diagnostics.loading && !diagnostics.data && <p className="hint diagnostics-message">Running checks…</p>}
 
       {diagnostics.data && (
         <>
+          <section className="diagnostics-summary" aria-label="Setup checklist">
+            <div className="diagnostics-summary-head"><strong>Setup checklist</strong><span>{diagnostics.data.checks.filter((check) => check.status === 'ok').length} of {diagnostics.data.checks.length}</span></div>
+            <div className="diagnostics-progress"><span style={{ width: `${diagnostics.data.checks.length ? diagnostics.data.checks.filter((check) => check.status === 'ok').length / diagnostics.data.checks.length * 100 : 0}%` }} /></div>
+          </section>
+          <h2 className="diagnostics-section-label">Checks</h2>
           <ul className="diagnostics-checks">
             {diagnostics.data.checks.map((check) => (
               <li key={check.id} className="diagnostics-check">

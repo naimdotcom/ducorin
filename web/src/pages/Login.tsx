@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { apiPost, errorMessage } from '../api'
-import AppMark from '../components/AppMark'
+import './login.css'
 
 type Method = 'password' | 'totp'
-
 const codeLength = 6
 
 export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
@@ -31,7 +30,6 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
     if (secret) logIn(secret)
   }
 
-  // A full 6-digit code logs in right away, without pressing the button.
   const onCodeChange = (value: string) => {
     const digits = value.replace(/\D/g, '').slice(0, codeLength)
     setSecret(digits)
@@ -45,41 +43,14 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
   }
 
   return (
-    <main className="placeholder">
-      <form className="auth-form" onSubmit={onSubmit}>
-        <AppMark />
-        <h1>Tether</h1>
-        {method === 'password' ? (
-          <>
-            <input
-              type="password"
-              autoComplete="current-password"
-              placeholder="Password"
-              value={secret}
-              onChange={(event) => setSecret(event.target.value)}
-              autoFocus
-              disabled={busy}
-            />
-            <button type="submit" disabled={busy || !secret}>
-              Log in
-            </button>
-          </>
-        ) : (
-          <input
-            className="code-input"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="6-digit code"
-            value={secret}
-            onChange={(event) => onCodeChange(event.target.value)}
-            autoFocus
-            disabled={busy}
-          />
-        )}
-        {error && <p className="form-error">{error}</p>}
-        <button type="button" className="link-button" onClick={switchMethod}>
-          {method === 'password' ? 'Use authenticator' : 'Use password'}
-        </button>
+    <main className="login-page">
+      <form className="login-form" onSubmit={onSubmit}>
+        <div className="login-brand"><svg width="44" height="44" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" aria-hidden="true"><circle cx="15" cy="24" r="9"/><circle cx="33" cy="24" r="9"/></svg><span>Tether</span></div>
+        {method === 'password' ? <label className="login-field"><span>Password</span><input type="password" autoComplete="current-password" value={secret} onChange={(event) => setSecret(event.target.value)} autoFocus disabled={busy} /></label> : <label className="login-field"><span>Authenticator code</span><input className="login-code" inputMode="numeric" autoComplete="one-time-code" value={secret} onChange={(event) => onCodeChange(event.target.value)} autoFocus disabled={busy} /></label>}
+        {error && <p className="login-error">{error}</p>}
+        <button className="login-submit" type="submit" disabled={busy || !secret}>Sign in</button>
+        <button type="button" className="login-switch" onClick={switchMethod}>{method === 'password' ? 'Use authenticator' : 'Use password'}</button>
+        <p className="login-footnote">Private. Runs on your computer, over your Tailscale network.</p>
       </form>
     </main>
   )

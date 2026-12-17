@@ -34,7 +34,7 @@ type SettingsProps = {
 
 export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
   return (
-    <main className="page">
+    <main className="page settings-page">
       <header className="page-header">
         <DrawerButton />
         <IconLink href="/" label="Projects">
@@ -43,16 +43,28 @@ export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
         <h1>Settings</h1>
       </header>
       <div className="settings-group">
-        <h2 className="settings-group-heading">General</h2>
-        <Notifications local={local} />
-        <ClaudeCode local={local} />
-        <SetupChecklist local={local} alwaysShow />
-        <VoiceInput />
+        <h2 className="settings-group-heading">Appearance</h2>
         <Appearance theme={theme} />
       </div>
 
       <div className="settings-group">
-        <h2 className="settings-group-heading">Security &amp; devices</h2>
+        <h2 className="settings-group-heading">Notifications</h2>
+        <Notifications local={local} />
+      </div>
+
+      <div className="settings-group">
+        <h2 className="settings-group-heading">Voice</h2>
+        <VoiceInput />
+      </div>
+
+      <div className="settings-group">
+        <h2 className="settings-group-heading">Claude Code</h2>
+        <ClaudeCode local={local} />
+        <SetupChecklist local={local} alwaysShow />
+      </div>
+
+      <div className="settings-group">
+        <h2 className="settings-group-heading">Security</h2>
         <Sessions onSignedOut={onSignedOut} />
         <ChangePassword local={local} />
         <Authenticator local={local} />
