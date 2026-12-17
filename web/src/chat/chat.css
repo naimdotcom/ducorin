@@ -8,6 +8,7 @@
   box-sizing: border-box;
   padding-top: 0;
   padding-bottom: 0;
+  background: var(--background);
 }
 
 .chat-page .transcript {
@@ -20,10 +21,11 @@
   bottom: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 0;
   padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
-  background: var(--background);
+  background: var(--surface);
+  border-top: 1px solid var(--border-strong);
 }
 
 .composer {
@@ -36,10 +38,10 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px 8px 8px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 14px;
-  background: var(--input-background);
+  padding: 0 8px 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .composer-card:focus-within {
@@ -49,6 +51,9 @@
 .composer-input {
   width: 100%;
   max-height: 40dvh;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
   box-sizing: border-box;
   padding: 0 6px 0 0;
   border: none;
@@ -102,11 +107,11 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 22px;
   background: var(--button);
   color: var(--button-text);
   cursor: pointer;
@@ -151,11 +156,11 @@
 .tool-button {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -377,6 +382,7 @@
 
 .sheet {
   width: min(560px, 100%);
+  height: min(660px, 85dvh);
   max-height: 85dvh;
   display: flex;
   flex-direction: column;
@@ -384,7 +390,7 @@
   padding-bottom: env(safe-area-inset-bottom);
   border: 1px solid var(--border-strong);
   border-bottom: none;
-  border-radius: 16px 16px 0 0;
+  border-radius: 24px 24px 0 0;
   background: var(--surface);
   animation: sheet-rise 0.18s ease-out;
 }
@@ -416,12 +422,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 8px 4px 18px;
+  padding: 0 6px 6px 16px;
+}
+
+.sheet-handle {
+  flex: none;
+  width: 40px;
+  height: 5px;
+  margin: 10px auto 8px;
+  border-radius: 3px;
+  background: var(--border-strong);
 }
 
 .sheet-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .sheet-close {
@@ -430,8 +446,9 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--muted);
-  font-size: 26px;
+  color: var(--foreground);
+  display: grid;
+  place-items: center;
   cursor: pointer;
 }
 
@@ -439,17 +456,20 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding: 0 8px 12px;
+  padding: 0 0 12px;
 }
 
 .sheet-option {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 52px;
-  padding: 10px 10px;
-  border: none;
-  border-radius: 10px;
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
   background: transparent;
   color: var(--foreground);
   font: inherit;
@@ -467,8 +487,8 @@
   cursor: default;
 }
 
-.sheet-option-selected .sheet-option-label {
-  color: var(--accent);
+.sheet-option-selected {
+  background: var(--hover);
 }
 
 .sheet-option-text {
@@ -482,6 +502,7 @@
 .sheet-option-label {
   font-weight: 600;
   font-size: 15px;
+  font-weight: 650;
 }
 
 .sheet-option-description {
@@ -491,8 +512,35 @@
 }
 
 .sheet-option-check {
-  color: var(--accent);
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 14px;
+}
+
+.sheet-tall {
+  height: min(660px, calc(100dvh - 24px));
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+}
+
+.sheet-tall .sheet-title {
   font-size: 18px;
+  font-weight: 700;
+}
+
+.sheet-tall .sheet-body {
+  padding-bottom: 12px;
+}
+
+.sheet-tall .sheet-option {
+  flex: none;
+  min-height: 64px;
+  padding: 8px 16px;
 }
 
 .sheet-section {
@@ -539,8 +587,10 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: calc(10px + env(safe-area-inset-top)) 0 10px;
+  gap: 2px;
+  min-height: 60px;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) 6px 0;
   background: var(--background);
   border-bottom: 1px solid var(--border);
 }
@@ -552,7 +602,8 @@
 .chat-title {
   flex: 1;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 17px;
+  line-height: 1.25;
   color: var(--strong);
   min-width: 0;
 }
@@ -560,10 +611,10 @@
 .transcript {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 12px;
-  font-size: 14px;
-  line-height: 1.55;
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 .show-earlier {
@@ -575,11 +626,14 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--surface);
+  max-width: 84%;
+  align-self: flex-end;
+  margin-top: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--foreground);
+  color: var(--background);
 }
 
 .user-text {
@@ -662,11 +716,11 @@
 }
 
 .markdown code {
-  padding: 1px 4px;
-  border-radius: 3px;
+  padding: 1px 6px;
+  border-radius: 6px;
   background: var(--inline-code);
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 0.92em;
+  font-size: 12.5px;
 }
 
 .markdown pre {
@@ -734,16 +788,18 @@
 /* Tool calls */
 .tool-call {
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--tool-background);
-  font-size: 13px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 14px;
 }
 
 .tool-call summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 6px 12px;
   cursor: pointer;
   list-style: none;
   min-width: 0;
@@ -860,8 +916,8 @@
 .diff {
   max-height: 480px;
   overflow: auto;
-  border-radius: 4px;
-  background: var(--code-background);
+  border-radius: 0;
+  background: transparent;
   font-family: ui-monospace, Menlo, monospace;
   font-size: 12px;
 }

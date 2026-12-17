@@ -474,7 +474,7 @@ export default function Composer(props: Props) {
       )}
 
       {panel === 'model' && (
-        <Sheet title="Model" onClose={() => setPanel('none')}>
+        <Sheet title="Switch model for this chat" onClose={() => setPanel('none')} tall>
           {capabilities.loading && !models && <p className="sheet-note">Loading models…</p>}
           {capabilities.error && <p className="sheet-note form-error">{capabilities.error.message}</p>}
           {models?.map((option) => (
