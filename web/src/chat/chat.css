@@ -940,6 +940,7 @@
 
 /* Tool calls */
 .tool-call {
+  min-width: 0;
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   background: var(--surface);
@@ -988,8 +989,12 @@
 }
 
 .tool-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
-  flex-shrink: 0;
   color: var(--foreground);
 }
 
