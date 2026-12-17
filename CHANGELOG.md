@@ -13,6 +13,7 @@ All notable changes to Tether will be documented in this file.
 - **Live sessions & transcripts:** Project and session lists, real-time transcript streaming, and detection of sessions running in VS Code or a terminal via Claude Code hooks.
 - **Remote permissions:** Approve or deny tool permission requests and `AskUserQuestion` prompts from your phone or from macOS notifications.
 - **Chat composer & controls:** Start new chats, send and queue messages, attach images, use `@` file mentions and `/` commands, switch model/effort/permission mode, interrupt running sessions, and dictate with voice (Browser Web Speech API or optional on-device Whistle WebAssembly model).
+- **Side drawer:** On a phone, a menu button opens a drawer with plan limits, links to the main pages, and every project with its chats, git changes, and new chat.
 - **Organization & search:** Pin and archive chats, manage saved prompt templates, and search across all projects or inside one. Each chat shows and continues with the last model, permission mode, and effort it used, whether chosen in Tether, VS Code, or a terminal.
 - **Git changes:** Every repository inside a project (up to three folders deep) with its branch status and file diffs; commit selected files per repository within `allowedRoots`, with an optional message written by Claude Haiku.
 - **Usage & cost estimates:** Track token usage, daily API-price estimates (today, 7 days, 30 days), and plan limits.

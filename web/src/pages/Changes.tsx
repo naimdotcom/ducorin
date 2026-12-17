@@ -14,6 +14,7 @@ import { apiPost, errorMessage, useApi } from '../api'
 import '../chat/chat.css'
 import Diff from '../chat/Diff'
 import Sheet from '../chat/Sheet'
+import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import { ChangesSkeleton } from '../components/Skeleton'
@@ -103,6 +104,7 @@ export default function Changes({ projectId }: { projectId: string }) {
   return (
     <main className="page">
       <header className="page-header">
+        <DrawerButton />
         <IconLink href={`/p/${encodedProject}`} label="Sessions">
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>

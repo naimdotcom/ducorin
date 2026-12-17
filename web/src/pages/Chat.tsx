@@ -1,4 +1,4 @@
-import { ChevronLeft, Ellipsis, FolderOpen, Pin } from 'lucide-react'
+import { ChevronLeft, Ellipsis, Pin } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { apiPost, apiPut, errorMessage, useApi } from '../api'
@@ -9,6 +9,7 @@ import { defaultSettings, formatTokens } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
 import TaskQueue from '../chat/TaskQueue'
 import Transcript from '../chat/Transcript'
+import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
 import ReloadButton from '../components/ReloadButton'
@@ -108,11 +109,9 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   return (
     <main className="page chat-page">
       <header className="chat-header">
+        <DrawerButton />
         <IconLink href={projectPath} label="Sessions">
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
-        </IconLink>
-        <IconLink href="/" label="Projects">
-          <FolderOpen size={18} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>
         <StatusDot status={status} />
         {session?.pinned && <Pin size={14} strokeWidth={2} className="chat-pin-icon" aria-label="Pinned" />}

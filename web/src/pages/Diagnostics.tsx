@@ -1,6 +1,7 @@
 import { Check, ChevronLeft, Copy, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { errorMessage, useApi } from '../api'
+import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import { formatDate } from '../format'
 import './diagnostics.css'
@@ -85,6 +86,7 @@ export default function Diagnostics() {
   return (
     <main className="page">
       <header className="page-header">
+        <DrawerButton />
         <IconLink href="/settings" label="Settings">
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>

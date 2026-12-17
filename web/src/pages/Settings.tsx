@@ -2,6 +2,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'wouter'
 import { apiDelete, apiPost, errorMessage, useApi } from '../api'
+import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import SetupChecklist from '../components/SetupChecklist'
 import StopAllButton from '../components/StopAllButton'
@@ -35,6 +36,7 @@ export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
   return (
     <main className="page">
       <header className="page-header">
+        <DrawerButton />
         <IconLink href="/" label="Projects">
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>

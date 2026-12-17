@@ -4,6 +4,7 @@ import { Link } from 'wouter'
 import { apiPut, errorMessage, useApi } from '../api'
 import '../chat/chat.css'
 import Sheet, { SheetOption } from '../chat/Sheet'
+import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import { ListSkeleton } from '../components/Skeleton'
@@ -43,7 +44,8 @@ export default function Sessions({ projectId }: { projectId: string }) {
 
   return (
     <main className="page">
-      <header className="page-header">
+      <header className="page-header sessions-header">
+        <DrawerButton />
         <IconLink href="/" label="Projects">
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>

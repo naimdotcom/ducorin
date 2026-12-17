@@ -1,6 +1,7 @@
 import { BarChart3, BellOff, FolderOpen, Search, Settings } from 'lucide-react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
@@ -28,6 +29,7 @@ export default function Projects({ local = true }: { local?: boolean }) {
   return (
     <main className="page">
       <header className="page-header">
+        <DrawerButton />
         <h1>Projects</h1>
         <IconLink href="/search" label="Search">
           <Search size={20} strokeWidth={1.75} aria-hidden="true" />

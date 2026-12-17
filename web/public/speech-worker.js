@@ -73,6 +73,37 @@ async function cacheFiles(version) {
   return true
 }
 
+function isEngineAbortError(error) {
+  if (typeof WebAssembly !== 'undefined' && error instanceof WebAssembly.RuntimeError) return true
+  if (error instanceof RangeError) return true
+  const message = error instanceof Error ? error.message : String(error)
+  return /abort|out of memory|oom|cannot enlarge memory/i.test(message)
+}
+
+function failAbortedEngine(message) {
+  loadedEngine = null
+  loadedVersion = null
+  streamActive = false
+  pendingInitVersion = null
+  if (currentStream) {
+    const stream = currentStream
+    currentStream = null
+    stream.cancelled = true
+    stream.chunks.length = 0
+    self.postMessage({ type: 'stream-error', streamId: stream.id, message })
+  }
+  self.postMessage({ type: 'engine-aborted', message })
+}
+
+self.addEventListener('error', (event) => {
+  failAbortedEngine(event.message || 'Voice model crashed.')
+})
+
+self.addEventListener('unhandledrejection', (event) => {
+  const reason = event.reason
+  failAbortedEngine(reason instanceof Error ? reason.message : String(reason || 'Voice model crashed.'))
+})
+
 async function ensureEngine(version) {
   if (loadedEngine && loadedVersion === version) {
     return loadedEngine
@@ -94,11 +125,19 @@ async function ensureEngine(version) {
 
   // The engine resolves its own files next to this worker, not next to cactus.js, so it gets the bytes.
   const wasmResponse = await getFileResponse(cache, `${base}/cactus.wasm`)
-  const engine = await createCactus({ wasmBinary: await wasmResponse.arrayBuffer() })
+  const engine = await createCactus({
+    wasmBinary: await wasmResponse.arrayBuffer(),
+    onAbort: (reason) => {
+      failAbortedEngine(typeof reason === 'string' && reason ? reason : 'Voice model ran out of memory.')
+    },
+  })
 
   const modelResponse = await getFileResponse(cache, `${base}/whistle.cact`)
   const model = new Uint8Array(await modelResponse.arrayBuffer())
   const pointer = engine._malloc(model.length)
+  if (!pointer) {
+    throw new Error('Out of memory loading Whistle model')
+  }
   engine.HEAPU8.set(model, pointer)
   const loadCode = engine.ccall('cactus_load', 'number', ['number', 'number'], [pointer, BigInt(model.length)])
   if (loadCode < 0) {
@@ -132,6 +171,11 @@ function streamProcess(engine, samples, language) {
   const capacity = Math.max(65536, 65536 + Math.ceil((count / 16000) * 100))
   const samplesPtr = engine._malloc(count * 4)
   const outPtr = engine._malloc(capacity)
+  if (!samplesPtr || !outPtr) {
+    if (samplesPtr) engine._free(samplesPtr)
+    if (outPtr) engine._free(outPtr)
+    throw new Error('Out of memory during transcription')
+  }
   streamActive = true
   try {
     // Create the Float32Array view after all _malloc calls because WASM heap growth can move the buffer.
@@ -160,6 +204,10 @@ function streamProcess(engine, samples, language) {
 function streamStop(engine) {
   const capacity = 65536
   const outPtr = engine._malloc(capacity)
+  if (!outPtr) {
+    streamActive = false
+    throw new Error('Out of memory during transcription')
+  }
   try {
     const code = engine.ccall('cactus_stream_transcribe_stop', 'number', ['number', 'number'], [outPtr, capacity])
     if (code < 0) {
@@ -238,14 +286,20 @@ async function processStreamStep() {
       return true
     }
   } catch (error) {
+    if (currentStream !== stream) return true
+    const message = error instanceof Error ? error.message : String(error)
+    if (isEngineAbortError(error) || !loadedEngine) {
+      failAbortedEngine(message)
+      return true
+    }
     safeStopStream(loadedEngine)
     stream.cancelled = true
     stream.chunks.length = 0
-    if (currentStream === stream) currentStream = null
+    currentStream = null
     self.postMessage({
       type: 'stream-error',
       streamId: stream.id,
-      message: error instanceof Error ? error.message : String(error),
+      message,
     })
     return true
   }

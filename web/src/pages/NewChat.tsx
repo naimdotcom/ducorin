@@ -1,10 +1,11 @@
-import { ChevronLeft, FolderOpen } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation } from 'wouter'
 import { apiPost, useApi } from '../api'
 import '../chat/chat.css'
 import Composer from '../chat/Composer'
 import { loadNewChatSettings, saveNewChatSettings } from '../chat/runSettings'
+import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import type { OutgoingMessage, Project, RunSettings } from '../types'
 
@@ -28,11 +29,9 @@ export default function NewChat({ projectId }: { projectId: string }) {
   return (
     <main className="page chat-page">
       <header className="chat-header">
+        <DrawerButton />
         <IconLink href={projectPath} label="Sessions">
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
-        </IconLink>
-        <IconLink href="/" label="Projects">
-          <FolderOpen size={18} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>
         <div className="chat-title truncate">New chat</div>
       </header>

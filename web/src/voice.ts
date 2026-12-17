@@ -38,7 +38,7 @@ export type VoiceEngineChoice = 'browser' | 'whistle'
 export type DictationState =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'listening' }
+  | { kind: 'listening'; processing?: boolean }
   | { kind: 'transcribing' }
   | { kind: 'failed'; message: string }
 
@@ -46,6 +46,15 @@ const voiceEngineStorageKey = 'tether.voiceEngine'
 const speechCachePrefix = 'tether-speech-'
 const speechFileNames = ['cactus.js', 'cactus.wasm', 'whistle.cact']
 const maxRecordingMs = 5 * 60 * 1000
+const noAudioTimeoutMs = 3000
+const silenceTimeoutMs = 6000
+const processingHintDelayMs = 3000
+const muteTimeoutMs = 1500
+const flushTimeoutMs = 500
+// Noise suppression can push a quiet room very low, so only a truly dead input counts.
+const digitalSilencePeak = 0.0001
+const speechLevelThreshold = 0.01
+const noSoundMessage = 'No sound is reaching the microphone. Check that no other app is using it.'
 const whistleLanguages = new Set(['en', 'de', 'fr', 'es', 'it', 'nl', 'pl'])
 
 export function getStoredVoiceEngine(): VoiceEngineChoice | null {
@@ -234,6 +243,8 @@ function ensureWorker(): Worker {
       const listener = streamListeners.get(data.streamId)
       streamListeners.delete(data.streamId)
       listener?.onError(data.message || 'Transcription failed.')
+    } else if (data.type === 'engine-aborted') {
+      resetWorker(data.message || 'Voice model ran out of memory.')
     }
   }
   instance.onerror = (event) => {
@@ -283,10 +294,41 @@ type ActiveWhistleSession = {
   worklet: AudioWorkletNode | null
   sink: GainNode | null
   stopPending: boolean
+  sentAudio: boolean
+  ready: boolean
+  heardSound: boolean
+  receivedWords: boolean
+  noAudioTimer: number | null
+  silenceTimer: number | null
+  processingTimer: number | null
+  muteTimer: number | null
   onFlushed: (() => void) | null
 }
 
+function clearSessionTimers(session: ActiveWhistleSession): void {
+  if (session.noAudioTimer !== null) {
+    window.clearTimeout(session.noAudioTimer)
+    session.noAudioTimer = null
+  }
+  if (session.silenceTimer !== null) {
+    window.clearTimeout(session.silenceTimer)
+    session.silenceTimer = null
+  }
+  if (session.processingTimer !== null) {
+    window.clearTimeout(session.processingTimer)
+    session.processingTimer = null
+  }
+  if (session.muteTimer !== null) {
+    window.clearTimeout(session.muteTimer)
+    session.muteTimer = null
+  }
+}
+
 function teardownAudio(session: ActiveWhistleSession): void {
+  session.audioContext.onstatechange = null
+  if (session.worklet) {
+    session.worklet.port.onmessage = null
+  }
   session.source?.disconnect()
   session.worklet?.disconnect()
   session.sink?.disconnect()
@@ -294,7 +336,12 @@ function teardownAudio(session: ActiveWhistleSession): void {
   session.worklet = null
   session.sink = null
   if (session.stream) {
-    session.stream.getTracks().forEach((track) => track.stop())
+    session.stream.getTracks().forEach((track) => {
+      track.onended = null
+      track.onmute = null
+      track.onunmute = null
+      track.stop()
+    })
     session.stream = null
   }
   void session.audioContext.close().catch(() => {})
@@ -304,9 +351,10 @@ export type UseDictationOptions = {
   engine: VoiceEngineChoice | null
   speechVersion?: string
   onReplace: (spoken: string) => void
+  onLevel?: (level: number) => void
 }
 
-export function useDictation({ engine, speechVersion, onReplace }: UseDictationOptions) {
+export function useDictation({ engine, speechVersion, onReplace, onLevel }: UseDictationOptions) {
   const [state, setState] = useState<DictationState>({ kind: 'idle' })
   const recognitionRef = useRef<Recognition | null>(null)
   const whistleRef = useRef<ActiveWhistleSession | null>(null)
@@ -314,9 +362,11 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
   const runIdRef = useRef(0)
   const committedPartsRef = useRef<string[]>([])
   const onReplaceRef = useRef(onReplace)
+  const onLevelRef = useRef(onLevel)
 
   useEffect(() => {
     onReplaceRef.current = onReplace
+    onLevelRef.current = onLevel
   })
 
   const clearTimer = () => {
@@ -331,9 +381,24 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
     const session = whistleRef.current
     if (!session) return
     whistleRef.current = null
+    clearSessionTimers(session)
     streamListeners.delete(session.streamId)
     teardownAudio(session)
+    onLevelRef.current?.(0)
     ensureWorker().postMessage({ type: 'cancel', streamId: session.streamId })
+  }
+
+  const failWhistleSession = (session: ActiveWhistleSession, message: string) => {
+    if (session.runId !== runIdRef.current) return
+    runIdRef.current += 1
+    clearTimer()
+    clearSessionTimers(session)
+    if (whistleRef.current === session) whistleRef.current = null
+    streamListeners.delete(session.streamId)
+    teardownAudio(session)
+    onLevelRef.current?.(0)
+    ensureWorker().postMessage({ type: 'cancel', streamId: session.streamId })
+    setState({ kind: 'failed', message })
   }
 
   useEffect(() => {
@@ -368,20 +433,36 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
     }
     recognitionRef.current = listener
     setState({ kind: 'listening' })
-    listener.start()
+    try {
+      listener.start()
+    } catch (caught) {
+      recognitionRef.current = null
+      setState({ kind: 'failed', message: mediaErrorMessage(caught) })
+    }
   }
 
   const flushAndStopWhistle = (session: ActiveWhistleSession) => {
     clearTimer()
+    clearSessionTimers(session)
     whistleRef.current = null
-    if (!session.worklet) {
+    onLevelRef.current?.(0)
+    const worklet = session.worklet
+    if (!worklet || (session.audioContext.state as string) !== 'running') {
       teardownAudio(session)
-      ensureWorker().postMessage({ type: 'stop', streamId: session.streamId })
+      if (session.runId === runIdRef.current) {
+        ensureWorker().postMessage({ type: 'stop', streamId: session.streamId })
+      }
       return
     }
-    const worklet = session.worklet
     new Promise<void>((resolve) => {
-      session.onFlushed = resolve
+      const timeout = window.setTimeout(() => {
+        session.onFlushed = null
+        resolve()
+      }, flushTimeoutMs)
+      session.onFlushed = () => {
+        window.clearTimeout(timeout)
+        resolve()
+      }
       worklet.port.postMessage({ type: 'flush' })
     }).finally(() => {
       teardownAudio(session)
@@ -389,6 +470,14 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
         ensureWorker().postMessage({ type: 'stop', streamId: session.streamId })
       }
     })
+  }
+
+  const armAudioDeadlines = (session: ActiveWhistleSession) => {
+    if (!session.ready || !session.worklet || session.noAudioTimer !== null || session.sentAudio) return
+    session.noAudioTimer = window.setTimeout(() => {
+      session.noAudioTimer = null
+      failWhistleSession(session, noSoundMessage)
+    }, noAudioTimeoutMs)
   }
 
   const startWhistle = () => {
@@ -399,14 +488,12 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
 
     let audioContext: AudioContext
     try {
-      audioContext = new AudioContext({ sampleRate: 16000 })
-      if (audioContext.state === 'suspended') {
-        void audioContext.resume().catch(() => {})
-      }
+      audioContext = new AudioContext()
     } catch (caught) {
       setState({ kind: 'failed', message: mediaErrorMessage(caught) })
       return
     }
+    const resumePromise = audioContext.state !== 'running' ? audioContext.resume().catch(() => {}) : Promise.resolve()
 
     const session: ActiveWhistleSession = {
       runId,
@@ -417,6 +504,14 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
       worklet: null,
       sink: null,
       stopPending: false,
+      sentAudio: false,
+      ready: false,
+      heardSound: false,
+      receivedWords: false,
+      noAudioTimer: null,
+      silenceTimer: null,
+      processingTimer: null,
+      muteTimer: null,
       onFlushed: null,
     }
     whistleRef.current = session
@@ -427,26 +522,41 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
     streamListeners.set(streamId, {
       onReady: () => {
         if (runId !== runIdRef.current) return
+        session.ready = true
         setState((current) => (current.kind === 'loading' ? { kind: 'listening' } : current))
+        armAudioDeadlines(session)
       },
       onProgress: (text, pending) => {
         if (runId !== runIdRef.current) return
         const trimmed = text.trim()
         if (trimmed) committedPartsRef.current.push(trimmed)
+        if (trimmed || pending.trim()) {
+          session.receivedWords = true
+          if (session.processingTimer !== null) {
+            window.clearTimeout(session.processingTimer)
+            session.processingTimer = null
+          }
+          setState((current) => (current.kind === 'listening' && current.processing ? { kind: 'listening' } : current))
+        }
         onReplaceRef.current(joinTranscript(committedPartsRef.current, pending))
       },
       onDone: (text) => {
         if (runId !== runIdRef.current) return
+        clearTimer()
+        clearSessionTimers(session)
         const trimmed = text.trim()
         if (trimmed) committedPartsRef.current.push(trimmed)
         onReplaceRef.current(joinTranscript(committedPartsRef.current, ''))
+        onLevelRef.current?.(0)
         setState({ kind: 'idle' })
       },
       onError: (message) => {
         if (runId !== runIdRef.current) return
         clearTimer()
+        clearSessionTimers(session)
         if (whistleRef.current === session) whistleRef.current = null
         teardownAudio(session)
+        onLevelRef.current?.(0)
         setState({ kind: 'failed', message })
       },
     })
@@ -461,6 +571,84 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
           return
         }
         session.stream = stream
+
+        const audioTrack = stream.getAudioTracks()[0]
+        if (!audioTrack || audioTrack.readyState === 'ended') {
+          failWhistleSession(session, 'No microphone found.')
+          return
+        }
+
+        const startMuteTimer = () => {
+          if (session.muteTimer !== null) return
+          session.muteTimer = window.setTimeout(() => {
+            session.muteTimer = null
+            failWhistleSession(session, 'Microphone is muted. Check that no other app is using it.')
+          }, muteTimeoutMs)
+        }
+        audioTrack.onended = () => {
+          failWhistleSession(session, 'Microphone disconnected or taken by another app.')
+        }
+        audioTrack.onmute = () => {
+          if (runId !== runIdRef.current || session.stopPending || whistleRef.current !== session) return
+          startMuteTimer()
+        }
+        audioTrack.onunmute = () => {
+          if (session.muteTimer !== null) {
+            window.clearTimeout(session.muteTimer)
+            session.muteTimer = null
+          }
+        }
+        if (audioTrack.muted) {
+          startMuteTimer()
+        }
+
+        await resumePromise
+        if (runId !== runIdRef.current || session.stopPending) {
+          teardownAudio(session)
+          return
+        }
+        if ((audioContext.state as string) !== 'running') {
+          try {
+            await audioContext.resume()
+          } catch {
+            // Checked below.
+          }
+        }
+        if (runId !== runIdRef.current || session.stopPending) {
+          teardownAudio(session)
+          return
+        }
+        if ((audioContext.state as string) !== 'running') {
+          failWhistleSession(
+            session,
+            (audioContext.state as string) === 'interrupted'
+              ? 'Microphone audio was interrupted by another app.'
+              : 'Could not start microphone audio. Tap the mic to try again.',
+          )
+          return
+        }
+
+        audioContext.onstatechange = () => {
+          if (runId !== runIdRef.current || session.stopPending || whistleRef.current !== session) return
+          const ctxState = audioContext.state as string
+          if (ctxState === 'running') return
+          if (ctxState === 'closed') {
+            failWhistleSession(session, 'Microphone audio stopped unexpectedly.')
+            return
+          }
+          void audioContext.resume().then(
+            () => {
+              if (runId !== runIdRef.current || session.stopPending || whistleRef.current !== session) return
+              if ((audioContext.state as string) !== 'running') {
+                failWhistleSession(session, 'Microphone audio was interrupted. Tap the mic to try again.')
+              }
+            },
+            () => {
+              if (runId !== runIdRef.current || session.stopPending || whistleRef.current !== session) return
+              failWhistleSession(session, 'Microphone audio was interrupted. Tap the mic to try again.')
+            },
+          )
+        }
 
         await audioContext.audioWorklet.addModule('/speech-capture.js')
         if (runId !== runIdRef.current || session.stopPending) {
@@ -478,11 +666,48 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
         sink.gain.value = 0
 
         worklet.port.onmessage = (event: MessageEvent) => {
-          const data = event.data as { type?: string; samples?: Float32Array } | null
+          const data = event.data as { type?: string; samples?: Float32Array; level?: number } | null
           if (!data) return
           if (data.type === 'chunk' && data.samples instanceof Float32Array) {
             if (runId !== runIdRef.current) return
+            session.sentAudio = true
+            if (session.noAudioTimer !== null) {
+              window.clearTimeout(session.noAudioTimer)
+              session.noAudioTimer = null
+            }
             ensureWorker().postMessage({ type: 'chunk', streamId, samples: data.samples }, [data.samples.buffer])
+          } else if (data.type === 'level' && typeof data.level === 'number') {
+            if (runId !== runIdRef.current || session.stopPending) return
+            const level = data.level
+            session.sentAudio = true
+            if (session.noAudioTimer !== null) {
+              window.clearTimeout(session.noAudioTimer)
+              session.noAudioTimer = null
+            }
+            onLevelRef.current?.(Math.min(1, Math.sqrt(Math.max(0, level))))
+
+            if (!session.heardSound) {
+              if (level >= digitalSilencePeak) {
+                session.heardSound = true
+                if (session.silenceTimer !== null) {
+                  window.clearTimeout(session.silenceTimer)
+                  session.silenceTimer = null
+                }
+              } else if (session.ready && session.silenceTimer === null) {
+                session.silenceTimer = window.setTimeout(() => {
+                  session.silenceTimer = null
+                  failWhistleSession(session, noSoundMessage)
+                }, silenceTimeoutMs)
+              }
+            }
+
+            if (session.ready && !session.receivedWords && level >= speechLevelThreshold && session.processingTimer === null) {
+              session.processingTimer = window.setTimeout(() => {
+                session.processingTimer = null
+                if (runId !== runIdRef.current || session.stopPending || session.receivedWords) return
+                setState((current) => (current.kind === 'listening' ? { kind: 'listening', processing: true } : current))
+              }, processingHintDelayMs)
+            }
           } else if (data.type === 'flushed') {
             session.onFlushed?.()
             session.onFlushed = null
@@ -495,9 +720,11 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
         session.source = source
         session.worklet = worklet
         session.sink = sink
+        armAudioDeadlines(session)
 
         timerRef.current = window.setTimeout(() => {
           if (whistleRef.current === session) {
+            session.stopPending = true
             setState({ kind: 'transcribing' })
             flushAndStopWhistle(session)
           }
@@ -508,9 +735,11 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
           return
         }
         clearTimer()
+        clearSessionTimers(session)
         if (whistleRef.current === session) whistleRef.current = null
         streamListeners.delete(streamId)
         teardownAudio(session)
+        onLevelRef.current?.(0)
         ensureWorker().postMessage({ type: 'cancel', streamId })
         setState({ kind: 'failed', message: mediaErrorMessage(caught) })
       }
@@ -527,6 +756,17 @@ export function useDictation({ engine, speechVersion, onReplace }: UseDictationO
     if (whistleRef.current) {
       const session = whistleRef.current
       session.stopPending = true
+      if (!session.worklet || !session.sentAudio) {
+        clearTimer()
+        clearSessionTimers(session)
+        whistleRef.current = null
+        streamListeners.delete(session.streamId)
+        teardownAudio(session)
+        onLevelRef.current?.(0)
+        ensureWorker().postMessage({ type: 'cancel', streamId: session.streamId })
+        setState({ kind: 'idle' })
+        return
+      }
       setState({ kind: 'transcribing' })
       flushAndStopWhistle(session)
       return

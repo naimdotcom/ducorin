@@ -1,5 +1,6 @@
 import { ChevronLeft } from 'lucide-react'
 import { useApi } from '../api'
+import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import ReloadButton from '../components/ReloadButton'
 import { UsageSkeleton } from '../components/Skeleton'
@@ -20,6 +21,7 @@ export default function Usage() {
   return (
     <main className="page">
       <header className="page-header">
+        <DrawerButton />
         <IconLink href="/" label="Projects">
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>

@@ -2,6 +2,7 @@ import { ChevronLeft, Pin, Search as SearchIcon, SearchX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import { ListSkeleton } from '../components/Skeleton'
@@ -61,6 +62,7 @@ export default function Search({ projectId }: { projectId?: string }) {
   return (
     <main className="page">
       <header className="page-header">
+        <DrawerButton />
         <IconLink href={backHref} label={backLabel}>
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>

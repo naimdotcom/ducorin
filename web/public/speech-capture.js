@@ -1,4 +1,5 @@
 const TARGET_RATE = 16000
+const LEVEL_INTERVAL = TARGET_RATE / 10
 
 class SpeechCaptureProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -11,6 +12,8 @@ class SpeechCaptureProcessor extends AudioWorkletProcessor {
     this.prevSample = 0
     this.hasPrev = false
     this.monoScratch = new Float32Array(128)
+    this.windowPeak = 0
+    this.levelSamples = 0
     this.stopped = false
 
     this.port.onmessage = (event) => {
@@ -23,6 +26,14 @@ class SpeechCaptureProcessor extends AudioWorkletProcessor {
 
   pushSample(sample) {
     const clamped = sample < -1 ? -1 : sample > 1 ? 1 : sample
+    const abs = clamped < 0 ? -clamped : clamped
+    if (abs > this.windowPeak) this.windowPeak = abs
+    this.levelSamples++
+    if (this.levelSamples >= LEVEL_INTERVAL) {
+      this.port.postMessage({ type: 'level', level: this.windowPeak })
+      this.windowPeak = 0
+      this.levelSamples = 0
+    }
     this.buffer[this.offset++] = clamped
     if (this.offset === this.buffer.length) {
       const chunk = this.buffer

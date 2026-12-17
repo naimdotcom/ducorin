@@ -4,6 +4,7 @@ import { errorMessage, useApi } from '../api'
 import type { Capabilities, OutgoingMessage, RunSettings, SessionStatus, SlashCommand } from '../types'
 import { preloadWhistleIfCached, resolveVoiceEngine, useDictation, type SpeechStatus } from '../voice'
 import { maxImages, prepareImage, type PendingImage } from './images'
+import './micRing.css'
 import PromptsSheet from './PromptsSheet'
 import { effortLabels, modeLabel, modelLabel, modelValue, modeOptions, selectedModel } from './runSettings'
 import Sheet, { SheetOption } from './Sheet'
@@ -76,6 +77,7 @@ export default function Composer(props: Props) {
   const [capabilitiesWanted, setCapabilitiesWanted] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const micButton = useRef<HTMLButtonElement>(null)
   const pendingCaret = useRef<number | null>(null)
   const typedBeforeDictation = useRef('')
 
@@ -103,6 +105,9 @@ export default function Composer(props: Props) {
     engine: voiceEngine,
     speechVersion: speech.data?.version,
     onReplace: (spoken) => changeText(joinSpoken(typedBeforeDictation.current, spoken)),
+    onLevel: (level) => {
+      micButton.current?.style.setProperty('--mic-level', level.toFixed(3))
+    },
   })
 
   useEffect(() => {
@@ -318,7 +323,9 @@ export default function Composer(props: Props) {
             dictation.state.kind === 'loading'
               ? 'Loading voice model…'
               : dictation.state.kind === 'listening'
-                ? 'Listening…'
+                ? dictation.state.processing
+                  ? 'Listening… (processing)'
+                  : 'Listening…'
                 : dictation.state.kind === 'transcribing'
                   ? 'Transcribing…'
                   : 'Message Claude, / for commands, @ for files'
@@ -377,8 +384,9 @@ export default function Composer(props: Props) {
             </button>
             {voiceEngine !== null && (
               <button
+                ref={micButton}
                 type="button"
-                className={`tool-button${isDictating ? ' tool-listening' : ''}`}
+                className={`tool-button${isDictating ? ' tool-listening' : ''}${dictation.state.kind === 'listening' ? ' tool-mic-listening' : ''}`}
                 onClick={toggleDictation}
                 disabled={dictation.state.kind === 'transcribing'}
                 aria-label={

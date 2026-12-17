@@ -47,3 +47,19 @@
     display: none;
   }
 }
+
+/* On a phone the buttons leave no room for the project name, so it gets its own line. */
+@media (max-width: 600px) {
+  .sessions-header {
+    flex-wrap: wrap;
+  }
+
+  .sessions-header h1 {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .sessions-header a[aria-label='Projects'] {
+    margin-right: auto;
+  }
+}

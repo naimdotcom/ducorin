@@ -1,6 +1,7 @@
 import { ChevronLeft, ShieldCheck } from 'lucide-react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import ReloadButton from '../components/ReloadButton'
@@ -65,6 +66,7 @@ export default function History() {
   return (
     <main className="page">
       <header className="page-header">
+        <DrawerButton />
         <IconLink href="/settings" label="Settings">
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>
