@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"io"
 	"io/fs"
 	"log"
@@ -13,6 +14,8 @@ import (
 	"tether/internal/autostart"
 	"tether/internal/browser"
 	"tether/internal/config"
+	"tether/internal/demo"
+	"tether/internal/git"
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
@@ -20,6 +23,7 @@ import (
 	"tether/internal/secrets"
 	"tether/internal/server"
 	"tether/internal/sessions"
+	"tether/internal/speech"
 	"tether/internal/store"
 	"tether/internal/tray"
 	"tether/web"
@@ -27,15 +31,32 @@ import (
 
 const AppName = "Tether"
 
-const port = 7878
-
 func main() {
-	setupLogging()
+	demoMode := flag.Bool("demo", false, "run a self-contained demo with sample data on 127.0.0.1")
+	portOverride := flag.Int("port", 0, "TCP port to listen on")
+	flag.Parse()
+
+	if *portOverride < 0 || *portOverride > 65535 {
+		log.Fatalf("invalid port %d: must be between 1 and 65535", *portOverride)
+	}
 
 	ui, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
 		log.Fatal(err)
 	}
+	if *demoMode {
+		port := demo.DefaultPort
+		if *portOverride > 0 {
+			port = *portOverride
+		}
+		if err := demo.Run(ui, port); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	logPath := setupLogging()
+
 	configDir, err := config.Dir()
 	if err != nil {
 		log.Fatalf("config folder: %v", err)
@@ -43,6 +64,9 @@ func main() {
 	settings, err := config.Load(configDir)
 	if err != nil {
 		log.Fatalf("config.json: %v", err)
+	}
+	if *portOverride > 0 {
+		settings.Port = *portOverride
 	}
 	database, err := store.Open(filepath.Join(configDir, "tether.db"))
 	if err != nil {
@@ -68,6 +92,7 @@ func main() {
 	}
 	library := sessions.NewLibrary(sessionsRoot)
 	library.SetStore(database)
+	library.SetHiddenFolders(settings.HiddenFolders)
 	notifier, err := notify.New(database, authenticator.ValidLoginsUsedAfter)
 	if err != nil {
 		log.Fatalf("notifications: %v", err)
@@ -77,17 +102,25 @@ func main() {
 		log.Fatalf("claude code settings: %v", err)
 	}
 	hub := hooks.NewHub(library, notifier)
+	hub.SetStore(database)
 	// Claude processes end with Tether: their input closes when it exits, and Claude Code then exits too.
 	claudeRunner := runner.New(library, hub, settings.AllowedRoots, "")
-	appServer := server.New(ui, port, server.Services{
+	claudeRunner.SetStore(database)
+	gitService := git.New(library, settings.AllowedRoots)
+	gitService.SetMessageGenerator(git.NewClaudeMessageGenerator(claudeRunner))
+	appServer := server.New(ui, settings.Port, server.Services{
 		Auth:               authenticator,
+		Store:              database,
 		Library:            library,
 		Watcher:            watcher,
 		Hub:                hub,
 		Runner:             claudeRunner,
+		Git:                gitService,
 		Notifier:           notifier,
 		Certificates:       network.NewCertificates(configDir),
+		Speech:             speech.New(filepath.Join(configDir, "speech")),
 		ClaudeSettingsPath: claudeSettingsPath,
+		LogPath:            logPath,
 	})
 
 	if err := appServer.Start(); err != nil {
@@ -105,13 +138,13 @@ func main() {
 			if allow {
 				choice = hooks.ChoiceAllow
 			}
-			return hub.Answer(permissionID, hooks.Reply{Choice: choice})
+			return hub.AnswerAs(permissionID, hooks.Reply{Choice: choice}, "desktop notification")
 		},
-		Open: func(path string) { browser.Open(appServer.LocalURL() + path) },
+		Open: func(path string) { browser.Open(appServer.OneTimeURL(path)) },
 	})
 
 	if !authenticator.SetupComplete() {
-		browser.Open(appServer.LocalURL() + "/setup")
+		browser.Open(appServer.OneTimeURL("/setup"))
 	}
 
 	if err := autostart.Refresh(); err != nil {
@@ -132,14 +165,16 @@ func anotherCopyRunning(localURL string) bool {
 }
 
 // The .app has no terminal, so logs also go to a file in the config folder.
-func setupLogging() {
+func setupLogging() string {
 	configDir, err := config.Dir()
 	if err != nil {
-		return
+		return ""
 	}
-	logFile, err := os.OpenFile(filepath.Join(configDir, "tether.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	logPath := filepath.Join(configDir, "tether.log")
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return
+		return ""
 	}
 	log.SetOutput(io.MultiWriter(os.Stderr, logFile))
+	return logPath
 }

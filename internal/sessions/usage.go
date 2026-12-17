@@ -250,9 +250,48 @@ func (library *Library) UsageAnalytics(now time.Time) (UsageAnalytics, error) {
 		if err != nil {
 			return UsageAnalytics{}, err
 		}
-		return buildUsageAnalytics(stored, now), nil
+		return buildUsageAnalytics(library.filterHiddenUsageEvents(stored, projectCwds), now), nil
 	}
-	return buildUsageAnalytics(deduped, now), nil
+	return buildUsageAnalytics(library.filterHiddenUsageEvents(deduped, projectCwds), now), nil
+}
+
+func (library *Library) filterHiddenUsageEvents(events []store.UsageEvent, projectCwds map[string]string) []store.UsageEvent {
+	if len(library.hiddenFolders) == 0 || len(events) == 0 {
+		return events
+	}
+	hiddenIDs := map[string]bool{}
+	checked := map[string]bool{}
+	for _, event := range events {
+		if checked[event.ProjectID] {
+			continue
+		}
+		checked[event.ProjectID] = true
+		path := projectCwds[event.ProjectID]
+		if path == "" {
+			if resolved, err := library.ProjectPath(event.ProjectID); err == nil {
+				path = resolved
+			}
+		}
+		name := event.ProjectName
+		if path != "" {
+			name = filepath.Base(path)
+		} else if name == "" {
+			name = event.ProjectID
+		}
+		if library.isHiddenFolder(path, name) {
+			hiddenIDs[event.ProjectID] = true
+		}
+	}
+	if len(hiddenIDs) == 0 {
+		return events
+	}
+	filtered := make([]store.UsageEvent, 0, len(events))
+	for _, event := range events {
+		if !hiddenIDs[event.ProjectID] {
+			filtered = append(filtered, event)
+		}
+	}
+	return filtered
 }
 
 func dedupUsageEvents(events []store.UsageEvent) []store.UsageEvent {

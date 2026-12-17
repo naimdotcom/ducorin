@@ -1,0 +1,168 @@
+.skeleton {
+  border-radius: 6px;
+  background: var(--hover);
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+.skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.skeleton-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-title {
+  height: 16px;
+  width: 55%;
+}
+
+.skeleton-subtitle {
+  height: 12px;
+  width: 78%;
+}
+
+.skeleton-meta {
+  height: 12px;
+  width: 48px;
+  flex-shrink: 0;
+}
+
+.skeleton-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+}
+
+.skeleton-bubble {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.skeleton-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-tool {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--tool-background);
+}
+
+.skeleton-line {
+  height: 13px;
+  width: 100%;
+}
+
+.skeleton-line-medium {
+  width: 72%;
+}
+
+.skeleton-line-short {
+  width: 45%;
+}
+
+.skeleton-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 0;
+}
+
+.skeleton-cost-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  margin-bottom: 0;
+}
+
+.skeleton-bar {
+  height: 10px;
+  width: 100%;
+  border-radius: 999px;
+}
+
+.skeleton-value {
+  height: 22px;
+  width: 64px;
+}
+
+.skeleton-chart {
+  height: 96px;
+  width: 100%;
+}
+
+.skeleton-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-branch-bar {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.skeleton-history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.skeleton-pill {
+  height: 18px;
+  width: 64px;
+  border-radius: 999px;
+}

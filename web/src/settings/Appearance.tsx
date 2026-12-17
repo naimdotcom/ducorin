@@ -18,11 +18,11 @@ export default function Appearance({ theme }: { theme: [ThemeChoice, (choice: Th
           <span>{'console.log("Hello, Claude!")'}</span>
         </div>
         <div className="theme-swatches">
-          <span style={{ background: 'var(--accent)' }} />
-          <span style={{ background: 'var(--permission)' }} />
-          <span style={{ background: 'var(--ok)' }} />
-          <span style={{ background: 'var(--error)' }} />
-          <span style={{ background: 'var(--warning)' }} />
+          <span className="swatch-accent" />
+          <span className="swatch-permission" />
+          <span className="swatch-ok" />
+          <span className="swatch-error" />
+          <span className="swatch-warning" />
         </div>
       </div>
       <div className="theme-grid" role="radiogroup" aria-label="Theme">
@@ -34,10 +34,10 @@ export default function Appearance({ theme }: { theme: [ThemeChoice, (choice: Th
               <input className="sr-only" type="radio" name="theme" checked={selected} onChange={() => choose(option.id)} />
               <span className="theme-card-top">
                 <span className="theme-card-dots" aria-hidden="true">
-                  <span style={{ background: 'var(--accent)' }} />
-                  <span style={{ background: 'var(--permission)' }} />
-                  <span style={{ background: 'var(--ok)' }} />
-                  <span style={{ background: 'var(--error)' }} />
+                  <span className="swatch-accent" />
+                  <span className="swatch-permission" />
+                  <span className="swatch-ok" />
+                  <span className="swatch-error" />
                 </span>
                 {selected && <Check size={15} strokeWidth={2.5} className="theme-card-check" aria-hidden="true" />}
               </span>

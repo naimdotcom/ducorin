@@ -56,10 +56,11 @@ func newTestApp(t *testing.T) *testApp {
 }
 
 type requestOptions struct {
-	local  bool
-	body   string
-	origin string
-	cookie *http.Cookie
+	local   bool
+	body    string
+	origin  string
+	cookie  *http.Cookie
+	headers map[string]string
 }
 
 func (app *testApp) do(method, path string, options requestOptions) *httptest.ResponseRecorder {
@@ -72,6 +73,9 @@ func (app *testApp) do(method, path string, options requestOptions) *httptest.Re
 	}
 	if options.origin != "" {
 		request.Header.Set("Origin", options.origin)
+	}
+	for key, value := range options.headers {
+		request.Header.Set(key, value)
 	}
 	if options.cookie != nil {
 		request.AddCookie(options.cookie)
@@ -121,10 +125,37 @@ func sessionCookie(t *testing.T, response *httptest.ResponseRecorder) *http.Cook
 	return nil
 }
 
-func TestLocalRequestsNeedNoLogin(t *testing.T) {
+func (app *testApp) localSession() *http.Cookie {
+	app.t.Helper()
+	token, err := app.auth.MintOneTimeToken()
+	if err != nil {
+		app.t.Fatal(err)
+	}
+	response := app.do("GET", "/api/auth/local?token="+token, requestOptions{local: true})
+	if response.Code != http.StatusSeeOther {
+		app.t.Fatalf("one-time login: got %d %s", response.Code, response.Body)
+	}
+	return sessionCookie(app.t, response)
+}
+
+func TestLocalRequestsNeedLoginAfterSetup(t *testing.T) {
 	app := newTestApp(t)
 	if response := app.do("GET", "/api/private", requestOptions{local: true}); response.Code != http.StatusOK {
-		t.Fatalf("local request: got %d", response.Code)
+		t.Fatalf("local request before setup: got %d", response.Code)
+	}
+	app.completeSetup()
+	if response := app.do("GET", "/api/private", requestOptions{local: true}); response.Code != http.StatusUnauthorized {
+		t.Fatalf("local request after setup without cookie: got %d", response.Code)
+	}
+	var status map[string]bool
+	statusResp := app.do("GET", "/api/auth/status", requestOptions{local: true})
+	json.Unmarshal(statusResp.Body.Bytes(), &status)
+	if status["authenticated"] || !status["local"] || !status["setupComplete"] {
+		t.Fatalf("unexpected local status without cookie: %+v", status)
+	}
+	cookie := app.localSession()
+	if response := app.do("GET", "/api/private", requestOptions{local: true, cookie: cookie}); response.Code != http.StatusOK {
+		t.Fatalf("local request with cookie: got %d", response.Code)
 	}
 }
 
@@ -341,7 +372,8 @@ func TestPasswordChangeSignsOutOtherDevices(t *testing.T) {
 func TestMacChangesPasswordWithoutProof(t *testing.T) {
 	app := newTestApp(t)
 	app.completeSetup()
-	if response := app.changePassword(requestOptions{local: true}, "", "", "a new password here"); response.Code != http.StatusOK {
+	cookie := app.localSession()
+	if response := app.changePassword(requestOptions{local: true, cookie: cookie}, "", "", "a new password here"); response.Code != http.StatusOK {
 		t.Fatalf("Mac recovery path: got %d", response.Code)
 	}
 }
@@ -367,8 +399,9 @@ func TestSignOutOtherDevices(t *testing.T) {
 	response := app.do("GET", "/api/auth/sessions", requestOptions{cookie: phone})
 	var sessions []sessionView
 	json.Unmarshal(response.Body.Bytes(), &sessions)
-	if len(sessions) != 2 {
-		t.Fatalf("expected 2 sessions, got %d", len(sessions))
+	// Finishing setup signs this computer in, so it is the third session.
+	if len(sessions) != 3 {
+		t.Fatalf("expected 3 sessions, got %d", len(sessions))
 	}
 
 	app.do("POST", "/api/auth/sessions/revoke-others", requestOptions{cookie: phone, body: `{}`})
@@ -384,9 +417,17 @@ func TestSignOutOneDevice(t *testing.T) {
 	app := newTestApp(t)
 	app.completeSetup()
 	phone := sessionCookie(t, app.login("password", testPassword))
+	localCookie := app.localSession()
 	sessions, _ := app.auth.store.ActiveLoginSessions(app.clock.Add(-time.Hour))
 
-	app.do("DELETE", "/api/auth/sessions/"+strconv.FormatInt(sessions[0].ID, 10), requestOptions{local: true})
+	var phoneID int64
+	for _, s := range sessions {
+		if s.IP == "100.64.0.2" {
+			phoneID = s.ID
+			break
+		}
+	}
+	app.do("DELETE", "/api/auth/sessions/"+strconv.FormatInt(phoneID, 10), requestOptions{local: true, cookie: localCookie})
 	if response := app.do("GET", "/api/private", requestOptions{cookie: phone}); response.Code != http.StatusUnauthorized {
 		t.Fatalf("signed-out device: got %d", response.Code)
 	}
@@ -396,15 +437,16 @@ func TestAuthenticatorResetOnlyOnMac(t *testing.T) {
 	app := newTestApp(t)
 	oldSecret := app.completeSetup()
 	cookie := sessionCookie(t, app.login("password", testPassword))
+	localCookie := app.localSession()
 
 	if response := app.do("POST", "/api/auth/totp", requestOptions{cookie: cookie, body: `{"code":"123456"}`}); response.Code != http.StatusForbidden {
 		t.Fatalf("phone reset: got %d", response.Code)
 	}
 
-	app.do("GET", "/api/totp/pending.png", requestOptions{local: true})
+	app.do("GET", "/api/totp/pending.png", requestOptions{local: true, cookie: localCookie})
 	newSecret := app.auth.pendingTOTPKey
 	body := `{"code":"` + app.code(newSecret, app.clock) + `"}`
-	if response := app.do("POST", "/api/auth/totp", requestOptions{local: true, body: body}); response.Code != http.StatusOK {
+	if response := app.do("POST", "/api/auth/totp", requestOptions{local: true, cookie: localCookie, body: body}); response.Code != http.StatusOK {
 		t.Fatalf("Mac reset: got %d %s", response.Code, response.Body)
 	}
 	app.clock = app.clock.Add(time.Minute)
@@ -438,5 +480,118 @@ func TestAuthenticatorSecretStaysOutOfDatabase(t *testing.T) {
 	}
 	if stored, _ := app.auth.secrets.Load(); stored != secret {
 		t.Fatal("the secret store must hold the confirmed secret")
+	}
+}
+
+func TestProxiedLocalRequestsRefused(t *testing.T) {
+	for _, header := range []string{"X-Forwarded-For", "Forwarded", "X-Forwarded-Host"} {
+		t.Run(header, func(t *testing.T) {
+			app := newTestApp(t)
+			headers := map[string]string{header: "203.0.113.5"}
+
+			if response := app.do("GET", "/api/totp/pending.png", requestOptions{local: true, headers: headers}); response.Code != http.StatusUnauthorized {
+				t.Fatalf("proxied setup image before setup: got %d", response.Code)
+			}
+			var status map[string]bool
+			statusResp := app.do("GET", "/api/auth/status", requestOptions{local: true, headers: headers})
+			json.Unmarshal(statusResp.Body.Bytes(), &status)
+			if status["local"] || status["authenticated"] {
+				t.Fatalf("proxied status must not be local or authenticated: %+v", status)
+			}
+
+			app.completeSetup()
+			cookie := app.localSession()
+			token, _ := app.auth.MintOneTimeToken()
+			if response := app.do("GET", "/api/auth/local?token="+token, requestOptions{local: true, headers: headers}); response.Code != http.StatusForbidden {
+				t.Fatalf("proxied one-time link: got %d", response.Code)
+			}
+			if response := app.do("POST", "/api/auth/totp", requestOptions{local: true, cookie: cookie, headers: headers, body: `{"code":"123456"}`}); response.Code != http.StatusForbidden {
+				t.Fatalf("proxied totp reset: got %d", response.Code)
+			}
+			if response := app.changePassword(requestOptions{local: true, cookie: cookie, headers: headers}, "", "", "a new password here"); response.Code != http.StatusBadRequest {
+				t.Fatalf("proxied password change without proof must fail: got %d", response.Code)
+			}
+		})
+	}
+}
+
+func TestOneTimeLinkLifecycle(t *testing.T) {
+	app := newTestApp(t)
+	app.completeSetup()
+
+	token, err := app.auth.MintOneTimeToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response := app.do("GET", "/api/auth/local?token="+token, requestOptions{}); response.Code != http.StatusForbidden {
+		t.Fatalf("remote use must be forbidden without burning token: got %d", response.Code)
+	}
+	response := app.do("GET", "/api/auth/local?token="+token+"&next=/settings", requestOptions{local: true})
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/settings" {
+		t.Fatalf("first use: status=%d location=%q", response.Code, response.Header().Get("Location"))
+	}
+	cookie := sessionCookie(t, response)
+	if resp := app.do("GET", "/api/private", requestOptions{local: true, cookie: cookie}); resp.Code != http.StatusOK {
+		t.Fatalf("session from one-time link: got %d", resp.Code)
+	}
+	if second := app.do("GET", "/api/auth/local?token="+token, requestOptions{local: true}); second.Code != http.StatusUnauthorized {
+		t.Fatalf("reused token: got %d", second.Code)
+	}
+
+	expiredToken, err := app.auth.MintOneTimeToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.clock = app.clock.Add(oneTimeTokenTTL + time.Second)
+	if expired := app.do("GET", "/api/auth/local?token="+expiredToken, requestOptions{local: true}); expired.Code != http.StatusUnauthorized {
+		t.Fatalf("expired token: got %d", expired.Code)
+	}
+}
+
+func TestSafeRedirectPath(t *testing.T) {
+	cases := map[string]string{
+		"":                         "/",
+		"/":                        "/",
+		"/settings":                "/settings",
+		"/p/proj/s/1?foo=bar":      "/p/proj/s/1?foo=bar",
+		"https://evil.example":     "/",
+		"http://evil.example/path": "/",
+		"//evil.example":           "/",
+		`/\evil.example`:           "/",
+		"javascript:alert(1)":      "/",
+		"evil.example":             "/",
+		"/settings\r\nEvil: 1":     "/",
+	}
+	for input, want := range cases {
+		if got := SafeRedirectPath(input); got != want {
+			t.Errorf("SafeRedirectPath(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestOneTimeLinkBypassesLockout(t *testing.T) {
+	app := newTestApp(t)
+	app.completeSetup()
+
+	for attempt := 1; attempt <= maxFailedLogins; attempt++ {
+		body, _ := json.Marshal(loginRequest{Method: "password", Secret: "wrong password"})
+		app.do("POST", "/api/auth/login", requestOptions{local: true, body: string(body)})
+	}
+	body, _ := json.Marshal(loginRequest{Method: "password", Secret: testPassword})
+	if locked := app.do("POST", "/api/auth/login", requestOptions{local: true, body: string(body)}); locked.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected lockout, got %d", locked.Code)
+	}
+
+	token, err := app.auth.MintOneTimeToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := app.do("GET", "/api/auth/local?token="+token+"&next=/connect", requestOptions{local: true})
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/connect" {
+		t.Fatalf("one-time link during lockout: status=%d location=%q", response.Code, response.Header().Get("Location"))
+	}
+	cookie := sessionCookie(t, response)
+	if resp := app.do("GET", "/api/private", requestOptions{local: true, cookie: cookie}); resp.Code != http.StatusOK {
+		t.Fatalf("session after lockout bypass: got %d", resp.Code)
 	}
 }

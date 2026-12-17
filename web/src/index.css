@@ -552,6 +552,7 @@ code {
 }
 
 .answer-number {
+  flex-shrink: 0;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }

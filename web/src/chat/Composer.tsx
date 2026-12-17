@@ -1,13 +1,15 @@
-import { useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
+import { Bookmark } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { errorMessage, useApi } from '../api'
 import type { Capabilities, OutgoingMessage, RunSettings, SessionStatus, SlashCommand } from '../types'
-import { dictationSupported, useDictation } from '../voice'
+import { preloadWhistleIfCached, resolveVoiceEngine, useDictation, type SpeechStatus } from '../voice'
 import { maxImages, prepareImage, type PendingImage } from './images'
+import PromptsSheet from './PromptsSheet'
 import { effortLabels, modeLabel, modelLabel, modelValue, modeOptions, selectedModel } from './runSettings'
 import Sheet, { SheetOption } from './Sheet'
 
 type SendState = { kind: 'ready' } | { kind: 'sending' } | { kind: 'failed'; message: string }
-type Panel = 'none' | 'mode' | 'model'
+type Panel = 'none' | 'mode' | 'model' | 'prompts'
 
 export type ComposerNote = { kind: 'warning' | 'error'; text: string }
 
@@ -58,6 +60,7 @@ function matchCommands(commands: SlashCommand[], query: string): SlashCommand[] 
 // Dictated words are added after what was typed, with a space between.
 function joinSpoken(typed: string, spoken: string): string {
   const words = spoken.trimStart()
+  if (words === '') return typed
   if (typed === '' || /\s$/.test(typed)) return typed + words
   return `${typed} ${words}`
 }
@@ -76,6 +79,9 @@ export default function Composer(props: Props) {
   const pendingCaret = useRef<number | null>(null)
   const typedBeforeDictation = useRef('')
 
+  const speech = useApi<SpeechStatus>('/api/speech')
+  // Until the Mac says whether Whistle is there, a tap must not silently fall back to the browser engine.
+  const voiceEngine = speech.loading && !speech.data ? null : resolveVoiceEngine(speech.data)
   const capabilities = useApi<Capabilities>(capabilitiesWanted ? `${projectPath}/capabilities` : null)
   const models = capabilities.data?.models
 
@@ -93,7 +99,17 @@ export default function Composer(props: Props) {
     else localStorage.removeItem(draftKey)
   }
 
-  const dictation = useDictation((spoken) => changeText(joinSpoken(typedBeforeDictation.current, spoken)))
+  const dictation = useDictation({
+    engine: voiceEngine,
+    speechVersion: speech.data?.version,
+    onReplace: (spoken) => changeText(joinSpoken(typedBeforeDictation.current, spoken)),
+  })
+
+  useEffect(() => {
+    if (voiceEngine === 'whistle' && speech.data?.version) {
+      void preloadWhistleIfCached(speech.data.version)
+    }
+  }, [voiceEngine, speech.data?.version])
 
   useLayoutEffect(() => {
     fitHeight(input.current)
@@ -131,6 +147,16 @@ export default function Composer(props: Props) {
   const chooseFile = (path: string) => {
     const mention = /\s/.test(path) ? `@"${path}" ` : `@${path} `
     replaceBeforeCaret((mentionQuery ?? '').length + 1, mention)
+  }
+
+  const insertPrompt = (body: string) => {
+    if (text === '') {
+      pendingCaret.current = body.length
+      changeText(body, body.length)
+      return
+    }
+    const needsSeparator = caret > 0 && !/\s/.test(text[caret - 1])
+    replaceBeforeCaret(0, needsSeparator ? `\n${body}` : body)
   }
 
   // The @ and / buttons type the character, so the same suggestions open as when typing it.
@@ -173,7 +199,7 @@ export default function Composer(props: Props) {
 
   const send = async () => {
     if (!canSend) return
-    dictation.stop()
+    dictation.cancel()
     setState({ kind: 'sending' })
     try {
       await submit({ text, images: images.map(({ mediaType, data }) => ({ mediaType, data })) })
@@ -200,8 +226,10 @@ export default function Composer(props: Props) {
     onSettingsChange({ ...settings, ...change }).catch((caught: unknown) => setState({ kind: 'failed', message: errorMessage(caught) }))
   }
 
+  const isDictating = dictation.state.kind === 'loading' || dictation.state.kind === 'listening'
+
   const toggleDictation = () => {
-    if (dictation.state.kind !== 'listening') typedBeforeDictation.current = text
+    if (!isDictating) typedBeforeDictation.current = text
     dictation.toggle()
   }
 
@@ -286,9 +314,21 @@ export default function Composer(props: Props) {
           ref={input}
           className="composer-input"
           rows={1}
-          placeholder={dictation.state.kind === 'listening' ? 'Listening…' : 'Message Claude, / for commands, @ for files'}
+          placeholder={
+            dictation.state.kind === 'loading'
+              ? 'Loading voice model…'
+              : dictation.state.kind === 'listening'
+                ? 'Listening…'
+                : dictation.state.kind === 'transcribing'
+                  ? 'Transcribing…'
+                  : 'Message Claude, / for commands, @ for files'
+          }
           value={text}
-          onChange={(event) => changeText(event.target.value, event.target.selectionStart)}
+          onChange={(event) => {
+            // Typing ends dictation: the engine would otherwise repeat words it had not confirmed yet.
+            if (dictation.state.kind !== 'idle' && dictation.state.kind !== 'failed') dictation.cancel()
+            changeText(event.target.value, event.target.selectionStart)
+          }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           onPaste={onPaste}
           onKeyDown={(event) => {
@@ -332,14 +372,24 @@ export default function Composer(props: Props) {
             <button type="button" className="tool-button tool-text" onClick={() => typeTrigger('/')} aria-label="Commands" title="Commands">
               /
             </button>
-            {dictationSupported && (
+            <button type="button" className="tool-button" onClick={() => setPanel('prompts')} aria-label="Saved prompts" title="Saved prompts">
+              <Bookmark size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {voiceEngine !== null && (
               <button
                 type="button"
-                className={`tool-button${dictation.state.kind === 'listening' ? ' tool-listening' : ''}`}
+                className={`tool-button${isDictating ? ' tool-listening' : ''}`}
                 onClick={toggleDictation}
-                aria-label={dictation.state.kind === 'listening' ? 'Stop dictation' : 'Dictate'}
-                aria-pressed={dictation.state.kind === 'listening'}
-                title="Dictate"
+                disabled={dictation.state.kind === 'transcribing'}
+                aria-label={
+                  isDictating
+                    ? 'Stop dictation'
+                    : dictation.state.kind === 'transcribing'
+                      ? 'Transcribing'
+                      : 'Dictate'
+                }
+                aria-pressed={isDictating}
+                title={dictation.state.kind === 'transcribing' ? 'Transcribing…' : 'Dictate'}
               >
                 <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true">
                   <rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -348,8 +398,16 @@ export default function Composer(props: Props) {
               </button>
             )}
           </div>
-          <span className={`composer-status${busy ? ' composer-status-busy' : ''}`}>
-            {state.kind === 'sending' ? 'Sending…' : status === 'working' ? 'Working…' : status === 'needs_you' ? 'Waiting for you' : ''}
+          <span className={`composer-status${busy || dictation.state.kind === 'transcribing' ? ' composer-status-busy' : ''}`}>
+            {state.kind === 'sending'
+              ? 'Sending…'
+              : dictation.state.kind === 'transcribing'
+                ? 'Transcribing…'
+                : status === 'working'
+                  ? 'Working…'
+                  : status === 'needs_you'
+                    ? 'Waiting for you'
+                    : ''}
           </span>
           {stop && busy && !hasContent ? (
             <button type="button" className="composer-button composer-stop" onClick={stopClaude} aria-label="Stop" title="Stop">
@@ -358,7 +416,7 @@ export default function Composer(props: Props) {
               </svg>
             </button>
           ) : (
-            <button type="button" className="composer-button" onClick={send} disabled={!canSend} aria-label="Send" title="Send">
+            <button type="button" className="composer-button" onClick={send} disabled={!canSend} aria-label={busy ? 'Queue message' : 'Send'} title={busy ? 'Queue message' : 'Send'}>
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                 <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -384,6 +442,8 @@ export default function Composer(props: Props) {
           </span>
         )}
       </div>
+
+      {panel === 'prompts' && <PromptsSheet draft={text} onInsert={insertPrompt} onClose={() => setPanel('none')} />}
 
       {panel === 'mode' && (
         <Sheet title="Permission mode" onClose={() => setPanel('none')}>
@@ -414,7 +474,7 @@ export default function Composer(props: Props) {
               key={option.value}
               label={option.displayName}
               description={option.description}
-              selected={modelValue(option) === settings.model}
+              selected={option === model}
               onClick={() => {
                 const keepsEffort = option.supportedEffortLevels?.includes(settings.effort) ?? false
                 changeSettings({ model: modelValue(option), effort: keepsEffort ? settings.effort : '' })

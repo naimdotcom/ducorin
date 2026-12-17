@@ -114,7 +114,9 @@ func (certificates *Certificates) fetch() error {
 	ctx, cancel := context.WithTimeout(context.Background(), tailscaleTimeout)
 	defer cancel()
 
-	output, err := exec.CommandContext(ctx, cli, "status", "--json").Output()
+	statusCmd := exec.CommandContext(ctx, cli, "status", "--json")
+	hideConsoleWindow(statusCmd)
+	output, err := statusCmd.Output()
 	if err != nil {
 		return err
 	}
@@ -133,6 +135,7 @@ func (certificates *Certificates) fetch() error {
 
 	// Tailscale writes the files itself; tighten them because the key must stay private.
 	command := exec.CommandContext(ctx, cli, "cert", "--cert-file", certificates.certFile, "--key-file", certificates.keyFile, domain)
+	hideConsoleWindow(command)
 	if combined, err := command.CombinedOutput(); err != nil {
 		return errors.New(strings.TrimSpace(string(combined)))
 	}
@@ -180,12 +183,18 @@ func tailscaleCLI() string {
 	if path, err := exec.LookPath("tailscale"); err == nil {
 		return path
 	}
-	for _, path := range []string{
+	candidates := []string{
 		"/usr/local/bin/tailscale",
 		"/opt/homebrew/bin/tailscale",
 		"/Applications/Tailscale.app/Contents/MacOS/Tailscale",
 		`C:\Program Files\Tailscale\tailscale.exe`,
-	} {
+	}
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if dir := os.Getenv(env); dir != "" {
+			candidates = append(candidates, filepath.Join(dir, "Tailscale", "tailscale.exe"))
+		}
+	}
+	for _, path := range candidates {
 		if _, err := os.Stat(path); err == nil {
 			return path
 		}

@@ -90,6 +90,8 @@ func fakeClaude(logPath string) {
 		case "crash":
 			fmt.Fprintln(os.Stderr, "boom")
 			os.Exit(3)
+		case "fail":
+			output.Encode(map[string]any{"type": "result", "subtype": "error_during_execution", "is_error": true})
 		default:
 			output.Encode(map[string]any{"type": "result", "subtype": "success", "result": "ok"})
 		}
@@ -103,8 +105,16 @@ type fakeAttention struct {
 	problem  string
 	asked    []hooks.Input
 	decision hooks.Decision
+	hold     chan struct{}
 	run      hooks.Run
 	runs     []hooks.Run
+	queue    hooks.QueueState
+}
+
+func (attention *fakeAttention) SetQueue(project, session string, queue hooks.QueueState) {
+	attention.mutex.Lock()
+	attention.queue = queue
+	attention.mutex.Unlock()
 }
 
 func (attention *fakeAttention) SetRun(project, session string, run hooks.Run) {
@@ -117,7 +127,15 @@ func (attention *fakeAttention) SetRun(project, session string, run hooks.Run) {
 func (attention *fakeAttention) HoldForPhone(ctx context.Context, input hooks.Input) (hooks.Decision, bool) {
 	attention.mutex.Lock()
 	attention.asked = append(attention.asked, input)
+	hold := attention.hold
 	attention.mutex.Unlock()
+	if hold != nil {
+		select {
+		case <-hold:
+		case <-ctx.Done():
+			return hooks.Decision{}, false
+		}
+	}
 	return attention.decision, true
 }
 
@@ -322,5 +340,23 @@ func TestChildEnvironmentEntrypoint(t *testing.T) {
 	}
 	if count != 1 {
 		t.Errorf("CLAUDE_CODE_ENTRYPOINT count = %d, want 1", count)
+	}
+}
+
+func TestChildEnvironmentReplacesCaseInsensitivePath(t *testing.T) {
+	t.Setenv("Path", "/old/windows/path")
+	env := childEnvironment("/new/path")
+	pathCount := 0
+	for _, entry := range env {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.EqualFold(name, "PATH") {
+			pathCount++
+			if entry != "PATH=/new/path" {
+				t.Errorf("unexpected PATH entry %q", entry)
+			}
+		}
+	}
+	if pathCount != 1 {
+		t.Errorf("PATH entry count = %d, want 1", pathCount)
 	}
 }

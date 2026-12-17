@@ -1,0 +1,7 @@
+.permission-diff {
+  margin: 0 0 10px;
+}
+
+.permission-diff .diff {
+  max-height: 220px;
+}

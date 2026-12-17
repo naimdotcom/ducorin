@@ -35,14 +35,17 @@ type notificationStatus struct {
 }
 
 func (api *notifyAPI) handleStatus(writer http.ResponseWriter, request *http.Request) {
-	domain := api.certificates.Domain()
+	var domain string
+	if api.certificates != nil {
+		domain = api.certificates.Domain()
+	}
 	status := notificationStatus{
 		Preferences:    api.notifier.Preferences(),
 		PublicKey:      api.notifier.PublicKey(),
 		MacSupported:   notify.MacSupported(),
 		TailscaleHTTPS: domain != "",
 	}
-	if domain == "" {
+	if domain == "" && api.certificates != nil {
 		status.Problem = api.certificates.Problem()
 	}
 	writeJSON(writer, request, status)
@@ -54,6 +57,10 @@ func (api *notifyAPI) handleSetPreferences(writer http.ResponseWriter, request *
 		return
 	}
 	if err := api.notifier.SetPreferences(preferences); err != nil {
+		if errors.Is(err, notify.ErrInvalidQuietHours) {
+			writeMessage(writer, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeAPIError(writer, err)
 		return
 	}

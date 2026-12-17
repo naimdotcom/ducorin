@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 	"sync"
@@ -16,17 +17,22 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"tether/internal/auth"
+	"tether/internal/git"
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
 	"tether/internal/runner"
 	"tether/internal/sessions"
+	"tether/internal/speech"
+	"tether/internal/store"
 )
 
 // Server serves the same handler on localhost and, when connected, on the Tailscale address.
 type Server struct {
 	port         int
+	demo         bool
 	handler      http.Handler
+	auth         *auth.Auth
 	certificates *network.Certificates
 
 	mutex         sync.Mutex
@@ -35,30 +41,83 @@ type Server struct {
 	tailscaleHost string
 }
 
+// RunnerService is the subset of runner.Runner exposed over HTTP.
+type RunnerService interface {
+	NewSession(project string, settings runner.Settings, message runner.Message) (string, error)
+	Send(project, session string, message runner.Message) error
+	Interrupt(project, session string) error
+	RemoveQueued(project, session, item string) error
+	ClearQueue(project, session string)
+	SendNext(project, session string) error
+	Configure(project, session string, settings runner.Settings) error
+	Adopt(project, session string)
+	Capabilities(project string) (runner.Capabilities, error)
+	Files(project, query string) ([]string, error)
+	UsageLimits() (runner.PlanLimits, error)
+	StopAll() int
+	ClaudeVersion(ctx context.Context) (string, string, error)
+}
+
+// GitService is the subset of git.Service exposed over HTTP.
+type GitService interface {
+	Status(project string) (git.Status, error)
+	Diff(project, repo, path string) (git.FileDiff, error)
+	Commit(project, repo, message string, files []string) (git.CommitResult, error)
+	SuggestMessage(ctx context.Context, project, repo string, files []string) (git.CommitMessage, error)
+}
+
 // Services are the parts of the app the HTTP API exposes.
 type Services struct {
 	Auth               *auth.Auth
+	Store              *store.Store
 	Library            *sessions.Library
 	Watcher            *sessions.Watcher
 	Hub                *hooks.Hub
-	Runner             *runner.Runner
+	Runner             RunnerService
+	Git                GitService
 	Notifier           *notify.Notifier
 	Certificates       *network.Certificates
+	Speech             *speech.Manager
 	ClaudeSettingsPath string
+	LogPath            string
 }
 
 func New(ui fs.FS, port int, services Services) *Server {
-	server := &Server{port: port, certificates: services.Certificates, listeners: map[string]*http.Server{}}
+	if services.Auth == nil {
+		panic("server.New requires non-nil Auth")
+	}
+	server := &Server{port: port, auth: services.Auth, certificates: services.Certificates, listeners: map[string]*http.Server{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	mux.HandleFunc("GET /api/connect", server.handleConnect)
 	mux.HandleFunc("GET /api/connect/qr.png", server.handleConnectQR)
 	services.Auth.RegisterRoutes(mux)
-	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub}).register(mux)
-	(&hooksAPI{hub: services.Hub, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
+	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner}).register(mux)
+	(&hooksAPI{hub: services.Hub, auth: services.Auth, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
 	(&runnerAPI{runner: services.Runner}).register(mux)
+	(&historyAPI{store: services.Store}).register(mux)
+	(&stopAllAPI{auth: services.Auth, hub: services.Hub, runner: services.Runner}).register(mux)
 	(&notifyAPI{notifier: services.Notifier, auth: services.Auth, certificates: services.Certificates}).register(mux)
 	(&usageAPI{library: services.Library, runner: services.Runner}).register(mux)
+	(&organizeAPI{library: services.Library}).register(mux)
+	if services.Store != nil {
+		(&promptsAPI{store: services.Store}).register(mux)
+	}
+	(&diagnosticsAPI{
+		server:             server,
+		runner:             services.Runner,
+		notifier:           services.Notifier,
+		certificates:       services.Certificates,
+		claudeSettingsPath: services.ClaudeSettingsPath,
+		hookURL:            server.LocalURL() + hookPath,
+		logPath:            services.LogPath,
+	}).register(mux)
+	if services.Git != nil {
+		(&gitAPI{git: services.Git}).register(mux)
+	}
+	if services.Speech != nil {
+		(&speechAPI{speech: services.Speech}).register(mux)
+	}
 	mux.Handle("/", spaHandler(ui))
 	server.handler = server.requireKnownHost(services.Auth.Middleware(mux))
 	return server
@@ -72,11 +131,14 @@ func (server *Server) requireKnownHost(next http.Handler) http.Handler {
 		if err != nil {
 			host = request.Host
 		}
-		domain := server.certificates.Domain()
+		var domain string
+		if server.certificates != nil {
+			domain = server.certificates.Domain()
+		}
 		server.mutex.Lock()
 		tailscaleHost := server.tailscaleHost
 		server.mutex.Unlock()
-		onTailscale := tailscaleHost != "" && (host == tailscaleHost || (domain != "" && host == domain))
+		onTailscale := !server.demo && tailscaleHost != "" && (host == tailscaleHost || (domain != "" && host == domain))
 		if host != "127.0.0.1" && host != "localhost" && !onTailscale {
 			http.Error(writer, "unknown host", http.StatusMisdirectedRequest)
 			return
@@ -91,13 +153,34 @@ func (server *Server) requireKnownHost(next http.Handler) http.Handler {
 	})
 }
 
+func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	server.handler.ServeHTTP(writer, request)
+}
+
 func (server *Server) LocalURL() string {
 	return fmt.Sprintf("http://127.0.0.1:%d", server.port)
+}
+
+// OneTimeURL returns a single-use loopback login URL that sets a session cookie and redirects to targetPath.
+func (server *Server) OneTimeURL(targetPath string) string {
+	safeTarget := auth.SafeRedirectPath(targetPath)
+	if server.auth == nil {
+		return server.LocalURL() + safeTarget
+	}
+	token, err := server.auth.MintOneTimeToken()
+	if err != nil {
+		log.Printf("mint one-time login token: %v", err)
+		return server.LocalURL() + safeTarget
+	}
+	return fmt.Sprintf("%s/api/auth/local?token=%s&next=%s", server.LocalURL(), token, url.QueryEscape(safeTarget))
 }
 
 // PhoneURL is the address a phone on the same tailnet opens, or "" when Tailscale is not connected.
 // It is the HTTPS *.ts.net name when Tailscale has issued a certificate, else the plain Tailscale IP.
 func (server *Server) PhoneURL() string {
+	if server.demo || server.certificates == nil {
+		return ""
+	}
 	domain := server.certificates.Domain()
 	server.mutex.Lock()
 	defer server.mutex.Unlock()
@@ -127,8 +210,12 @@ func (server *Server) Start() error {
 		return err
 	}
 	server.running = true
-	server.syncTailscaleLocked()
-	go server.certificates.Refresh()
+	if !server.demo {
+		server.syncTailscaleLocked()
+		if server.certificates != nil {
+			go server.certificates.Refresh()
+		}
+	}
 	return nil
 }
 
@@ -151,7 +238,12 @@ func (server *Server) Stop() {
 // SyncTailscale follows the Tailscale address as it appears, changes or disappears, and keeps the
 // HTTPS certificate current (in the background: getting one can take half a minute).
 func (server *Server) SyncTailscale() {
-	go server.certificates.Refresh()
+	if server.demo {
+		return
+	}
+	if server.certificates != nil {
+		go server.certificates.Refresh()
+	}
 	server.mutex.Lock()
 	defer server.mutex.Unlock()
 	if server.running {
@@ -214,7 +306,7 @@ func handleHealth(writer http.ResponseWriter, request *http.Request) {
 
 // The phone QR page is for the Mac's own screen; other devices have no use for it.
 func (server *Server) handleConnect(writer http.ResponseWriter, request *http.Request) {
-	if !auth.IsLocal(request) {
+	if !auth.IsDirectLocal(request) {
 		http.Error(writer, "only available on this computer", http.StatusForbidden)
 		return
 	}
@@ -222,7 +314,7 @@ func (server *Server) handleConnect(writer http.ResponseWriter, request *http.Re
 }
 
 func (server *Server) handleConnectQR(writer http.ResponseWriter, request *http.Request) {
-	if !auth.IsLocal(request) {
+	if !auth.IsDirectLocal(request) {
 		http.Error(writer, "only available on this computer", http.StatusForbidden)
 		return
 	}

@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react'
 import { apiPost, apiPut, errorMessage, useApi } from '../api'
 import { currentSubscription, pruneExpiredSubscription, pushSupport, turnOffPush, turnOnPush } from '../push'
+import './notifications.css'
 
-type Preferences = { mac: boolean; finished: boolean; answerFromPhone: boolean }
+type Preferences = {
+  mac: boolean
+  finished: boolean
+  answerFromPhone: boolean
+  quietHoursEnabled: boolean
+  quietHoursStart: string
+  quietHoursEnd: string
+  quietHoursAllowNeedsYou: boolean
+}
 
 type PushResult = { host: string; status?: number; ok: boolean; error?: string }
 type SendReport = { total: number; delivered: number; results: PushResult[] }
@@ -113,7 +122,7 @@ export default function Notifications({ local }: { local: boolean }) {
         {data.macSupported && (
           <label className="choice">
             <input type="checkbox" checked={preferences.mac} onChange={(event) => setPreference({ mac: event.target.checked })} />
-            Show on the Mac with a sound
+            Show on this computer
           </label>
         )}
         <label className="choice">
@@ -128,9 +137,52 @@ export default function Notifications({ local }: { local: boolean }) {
           />
           Answer permission requests from the phone
         </label>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={preferences.quietHoursEnabled}
+            onChange={(event) => setPreference({ quietHoursEnabled: event.target.checked })}
+          />
+          Quiet hours
+        </label>
+        {preferences.quietHoursEnabled && (
+          <div className="quiet-hours-panel">
+            <div className="quiet-hours-times">
+              <label className="quiet-hours-field">
+                From
+                <input
+                  type="time"
+                  value={preferences.quietHoursStart}
+                  onChange={(event) => {
+                    if (event.target.value) void setPreference({ quietHoursStart: event.target.value })
+                  }}
+                />
+              </label>
+              <label className="quiet-hours-field">
+                To
+                <input
+                  type="time"
+                  value={preferences.quietHoursEnd}
+                  onChange={(event) => {
+                    if (event.target.value) void setPreference({ quietHoursEnd: event.target.value })
+                  }}
+                />
+              </label>
+            </div>
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={preferences.quietHoursAllowNeedsYou}
+                onChange={(event) => setPreference({ quietHoursAllowNeedsYou: event.target.checked })}
+              />
+              Still notify when Claude needs you
+            </label>
+            <p className="hint">Silences desktop and phone notifications during these local hours.</p>
+          </div>
+        )}
       </div>
       {preferences.answerFromPhone && (
-        <p className="hint">Claude Code waits until you allow or deny, here or at the Mac.</p>
+        <p className="hint">Claude Code waits until you allow or deny, here or at the computer.</p>
       )}
       {message && <p className={message.ok ? 'form-success' : 'form-error'}>{message.text}</p>}
       <button type="button" className="secondary-button" onClick={sendTest}>
@@ -146,8 +198,8 @@ function DevicePush({ device, status, onSwitch }: { device: DeviceState; status:
       return (
         <p className="hint">
           {status.tailscaleHttps
-            ? 'Open Tether with its https address (scan the QR code on the Mac again) to turn on notifications.'
-            : 'Notifications need HTTPS. On the Mac, turn on HTTPS Certificates in the Tailscale admin console (DNS page).'}
+            ? 'Open Tether with its https address (scan the QR code on the computer again) to turn on notifications.'
+            : 'Notifications need HTTPS. On the computer, turn on HTTPS Certificates in the Tailscale admin console (DNS page).'}
         </p>
       )
     case 'unsupported':

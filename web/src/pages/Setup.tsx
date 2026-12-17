@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { apiPost, errorMessage } from '../api'
+import AppMark from '../components/AppMark'
 
 const minimumPasswordLength = 10
 
@@ -36,6 +37,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
   return (
     <main className="placeholder">
       <form className="auth-form setup-form" onSubmit={onSubmit}>
+        <AppMark />
         <h1>Set up Tether</h1>
         <p className="hint">Your phone will log in with this password, or with a code from an authenticator app.</p>
 

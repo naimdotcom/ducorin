@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"tether/internal/hooks"
+	"tether/internal/notify"
 	"tether/internal/sessions"
 )
 
@@ -24,14 +25,22 @@ type sessionsAPI struct {
 	library   *sessions.Library
 	watcher   *sessions.Watcher
 	hub       *hooks.Hub
+	notifier  *notify.Notifier
+	runner    RunnerService
 	heartbeat time.Duration
 }
 
 func (api *sessionsAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/projects", api.handleProjects)
+	mux.HandleFunc("PUT /api/projects/{project}/mute", api.handleMuteProject)
 	mux.HandleFunc("GET /api/projects/{project}/sessions", api.handleSessions)
 	mux.HandleFunc("GET /api/projects/{project}/sessions/{session}/transcript", api.handleTranscript)
 	mux.HandleFunc("GET /api/events", api.handleEvents)
+}
+
+type projectResponse struct {
+	sessions.Project
+	Muted bool `json:"muted,omitempty"`
 }
 
 func (api *sessionsAPI) handleProjects(writer http.ResponseWriter, request *http.Request) {
@@ -40,7 +49,43 @@ func (api *sessionsAPI) handleProjects(writer http.ResponseWriter, request *http
 		writeAPIError(writer, err)
 		return
 	}
-	writeJSON(writer, request, projects)
+	var muted map[string]bool
+	if api.notifier != nil {
+		muted = api.notifier.MutedProjects()
+	}
+	response := make([]projectResponse, len(projects))
+	for i, project := range projects {
+		response[i] = projectResponse{
+			Project: project,
+			Muted:   muted[project.ID],
+		}
+	}
+	writeJSON(writer, request, response)
+}
+
+type muteProjectBody struct {
+	Muted bool `json:"muted"`
+}
+
+func (api *sessionsAPI) handleMuteProject(writer http.ResponseWriter, request *http.Request) {
+	if api.notifier == nil {
+		writeMessage(writer, http.StatusServiceUnavailable, "notifications unavailable")
+		return
+	}
+	project := request.PathValue("project")
+	if _, err := api.library.ListSessions(project); err != nil {
+		writeAPIError(writer, err)
+		return
+	}
+	var body muteProjectBody
+	if !readJSON(writer, request, &body, 1024) {
+		return
+	}
+	if err := api.notifier.SetProjectMuted(project, body.Muted); err != nil {
+		writeAPIError(writer, err)
+		return
+	}
+	writeJSON(writer, request, map[string]bool{"muted": body.Muted})
 }
 
 func (api *sessionsAPI) handleSessions(writer http.ResponseWriter, request *http.Request) {
@@ -60,10 +105,15 @@ type transcriptResponse struct {
 
 // handleTranscript returns items from byte offset ?from=, so live updates only send what is new.
 func (api *sessionsAPI) handleTranscript(writer http.ResponseWriter, request *http.Request) {
-	path, err := api.library.SessionPath(request.PathValue("project"), request.PathValue("session"))
+	project := request.PathValue("project")
+	session := request.PathValue("session")
+	path, err := api.library.SessionPath(project, session)
 	if err != nil {
 		writeAPIError(writer, err)
 		return
+	}
+	if api.runner != nil {
+		api.runner.Adopt(project, session)
 	}
 	from, _ := strconv.ParseInt(request.URL.Query().Get("from"), 10, 64)
 	info, err := os.Stat(path)

@@ -1,0 +1,63 @@
+.voice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.voice-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input-background);
+  color: var(--foreground);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.voice-option-selected {
+  border-color: var(--accent);
+}
+
+.voice-option-disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.voice-option input[type='radio'] {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.voice-option-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voice-option-name {
+  font-weight: 500;
+}
+
+.voice-option-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.voice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.voice-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

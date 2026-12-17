@@ -43,7 +43,7 @@ export default function ClaudeCode({ local }: { local: boolean }) {
           </button>
         )
       ) : (
-        <p className="hint">This can only be changed on your Mac.</p>
+        <p className="hint">This can only be changed on your computer.</p>
       )}
     </section>
   )

@@ -7,15 +7,18 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/url"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"tether/internal/notify"
 	"tether/internal/sessions"
+	"tether/internal/store"
 )
 
 // Claude Code shows its own permission notification only after about six seconds, so whoever answers at
@@ -85,6 +88,8 @@ type Snapshot struct {
 	Problems map[string]string `json:"problems"`
 	// Runs are the settings and live state of sessions Tether runs or was told how to run.
 	Runs map[string]Run `json:"runs"`
+	// Queues are the in-memory queued messages for sessions, keyed "project/session".
+	Queues map[string]QueueState `json:"queues"`
 }
 
 // Run is how Tether runs Claude for a session and what that process last reported.
@@ -100,9 +105,23 @@ type Run struct {
 	Preview string `json:"preview"`
 }
 
+// QueueItem is a message waiting in Tether's in-memory queue for a session.
+type QueueItem struct {
+	ID         string `json:"id"`
+	Text       string `json:"text"`
+	ImageCount int    `json:"imageCount,omitempty"`
+}
+
+// QueueState is a session's in-memory message queue and whether it is paused.
+type QueueState struct {
+	Paused bool        `json:"paused"`
+	Items  []QueueItem `json:"items"`
+}
+
 type Hub struct {
 	library  *sessions.Library
 	notifier *notify.Notifier
+	store    *store.Store
 
 	mutex       sync.Mutex
 	permissions map[string]*Permission
@@ -112,6 +131,7 @@ type Hub struct {
 	elsewhere   map[string]time.Time
 	problems    map[string]string
 	runs        map[string]Run
+	queues      map[string]QueueState
 	subscribers map[chan struct{}]struct{}
 	now         func() time.Time
 }
@@ -127,9 +147,16 @@ func NewHub(library *sessions.Library, notifier *notify.Notifier) *Hub {
 		elsewhere:   map[string]time.Time{},
 		problems:    map[string]string{},
 		runs:        map[string]Run{},
+		queues:      map[string]QueueState{},
 		subscribers: map[chan struct{}]struct{}{},
 		now:         time.Now,
 	}
+}
+
+func (hub *Hub) SetStore(database *store.Store) {
+	hub.mutex.Lock()
+	hub.store = database
+	hub.mutex.Unlock()
 }
 
 type session struct {
@@ -172,11 +199,12 @@ func (hub *Hub) Handle(input Input) {
 		hub.resolveSession(current, "")
 		hub.setActivity(current, StatusIdle)
 		hub.notifier.Send(notify.Message{
-			Kind:  notify.KindFinished,
-			Title: current.name,
-			Body:  finishedBody(input.LastAssistantMessage),
-			URL:   current.url(),
-			Tag:   "session-" + current.id,
+			Kind:      notify.KindFinished,
+			Title:     current.name,
+			Body:      finishedBody(input.LastAssistantMessage),
+			URL:       current.url(),
+			Tag:       "session-" + current.id,
+			ProjectID: current.project,
 		})
 	case "Interrupt":
 		hub.resolveSession(current, "")
@@ -216,7 +244,7 @@ func (hub *Hub) notifyAttention(current session, headline, detail, permissionID 
 	if detail != "" {
 		body += "\n" + detail
 	}
-	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: current.name, Body: body, URL: current.url(), Tag: "session-" + current.id, PermissionID: permissionID})
+	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: current.name, Body: body, URL: current.url(), Tag: "session-" + current.id, PermissionID: permissionID, ProjectID: current.project})
 }
 
 // RequestPermission holds Claude Code's permission request until Tether answers, the request is
@@ -252,7 +280,7 @@ func (hub *Hub) hold(ctx context.Context, current session, input Input) (decisio
 		ToolName:    input.ToolName,
 		ToolInput:   input.ToolInput,
 		Suggestions: suggestionsOf(input.PermissionSuggestions),
-		CreatedAt:   time.Now(),
+		CreatedAt:   hub.now(),
 		inputKey:    inputKey(input.ToolName, input.ToolInput),
 		done:        make(chan struct{}),
 	}
@@ -274,7 +302,7 @@ func (hub *Hub) hold(ctx context.Context, current session, input Input) (decisio
 	select {
 	case <-permission.done:
 	case <-ctx.Done():
-		hub.resolve(permission.ID, nil)
+		hub.resolve(permission.ID, nil, "withdrawn", "")
 	}
 	if permission.decision == nil {
 		return Decision{}, false
@@ -284,8 +312,13 @@ func (hub *Hub) hold(ctx context.Context, current session, input Input) (decisio
 
 var ErrNoSuchPermission = errors.New("this request was already answered or withdrawn")
 
-// Answer resolves a held request with an answer from the phone or a Mac notification.
+// Answer resolves a held request with an answer from the computer.
 func (hub *Hub) Answer(id string, reply Reply) error {
+	return hub.AnswerAs(id, reply, "computer")
+}
+
+// AnswerAs resolves a held request and records who answered it.
+func (hub *Hub) AnswerAs(id string, reply Reply, answeredBy string) error {
 	hub.mutex.Lock()
 	permission, ok := hub.permissions[id]
 	hub.mutex.Unlock()
@@ -297,27 +330,72 @@ func (hub *Hub) Answer(id string, reply Reply) error {
 	if err != nil {
 		return err
 	}
-	if !hub.resolve(id, &decision) {
+	outcome := "allowed"
+	switch reply.Choice {
+	case ChoiceAllowAlways:
+		outcome = "allowed_always"
+	case ChoiceDeny:
+		outcome = "denied"
+	}
+	if !hub.resolve(id, &decision, outcome, answeredBy) {
 		return ErrNoSuchPermission
 	}
 	return nil
 }
 
+// StopAll denies every pending permission request and returns how many were stopped.
+func (hub *Hub) StopAll(answeredBy string) int {
+	hub.mutex.Lock()
+	ids := make([]string, 0, len(hub.permissions))
+	for id := range hub.permissions {
+		ids = append(ids, id)
+	}
+	hub.mutex.Unlock()
+	stopped := 0
+	for _, id := range ids {
+		decision := Decision{Behavior: "deny", Message: "Stopped from Tether."}
+		if hub.resolve(id, &decision, "stopped", answeredBy) {
+			stopped++
+		}
+	}
+	return stopped
+}
+
 // resolve removes a held request and wakes its waiting hook; it reports false if it was already gone.
-func (hub *Hub) resolve(id string, decision *Decision) bool {
+func (hub *Hub) resolve(id string, decision *Decision, outcome, answeredBy string) bool {
+	var entry *store.ApprovalHistoryEntry
 	hub.mutex.Lock()
 	permission, ok := hub.permissions[id]
 	if ok {
 		delete(hub.permissions, id)
 		permission.decision = decision
 		close(permission.done)
+		now := hub.now()
 		if decision != nil && decision.Behavior == "allow" {
 			key := permission.Project + "/" + permission.Session
 			hub.activity[key] = StatusWorking
-			hub.activityAt[key] = hub.now()
+			hub.activityAt[key] = now
+		}
+		if hub.store != nil {
+			entry = &store.ApprovalHistoryEntry{
+				ProjectID:    permission.Project,
+				ProjectName:  permission.ProjectName,
+				SessionID:    permission.Session,
+				ToolName:     permission.ToolName,
+				InputSummary: summarizeToolInput(permission.ToolName, permission.ToolInput),
+				Outcome:      outcome,
+				AnsweredBy:   answeredBy,
+				AskedAt:      permission.CreatedAt,
+				AnsweredAt:   now,
+			}
 		}
 	}
 	hub.mutex.Unlock()
+	if entry != nil {
+		if err := hub.store.RecordApprovalHistory(*entry); err != nil {
+			log.Printf("record approval history: %v", err)
+		}
+	}
 	if ok {
 		hub.broadcast()
 	}
@@ -336,7 +414,7 @@ func (hub *Hub) resolveSession(current session, key string) {
 	}
 	hub.mutex.Unlock()
 	for _, id := range ids {
-		hub.resolve(id, nil)
+		hub.resolve(id, nil, "withdrawn", "computer")
 	}
 }
 
@@ -413,6 +491,37 @@ func (hub *Hub) SetRun(project, id string, run Run) {
 	}
 }
 
+// SetQueue records a session's in-memory message queue; an empty queue removes the entry.
+func (hub *Hub) SetQueue(project, id string, queue QueueState) {
+	key := session{project: project, id: id}.key()
+	hub.mutex.Lock()
+	prev := hub.queues[key]
+	changed := !queueStatesEqual(prev, queue)
+	if len(queue.Items) == 0 {
+		delete(hub.queues, key)
+	} else {
+		items := make([]QueueItem, len(queue.Items))
+		copy(items, queue.Items)
+		hub.queues[key] = QueueState{Paused: queue.Paused, Items: items}
+	}
+	hub.mutex.Unlock()
+	if changed {
+		hub.broadcast()
+	}
+}
+
+func queueStatesEqual(a, b QueueState) bool {
+	if a.Paused != b.Paused || len(a.Items) != len(b.Items) {
+		return false
+	}
+	for i := range a.Items {
+		if a.Items[i] != b.Items[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func (hub *Hub) setActivity(current session, status Status) {
 	now := hub.now()
 	hub.mutex.Lock()
@@ -438,6 +547,7 @@ func (hub *Hub) Snapshot() Snapshot {
 		Elsewhere:   map[string]time.Time{},
 		Problems:    map[string]string{},
 		Runs:        map[string]Run{},
+		Queues:      map[string]QueueState{},
 	}
 	held := map[string]bool{}
 	for _, permission := range hub.permissions {
@@ -473,6 +583,11 @@ func (hub *Hub) Snapshot() Snapshot {
 	}
 	for key, run := range hub.runs {
 		snapshot.Runs[key] = run
+	}
+	for key, queue := range hub.queues {
+		items := make([]QueueItem, len(queue.Items))
+		copy(items, queue.Items)
+		snapshot.Queues[key] = QueueState{Paused: queue.Paused, Items: items}
 	}
 	sort.Slice(snapshot.Permissions, func(i, j int) bool {
 		return snapshot.Permissions[i].CreatedAt.Before(snapshot.Permissions[j].CreatedAt)
@@ -532,6 +647,24 @@ func describeTool(toolName string, toolInput json.RawMessage) string {
 		}
 	}
 	return toolName
+}
+
+const maxSummaryRunes = 160
+
+func summarizeToolInput(toolName string, toolInput json.RawMessage) string {
+	summary := strings.Join(strings.Fields(describeTool(toolName, toolInput)), " ")
+	if summary == "" || summary == toolName {
+		return ""
+	}
+	return truncateRunes(summary, maxSummaryRunes)
+}
+
+func truncateRunes(text string, limit int) string {
+	if utf8.RuneCountInString(text) <= limit {
+		return text
+	}
+	runes := []rune(text)
+	return string(runes[:limit]) + "…"
 }
 
 func finishedBody(lastMessage string) string {

@@ -25,8 +25,9 @@ const (
 
 // Library reads Claude Code's session files from ~/.claude/projects. It only ever reads.
 type Library struct {
-	root  string
-	store *store.Store
+	root          string
+	store         *store.Store
+	hiddenFolders []string
 
 	mutex      sync.Mutex
 	summaries  map[string]cachedSummary // keyed by file path
@@ -56,11 +57,14 @@ type Project struct {
 }
 
 type Session struct {
-	ID         string    `json:"id"`
-	Title      string    `json:"title"`
-	Source     string    `json:"source"`
-	LastActive time.Time `json:"lastActive"`
-	Size       int64     `json:"size"`
+	ID          string    `json:"id"`
+	Title       string    `json:"title"`
+	CustomTitle string    `json:"customTitle,omitempty"`
+	Source      string    `json:"source"`
+	LastActive  time.Time `json:"lastActive"`
+	Size        int64     `json:"size"`
+	Pinned      bool      `json:"pinned,omitempty"`
+	Archived    bool      `json:"archived,omitempty"`
 }
 
 var ErrNotFound = errors.New("not found")
@@ -71,6 +75,38 @@ func NewLibrary(root string) *Library {
 
 func (library *Library) SetStore(database *store.Store) {
 	library.store = database
+}
+
+// SetHiddenFolders configures folder paths or names to exclude from project listings and usage analytics.
+// An entry containing a path separator matches that folder path and anything inside it;
+// a plain name matches a project's folder name (filepath.Base).
+func (library *Library) SetHiddenFolders(folders []string) {
+	library.hiddenFolders = append([]string(nil), folders...)
+}
+
+func (library *Library) isHiddenFolder(path, name string) bool {
+	if len(library.hiddenFolders) == 0 {
+		return false
+	}
+	cleanPath := ""
+	if path != "" {
+		cleanPath = filepath.Clean(path)
+	}
+	for _, hidden := range library.hiddenFolders {
+		if hidden == "" {
+			continue
+		}
+		if strings.ContainsAny(hidden, `/\`) {
+			if cleanPath != "" && (cleanPath == hidden || strings.HasPrefix(cleanPath, hidden+string(filepath.Separator))) {
+				return true
+			}
+			continue
+		}
+		if name == hidden {
+			return true
+		}
+	}
+	return false
 }
 
 func DefaultRoot() (string, error) {
@@ -204,6 +240,9 @@ func (library *Library) ListProjects() ([]Project, error) {
 		if path == "" {
 			name = entry.Name()
 		}
+		if library.isHiddenFolder(path, name) {
+			continue
+		}
 		projects = append(projects, Project{
 			ID:           entry.Name(),
 			Path:         path,
@@ -252,25 +291,67 @@ func (library *Library) ListSessions(projectID string) ([]Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	var metadata map[string]store.ChatMetadata
+	if library.store != nil {
+		metadata, err = library.store.ProjectChatMetadata(projectID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	sessions := make([]Session, 0, len(files))
 	for _, file := range files {
 		summary := library.summary(file)
-		title := summary.title
-		if title == "" {
-			title = summary.firstText
-		}
-		if title == "" {
-			title = "Untitled session"
+		meta := metadata[file.id]
+		customTitle := ""
+		if meta.Title != "" {
+			customTitle = shorten(meta.Title, maxTitleLength)
 		}
 		sessions = append(sessions, Session{
-			ID:         file.id,
-			Title:      shorten(title, maxTitleLength),
-			Source:     sourceName(summary.entrypoint),
-			LastActive: file.modTime,
-			Size:       file.size,
+			ID:          file.id,
+			Title:       sessionTitle(summary, customTitle),
+			CustomTitle: customTitle,
+			Source:      sourceName(summary.entrypoint),
+			LastActive:  file.modTime,
+			Size:        file.size,
+			Pinned:      meta.Pinned,
+			Archived:    meta.Archived,
 		})
 	}
+	sort.SliceStable(sessions, func(a, b int) bool {
+		if sessions[a].Pinned != sessions[b].Pinned {
+			return sessions[a].Pinned
+		}
+		return sessions[a].LastActive.After(sessions[b].LastActive)
+	})
 	return sessions, nil
+}
+
+func (library *Library) UpdateChatMetadata(projectID, sessionID string, update store.ChatMetadataUpdate) (store.ChatMetadata, error) {
+	if _, err := library.SessionPath(projectID, sessionID); err != nil {
+		return store.ChatMetadata{}, err
+	}
+	if library.store == nil {
+		return store.ChatMetadata{}, errors.New("store not configured")
+	}
+	if update.Title != nil {
+		trimmed := shorten(strings.TrimSpace(*update.Title), maxTitleLength)
+		update.Title = &trimmed
+	}
+	return library.store.UpdateChatMetadata(projectID, sessionID, update, time.Now())
+}
+
+func sessionTitle(summary fileSummary, customTitle string) string {
+	if customTitle != "" {
+		return shorten(customTitle, maxTitleLength)
+	}
+	title := summary.title
+	if title == "" {
+		title = summary.firstText
+	}
+	if title == "" {
+		return "Untitled session"
+	}
+	return shorten(title, maxTitleLength)
 }
 
 func (library *Library) summary(file sessionFile) fileSummary {

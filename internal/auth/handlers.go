@@ -18,6 +18,7 @@ const maxRequestBodyBytes = 64 * 1024
 func (auth *Auth) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/status", auth.handleStatus)
 	mux.HandleFunc("POST /api/auth/login", auth.handleLogin)
+	mux.HandleFunc("GET /api/auth/local", localOnly(auth.handleOneTimeLogin))
 	mux.HandleFunc("POST /api/auth/logout", auth.handleLogout)
 	mux.HandleFunc("GET /api/totp/pending.png", localOnly(auth.handlePendingTOTPImage))
 	mux.HandleFunc("POST /api/setup", localOnly(auth.handleSetup))
@@ -30,7 +31,7 @@ func (auth *Auth) RegisterRoutes(mux *http.ServeMux) {
 
 func localOnly(handler http.HandlerFunc) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
-		if !IsLocal(request) {
+		if !IsDirectLocal(request) {
 			writeError(writer, http.StatusForbidden, "only available on the computer running Tether")
 			return
 		}
@@ -39,15 +40,16 @@ func localOnly(handler http.HandlerFunc) http.HandlerFunc {
 }
 
 func (auth *Auth) handleStatus(writer http.ResponseWriter, request *http.Request) {
-	local := IsLocal(request)
-	authenticated := local
-	if !local {
+	local := IsDirectLocal(request)
+	setupComplete := auth.SetupComplete()
+	authenticated := local && !setupComplete
+	if setupComplete {
 		_, authenticated = auth.currentSession(request)
 	}
 	writeJSON(writer, http.StatusOK, map[string]bool{
 		"authenticated": authenticated,
 		"local":         local,
-		"setupComplete": auth.SetupComplete(),
+		"setupComplete": setupComplete,
 	})
 }
 
@@ -233,6 +235,9 @@ func (auth *Auth) handleSetup(writer http.ResponseWriter, request *http.Request)
 	if err := auth.adoptPendingTOTPKey(step, map[string]string{settingPasswordHash: passwordHash}); err != nil {
 		writeError(writer, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if err := auth.startSession(writer, request, "local"); err != nil {
+		log.Printf("start setup session: %v", err)
 	}
 	log.Printf("setup complete")
 	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})

@@ -1,18 +1,23 @@
 import { ChevronLeft } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'wouter'
 import { apiDelete, apiPost, errorMessage, useApi } from '../api'
 import IconLink from '../components/IconLink'
+import SetupChecklist from '../components/SetupChecklist'
+import StopAllButton from '../components/StopAllButton'
 import { formatAgo, formatDate, formatDuration } from '../format'
 import Appearance from '../settings/Appearance'
 import ClaudeCode from '../settings/ClaudeCode'
 import Notifications from '../settings/Notifications'
+import VoiceInput from '../settings/VoiceInput'
 import type { ThemeChoice } from '../theme'
+import './settings.css'
 
 type Session = {
   id: number
   device: string
   ip: string
-  method: 'password' | 'totp'
+  method: 'password' | 'totp' | 'local'
   createdAt: string
   lastSeenAt: string
   current: boolean
@@ -35,17 +40,53 @@ export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
         </IconLink>
         <h1>Settings</h1>
       </header>
-      <Notifications local={local} />
-      <ClaudeCode local={local} />
-      <Appearance theme={theme} />
-      <Sessions onSignedOut={onSignedOut} />
-      <ChangePassword local={local} />
-      <Authenticator local={local} />
-      {!local && (
-        <button type="button" className="secondary-button" onClick={() => apiPost('/api/auth/logout', {}).finally(onSignedOut)}>
-          Log out of this device
-        </button>
-      )}
+      <div className="settings-group">
+        <h2 className="settings-group-heading">General</h2>
+        <Notifications local={local} />
+        <ClaudeCode local={local} />
+        <SetupChecklist local={local} alwaysShow />
+        <VoiceInput />
+        <Appearance theme={theme} />
+      </div>
+
+      <div className="settings-group">
+        <h2 className="settings-group-heading">Security &amp; devices</h2>
+        <Sessions onSignedOut={onSignedOut} />
+        <ChangePassword local={local} />
+        <Authenticator local={local} />
+      </div>
+
+      <div className="settings-group">
+        <h2 className="settings-group-heading">Activity &amp; diagnostics</h2>
+        <section className="card">
+          <h2>Approval history</h2>
+          <p className="hint settings-card-hint">
+            See every permission request and how it was answered.
+          </p>
+          <Link className="secondary-button settings-card-link" href="/history">
+            View approval history
+          </Link>
+        </section>
+        <section className="card">
+          <h2>Stop everything</h2>
+          <p className="hint settings-card-hint">
+            Interrupt and end every Claude process Tether runs, and deny every pending permission request.
+          </p>
+          <StopAllButton />
+        </section>
+        <section className="card">
+          <h2>Diagnostics</h2>
+          <p className="hint settings-card-hint">
+            Check Tailscale, HTTPS, notifications, Claude Code, and recent logs.
+          </p>
+          <Link className="secondary-button settings-card-link" href="/diagnostics">
+            Open diagnostics
+          </Link>
+        </section>
+      </div>
+      <button type="button" className="secondary-button" onClick={() => apiPost('/api/auth/logout', {}).finally(onSignedOut)}>
+        Log out of this device
+      </button>
     </main>
   )
 }
@@ -84,7 +125,7 @@ function Sessions({ onSignedOut }: { onSignedOut: () => void }) {
               <strong>{session.device}</strong>
               {session.current && <span className="tag">This device</span>}
               <div className="hint">
-                {session.ip} · {session.method === 'totp' ? 'authenticator' : 'password'} · signed in{' '}
+                {session.ip} · {session.method === 'totp' ? 'authenticator' : session.method === 'local' ? 'this computer' : 'password'} · signed in{' '}
                 {formatDate(session.createdAt)} · active {formatAgo(session.lastSeenAt)} · for{' '}
                 {formatDuration(session.createdAt, session.lastSeenAt)}
               </div>
@@ -208,7 +249,7 @@ function Authenticator({ local }: { local: boolean }) {
     return (
       <section className="card">
         <h2>Authenticator</h2>
-        <p className="hint">The authenticator can only be reset on your Mac.</p>
+        <p className="hint">The authenticator can only be reset on your computer.</p>
       </section>
     )
   }

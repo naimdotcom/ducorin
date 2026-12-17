@@ -2,6 +2,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useApi } from '../api'
 import IconLink from '../components/IconLink'
 import ReloadButton from '../components/ReloadButton'
+import { UsageSkeleton } from '../components/Skeleton'
 import UsageBar from '../components/UsageBar'
 import { useLiveChanges } from '../live'
 import type { UsageReport } from '../types'
@@ -27,7 +28,7 @@ export default function Usage() {
       </header>
 
       {usage.error && <p className="form-error">{usage.error.message}</p>}
-      {!data && !usage.error && <p className="hint">Loading usage…</p>}
+      {!data && !usage.error && <UsageSkeleton />}
 
       {data && (
         <div className="usage-page-sections">

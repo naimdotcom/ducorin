@@ -39,7 +39,7 @@ export default function NewChat({ projectId }: { projectId: string }) {
       <section className="new-chat-intro">
         <h1>{project?.name ?? 'New chat'}</h1>
         {project?.path && <p className="hint truncate">{project.path}</p>}
-        <p className="hint">Claude runs on your Mac in this folder. Choose the mode and model below, then send the first message.</p>
+        <p className="hint">Claude runs on your computer in this folder. Choose the mode and model below, then send the first message.</p>
       </section>
       <footer className="chat-footer">
         <Composer

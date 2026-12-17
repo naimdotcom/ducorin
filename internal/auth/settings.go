@@ -94,7 +94,7 @@ func (auth *Auth) handleChangePassword(writer http.ResponseWriter, request *http
 
 	auth.loginMutex.Lock()
 	defer auth.loginMutex.Unlock()
-	if !IsLocal(request) && !auth.verifySecret(writer, request, body.Method, body.Secret) {
+	if !IsDirectLocal(request) && !auth.verifySecret(writer, request, body.Method, body.Secret) {
 		return
 	}
 	passwordHash, err := hashPassword(body.NewPassword)

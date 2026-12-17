@@ -36,8 +36,8 @@ export default function PushPrompt({ local }: { local: boolean }) {
       <section className="card push-prompt">
         <p className="hint">
           {status.data?.tailscaleHttps
-            ? 'Open Tether over HTTPS (scan the QR code on your Mac again) to turn on phone notifications.'
-            : 'Phone notifications need HTTPS. Enable HTTPS Certificates in Tailscale DNS settings on your Mac.'}
+            ? 'Open Tether over HTTPS (scan the QR code on your computer again) to turn on phone notifications.'
+            : 'Phone notifications need HTTPS. Enable HTTPS Certificates in Tailscale DNS settings on your computer.'}
         </p>
       </section>
     )

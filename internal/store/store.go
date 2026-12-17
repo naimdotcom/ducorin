@@ -51,6 +51,44 @@ var migrations = []string{
 		cache_1h_tokens    INTEGER NOT NULL,
 		cache_write_tokens INTEGER NOT NULL
 	);`,
+	`CREATE TABLE chat_metadata (
+		project_id TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		title      TEXT NOT NULL DEFAULT '',
+		pinned     INTEGER NOT NULL DEFAULT 0,
+		archived   INTEGER NOT NULL DEFAULT 0,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (project_id, session_id)
+	);`,
+	`CREATE TABLE approval_history (
+		id            INTEGER PRIMARY KEY,
+		project_id    TEXT NOT NULL,
+		project_name  TEXT NOT NULL,
+		session_id    TEXT NOT NULL,
+		tool_name     TEXT NOT NULL,
+		input_summary TEXT NOT NULL,
+		outcome       TEXT NOT NULL,
+		answered_by   TEXT NOT NULL,
+		asked_at      INTEGER NOT NULL,
+		answered_at   INTEGER NOT NULL
+	);
+	CREATE INDEX idx_approval_history_answered_at ON approval_history(answered_at DESC, id DESC);`,
+	`CREATE TABLE saved_prompts (
+		id         INTEGER PRIMARY KEY,
+		title      TEXT NOT NULL,
+		body       TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	);`,
+	`CREATE TABLE chat_run_settings (
+		project_id TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		model      TEXT NOT NULL DEFAULT '',
+		mode       TEXT NOT NULL DEFAULT '',
+		effort     TEXT NOT NULL DEFAULT '',
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (project_id, session_id)
+	);`,
 }
 
 type Store struct {

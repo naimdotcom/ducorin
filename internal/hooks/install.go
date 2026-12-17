@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 )
@@ -100,7 +101,7 @@ func updateHooks(settingsPath, hookURL string, install bool) error {
 		raw, _ := hooksObject.get(event)
 		var kept []json.RawMessage
 		for _, group := range decodeGroups(raw) {
-			if !groupHasURL(group, hookURL) {
+			if !groupHasTetherURL(group, hookURL) {
 				kept = append(kept, group)
 			}
 		}
@@ -181,6 +182,28 @@ func groupHasURL(raw json.RawMessage, hookURL string) bool {
 		}
 	}
 	return false
+}
+
+func groupHasTetherURL(raw json.RawMessage, hookURL string) bool {
+	var group hookGroup
+	if json.Unmarshal(raw, &group) != nil {
+		return false
+	}
+	for _, handler := range group.Hooks {
+		if handler.Type == "http" && (handler.URL == hookURL || isTetherHookURL(handler.URL)) {
+			return true
+		}
+	}
+	return false
+}
+
+func isTetherHookURL(rawURL string) bool {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := parsed.Hostname()
+	return parsed.Scheme == "http" && (host == "127.0.0.1" || host == "localhost") && parsed.Path == "/api/hook"
 }
 
 func writeSettings(path string, root orderedObject) error {

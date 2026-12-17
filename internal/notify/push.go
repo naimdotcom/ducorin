@@ -59,6 +59,7 @@ func checkEndpoint(endpoint string) error {
 type pusher struct {
 	store                *store.Store
 	validLoginsUsedAfter func() time.Time
+	onFailure            func(SendFailure)
 	publicKey            string
 	privateKey           string
 	client               *http.Client
@@ -66,7 +67,7 @@ type pusher struct {
 
 // The key pair identifies this Mac to push services. It is created once and kept in the database:
 // someone who could read it could at most send notifications to these same devices.
-func newPusher(database *store.Store, validLoginsUsedAfter func() time.Time) (*pusher, error) {
+func newPusher(database *store.Store, validLoginsUsedAfter func() time.Time, onFailure func(SendFailure)) (*pusher, error) {
 	publicKey, hasPublic, err := database.Setting(settingVAPIDPublicKey)
 	if err != nil {
 		return nil, err
@@ -87,6 +88,7 @@ func newPusher(database *store.Store, validLoginsUsedAfter func() time.Time) (*p
 	return &pusher{
 		store:                database,
 		validLoginsUsedAfter: validLoginsUsedAfter,
+		onFailure:            onFailure,
 		publicKey:            publicKey,
 		privateKey:           privateKey,
 		client:               &http.Client{Timeout: pushTimeout},
@@ -142,6 +144,7 @@ func (push *pusher) send(payload []byte, subscription store.PushSubscription, ur
 	})
 	if err != nil {
 		log.Printf("push to %s: %v", host, err)
+		push.recordFailure(host, 0, err.Error())
 		return PushResult{Host: host, Error: err.Error()}
 	}
 	bodyBytes, _ := io.ReadAll(io.LimitReader(response.Body, maxErrorBody))
@@ -154,14 +157,31 @@ func (push *pusher) send(payload []byte, subscription store.PushSubscription, ur
 		if err := push.store.ExpirePushSubscription(subscription.Endpoint, time.Now()); err != nil {
 			log.Printf("expire push subscription: %v", err)
 		}
+		push.recordFailure(host, response.StatusCode, bodyText)
 		return PushResult{Host: host, Status: response.StatusCode, Error: bodyText}
 	case response.StatusCode >= 300:
 		log.Printf("push to %s: status %d: %s", host, response.StatusCode, bodyText)
+		push.recordFailure(host, response.StatusCode, bodyText)
 		return PushResult{Host: host, Status: response.StatusCode, Error: bodyText}
 	default:
 		log.Printf("push to %s: status %d", host, response.StatusCode)
 		return PushResult{Host: host, Status: response.StatusCode, OK: true}
 	}
+}
+
+func (push *pusher) recordFailure(host string, status int, errText string) {
+	if push.onFailure == nil {
+		return
+	}
+	if errText == "" && status != 0 {
+		errText = http.StatusText(status)
+	}
+	push.onFailure(SendFailure{
+		Channel: "push",
+		Target:  host,
+		Status:  status,
+		Error:   errText,
+	})
 }
 
 // Endpoints carry a per-device token; logs get only the service name.

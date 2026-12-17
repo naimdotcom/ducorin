@@ -1,8 +1,6 @@
-//go:build !darwin
+//go:build !darwin && !windows && !linux
 
 package autostart
-
-// shortcut: launch at login is macOS-only for now; Windows comes with the Windows build.
 
 func Supported() bool { return false }
 func Enabled() bool   { return false }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { apiPost, errorMessage } from '../api'
+import AppMark from '../components/AppMark'
 
 type Method = 'password' | 'totp'
 
@@ -46,6 +47,7 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
   return (
     <main className="placeholder">
       <form className="auth-form" onSubmit={onSubmit}>
+        <AppMark />
         <h1>Tether</h1>
         {method === 'password' ? (
           <>

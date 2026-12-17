@@ -1,15 +1,18 @@
-import { ChevronLeft, Ellipsis, FolderOpen } from 'lucide-react'
+import { ChevronLeft, Ellipsis, FolderOpen, Pin } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { apiPost, apiPut, errorMessage, useApi } from '../api'
 import '../chat/chat.css'
+import './chatOrganize.css'
 import Composer, { type ComposerNote } from '../chat/Composer'
 import { defaultSettings, formatTokens } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
+import TaskQueue from '../chat/TaskQueue'
 import Transcript from '../chat/Transcript'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
 import ReloadButton from '../components/ReloadButton'
+import { ChatSkeleton } from '../components/Skeleton'
 import StatusDot from '../components/StatusDot'
 import UsageBar from '../components/UsageBar'
 import { formatAgo } from '../format'
@@ -19,7 +22,11 @@ import type { OutgoingMessage, RunSettings, SessionSummary } from '../types'
 // Within this many pixels of the bottom counts as "at the bottom", so new messages keep it scrolled down.
 const stickToBottomSlack = 120
 
-type MenuState = { kind: 'closed' } | { kind: 'open' } | { kind: 'failed'; message: string }
+type MenuState =
+  | { kind: 'closed' }
+  | { kind: 'open' }
+  | { kind: 'rename'; draft: string; saving: boolean }
+  | { kind: 'failed'; message: string }
 
 export default function Chat({ projectId, sessionId }: { projectId: string; sessionId: string }) {
   const projectPath = `/p/${encodeURIComponent(projectId)}`
@@ -38,6 +45,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const elsewhereAt = attention.data?.elsewhere[key]
   const problem = attention.data?.problems[key]
   const run = attention.data?.runs[key]
+  const queue = attention.data?.queues?.[key]
   const busy = status === 'working' || status === 'needs_you'
   const preview = busy ? run?.preview : undefined
   // A chat just started from the phone has no file until Claude writes its first line.
@@ -107,6 +115,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
           <FolderOpen size={18} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>
         <StatusDot status={status} />
+        {session?.pinned && <Pin size={14} strokeWidth={2} className="chat-pin-icon" aria-label="Pinned" />}
         <div className="chat-title truncate">{title}</div>
         {session && <span className="source-badge">{session.source}</span>}
         <ReloadButton />
@@ -116,7 +125,8 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
       </header>
       <UsageBar compact />
       {transcript.error && !starting && <p className="form-error">{transcript.error}</p>}
-      {(transcript.loading || starting) && <p className="hint">{starting ? 'Starting Claude…' : 'Loading…'}</p>}
+      {starting && <p className="hint">Starting Claude…</p>}
+      {transcript.loading && !starting && <ChatSkeleton />}
       <Transcript key={key} items={transcript.items} />
       {preview && (
         <div className="typing-preview" aria-live="polite">
@@ -131,6 +141,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
             ))}
           </section>
         )}
+        <TaskQueue projectId={projectId} sessionId={sessionId} queue={queue} />
         <Composer
           key={key}
           projectId={projectId}
@@ -149,22 +160,96 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
       </footer>
 
       {menu.kind !== 'closed' && (
-        <Sheet title="Chat" onClose={() => setMenu({ kind: 'closed' })}>
+        <Sheet title={menu.kind === 'rename' ? 'Rename chat' : 'Chat'} onClose={() => setMenu({ kind: 'closed' })}>
           {menu.kind === 'failed' && <p className="sheet-note form-error">{menu.message}</p>}
-          {run && run.contextWindow > 0 && (
-            <p className={`sheet-note${contextHigh ? ' context-high' : ''}`}>
-              Context: {formatTokens(run.contextUsed)} of {formatTokens(run.contextWindow)} tokens used
-              {contextHigh && '. Compacting frees space.'}
-            </p>
+          {menu.kind === 'rename' ? (
+            <form
+              className="rename-form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (menu.saving) return
+                setMenu({ ...menu, saving: true })
+                apiPut(`${base}/metadata`, { title: menu.draft })
+                  .then(() => {
+                    sessions.reload()
+                    setMenu({ kind: 'closed' })
+                  })
+                  .catch((caught: unknown) => {
+                    setMenu({ kind: 'failed', message: errorMessage(caught) })
+                  })
+              }}
+            >
+              <input
+                type="text"
+                className="rename-input"
+                value={menu.draft}
+                onChange={(event) => setMenu({ ...menu, draft: event.target.value })}
+                placeholder="Custom title (leave blank to reset)"
+                aria-label="Chat title"
+                autoFocus
+              />
+              <div className="rename-actions">
+                <button type="button" className="secondary-button" onClick={() => setMenu({ kind: 'open' })} disabled={menu.saving}>
+                  Cancel
+                </button>
+                <button type="submit" className="primary-button" disabled={menu.saving}>
+                  {menu.saving ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              {run && run.contextWindow > 0 && (
+                <p className={`sheet-note${contextHigh ? ' context-high' : ''}`}>
+                  Context: {formatTokens(run.contextUsed)} of {formatTokens(run.contextWindow)} tokens used
+                  {contextHigh && '. Compacting frees space.'}
+                </p>
+              )}
+              <SheetOption label="New chat" description="Start a fresh conversation in this project." onClick={newChat} />
+              <SheetOption
+                label={session?.pinned ? 'Unpin chat' : 'Pin chat'}
+                description={session?.pinned ? 'Stop keeping this chat at the top.' : 'Keep this chat at the top of the session list.'}
+                onClick={() =>
+                  runFromMenu(async () => {
+                    await apiPut(`${base}/metadata`, { pinned: !session?.pinned })
+                    sessions.reload()
+                  })
+                }
+              />
+              <SheetOption
+                label="Rename chat"
+                description="Set a custom title in Tether."
+                onClick={() => setMenu({ kind: 'rename', draft: session?.customTitle ?? session?.title ?? '', saving: false })}
+              />
+              <SheetOption
+                label={session?.archived ? 'Unarchive chat' : 'Archive chat'}
+                description={session?.archived ? 'Show this chat in the session list again.' : 'Hide this chat from the main session list.'}
+                onClick={() =>
+                  runFromMenu(async () => {
+                    await apiPut(`${base}/metadata`, { archived: !session?.archived })
+                    sessions.reload()
+                  })
+                }
+              />
+              <SheetOption
+                label="Search this project"
+                description="Find chats and messages in this project."
+                onClick={() => navigate(`${projectPath}/search`)}
+              />
+              <SheetOption
+                label="Changes"
+                description="View git status, diffs and commit changes."
+                onClick={() => navigate(`${projectPath}/changes`)}
+              />
+              <SheetOption
+                label="Compact conversation"
+                description="Summarize the chat so far to free up context."
+                disabled={blockedByElsewhere}
+                onClick={() => runFromMenu(() => submit({ text: '/compact', images: [] }))}
+              />
+              {tether && busy && <SheetOption label="Stop Claude" description="Stop the current turn, like Esc." onClick={() => runFromMenu(stop)} />}
+            </>
           )}
-          <SheetOption label="New chat" description="Start a fresh conversation in this project." onClick={newChat} />
-          <SheetOption
-            label="Compact conversation"
-            description="Summarize the chat so far to free up context."
-            disabled={blockedByElsewhere}
-            onClick={() => runFromMenu(() => submit({ text: '/compact', images: [] }))}
-          />
-          {tether && busy && <SheetOption label="Stop Claude" description="Stop the current turn, like Esc." onClick={() => runFromMenu(stop)} />}
         </Sheet>
       )}
     </main>

@@ -4,14 +4,18 @@ export type Project = {
   name: string
   lastActive: string
   sessionCount: number
+  muted?: boolean
 }
 
 export type SessionSummary = {
   id: string
   title: string
+  customTitle?: string
   source: string
   lastActive: string
   size: number
+  pinned?: boolean
+  archived?: boolean
 }
 
 export type Chip = { tag: string; text: string }
@@ -69,6 +73,17 @@ export type PermissionReply =
   | { choice: 'allow_always'; suggestion: number }
   | { choice: 'deny'; message?: string }
 
+export type QueueItem = {
+  id: string
+  text: string
+  imageCount?: number
+}
+
+export type QueueState = {
+  paused: boolean
+  items: QueueItem[]
+}
+
 // Every map is keyed "project/session" (internal/hooks/hub.go Snapshot).
 export type Attention = {
   permissions: PermissionRequest[]
@@ -77,6 +92,7 @@ export type Attention = {
   elsewhere: Record<string, string> // use from VS Code or a terminal in the last 10 minutes
   problems: Record<string, string> // why Tether's Claude process stopped
   runs: Record<string, Run>
+  queues?: Record<string, QueueState>
 }
 
 // How Tether runs a session; '' means Claude Code's own default (internal/runner/settings.go).

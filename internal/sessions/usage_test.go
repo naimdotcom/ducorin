@@ -289,3 +289,60 @@ func TestUsageHistorySurvivesFileDeletionAndRescan(t *testing.T) {
 		t.Fatalf("after restart rescan = %+v, want no double count", afterRestart.AllTime)
 	}
 }
+
+func TestHiddenFoldersExcludedFromProjectsAndUsage(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 12, 16, 14, 0, 0, 0, time.Local)
+	ts := now.Format(time.RFC3339)
+
+	writeProject := func(id, cwd, msgID string, tokens int64) {
+		dir := filepath.Join(root, id)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		line := `{"type":"user","timestamp":"` + ts + `","cwd":"` + cwd + `","message":{"role":"user","content":"hi"}}` + "\n" +
+			`{"type":"assistant","timestamp":"` + ts + `","requestId":"req-` + msgID + `","cwd":"` + cwd + `","message":{"id":"` + msgID + `","model":"claude-haiku-4-5","usage":{"input_tokens":` +
+			func() string {
+				if tokens == 1000 {
+					return "1000"
+				}
+				return "2000"
+			}() + `,"output_tokens":0}}}` + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "sess.jsonl"), []byte(line), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	writeProject("-Users-me-visible", "/Users/me/visible", "1", 1000)
+	writeProject("-Users-me-secret", "/Users/me/secret", "2", 2000)
+	writeProject("-Users-me-work-sub", "/Users/me/work/sub", "3", 2000)
+
+	database, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+
+	library := NewLibrary(root)
+	library.SetStore(database)
+	library.SetHiddenFolders([]string{"secret", "/Users/me/work"})
+
+	projects, err := library.ListProjects()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 1 || projects[0].Name != "visible" {
+		t.Fatalf("ListProjects = %+v, want only visible", projects)
+	}
+
+	analytics, err := library.UsageAnalytics(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if analytics.AllTime.TotalTokens != 1000 {
+		t.Fatalf("AllTime.TotalTokens = %d, want 1000", analytics.AllTime.TotalTokens)
+	}
+	if len(analytics.Projects) != 1 || analytics.Projects[0].Name != "visible" {
+		t.Fatalf("UsageAnalytics.Projects = %+v, want only visible", analytics.Projects)
+	}
+}

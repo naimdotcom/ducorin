@@ -135,6 +135,7 @@ func (runner *Runner) probeClaude(folder string, extraArgs []string, followUp an
 	command := exec.CommandContext(ctx, runner.claudePath, args...)
 	command.Dir = folder
 	command.Env = runner.environment
+	hideConsoleWindow(command)
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		return nil, err

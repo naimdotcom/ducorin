@@ -1,0 +1,49 @@
+.sessions-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.archive-toggle {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.archive-toggle:hover,
+.archive-toggle[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+.session-pin-icon {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--accent);
+}
+
+.session-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The header has several buttons; on a narrow phone the project name needs the room. */
+@media (max-width: 480px) {
+  .new-chat-button {
+    width: 40px;
+    padding: 0;
+  }
+
+  .new-chat-label {
+    display: none;
+  }
+}

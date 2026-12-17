@@ -12,7 +12,7 @@ import (
 
 type usageAPI struct {
 	library *sessions.Library
-	runner  *runner.Runner
+	runner  RunnerService
 }
 
 func (api *usageAPI) register(mux *http.ServeMux) {

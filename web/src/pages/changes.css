@@ -1,0 +1,395 @@
+.changes-repos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.changes-repo-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.changes-repo-card.is-clean {
+  opacity: 0.9;
+}
+
+.changes-repo-header {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: none;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.changes-repo-header:hover {
+  background: var(--hover);
+}
+
+.changes-repo-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.changes-repo-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.changes-repo-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--strong);
+}
+
+.changes-repo-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.changes-branch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.changes-ab {
+  display: inline-flex;
+  gap: 6px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.changes-repo-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.changes-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--tool-background);
+  color: var(--strong);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.changes-count-badge.is-clean {
+  color: var(--ok);
+}
+
+.changes-repo-feedback {
+  padding: 0 14px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.changes-repo-body {
+  border-top: 1px solid var(--border);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.changes-clean-note {
+  padding: 2px;
+}
+
+.changes-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.changes-select-all {
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 13px;
+}
+
+.changes-files {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.changes-file {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  overflow: hidden;
+}
+
+.changes-file-row {
+  display: flex;
+  align-items: stretch;
+  min-height: 48px;
+}
+
+.changes-check-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 4px 0 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.changes-check-wrap input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.changes-file-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 2px;
+  border: none;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.changes-file-toggle:hover {
+  background: var(--hover);
+}
+
+.changes-status-badge {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--tool-background);
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+}
+
+.changes-status-added,
+.changes-status-untracked {
+  color: var(--diff-added-text);
+}
+
+.changes-status-deleted {
+  color: var(--diff-removed-text);
+}
+
+.changes-status-modified,
+.changes-status-renamed,
+.changes-status-copied {
+  color: var(--warning);
+}
+
+.changes-status-conflicted {
+  color: var(--error);
+  border-color: var(--error-border);
+}
+
+.changes-file-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.changes-file-name {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  color: var(--strong);
+}
+
+.changes-file-folder,
+.changes-file-old {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.changes-file-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+
+.changes-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.changes-diff-wrap {
+  border-top: 1px solid var(--border);
+  padding: 8px;
+  background: var(--code-background);
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.changes-summary {
+  margin: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.changes-commit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.changes-message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.changes-commit-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--input-background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.changes-commit-input:focus {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
+}
+
+.changes-write-button {
+  flex-shrink: 0;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .changes-message-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .changes-write-button {
+    width: 100%;
+  }
+}
+
+.changes-commit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.changes-error-box {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--error-border);
+  border-radius: 8px;
+  background: var(--code-background);
+  color: var(--error);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.changes-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 10px 8px;
+}
+
+.changes-confirm-message {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code-background);
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.changes-confirm-files {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 30dvh;
+  overflow-y: auto;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.changes-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

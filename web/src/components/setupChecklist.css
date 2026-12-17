@@ -1,0 +1,134 @@
+.setup-checklist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.setup-checklist-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.setup-checklist-title h2 {
+  margin: 0;
+}
+
+.setup-checklist-count {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--tool-background);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+
+.setup-checklist-dismiss {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.setup-checklist-dismiss:hover {
+  color: var(--foreground);
+  background: var(--hover);
+}
+
+.setup-checklist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setup-checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.setup-checklist-item:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.setup-checklist-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.setup-checklist-icon-done {
+  color: var(--ok);
+}
+
+.setup-checklist-icon-todo {
+  color: var(--muted);
+}
+
+.setup-checklist-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setup-checklist-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--strong);
+}
+
+.setup-checklist-item-done .setup-checklist-label {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.setup-checklist-fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.setup-checklist-link {
+  color: var(--link);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.setup-checklist-link:hover {
+  text-decoration: underline;
+}
+
+.setup-checklist-action {
+  padding: 6px 10px;
+  font-size: 13px;
+  min-height: 32px;
+}
+
+.setup-checklist-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

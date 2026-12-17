@@ -69,6 +69,49 @@ func TestInstallKeepsOtherSettings(t *testing.T) {
 	}
 }
 
+func TestInstallAndUninstallAcrossPortChange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	original := `{
+  "hooks": {
+    "Stop": [{"hooks": [{"type": "http", "url": "http://127.0.0.1:3000/other"}]}]
+  }
+}`
+	os.WriteFile(path, []byte(original), 0o600)
+
+	if err := Install(path, "http://127.0.0.1:7878/api/hook"); err != nil {
+		t.Fatal(err)
+	}
+	if installed, err := Installed(path, "http://127.0.0.1:8080/api/hook"); err != nil || installed {
+		t.Fatalf("Installed on new port = %v, %v; want false", installed, err)
+	}
+	if err := Install(path, "http://127.0.0.1:8080/api/hook"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	text := string(data)
+	if strings.Contains(text, ":7878/") {
+		t.Errorf("old port hook was not replaced:\n%s", text)
+	}
+	if count := strings.Count(text, "http://127.0.0.1:8080/api/hook"); count != len(hookEvents) {
+		t.Errorf("new port hook appears %d times, want %d", count, len(hookEvents))
+	}
+	if !strings.Contains(text, "http://127.0.0.1:3000/other") {
+		t.Errorf("unrelated http hook was removed:\n%s", text)
+	}
+
+	if err := Uninstall(path, "http://127.0.0.1:9090/api/hook"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(path)
+	text = string(data)
+	if strings.Contains(text, "/api/hook") {
+		t.Errorf("uninstall on different port left Tether hooks behind:\n%s", text)
+	}
+	if !strings.Contains(text, "http://127.0.0.1:3000/other") {
+		t.Errorf("uninstall removed unrelated http hook:\n%s", text)
+	}
+}
+
 func TestInstallCreatesMissingFileAndRefusesBrokenJSON(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "new", "settings.json")

@@ -1,13 +1,16 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'wouter'
 import { ApiError, apiPost, errorMessage } from '../api'
+import '../chat/chat.css'
+import Diff from '../chat/Diff'
 import { formatAgo } from '../format'
-import type { PermissionReply, PermissionRequest } from '../types'
+import type { Hunk, PermissionReply, PermissionRequest } from '../types'
+import './permissionCard.css'
 
 // Long inputs are cut for the phone screen; the full call is in the transcript.
 const maxDetailLength = 2000
 
-type Detail = { summary: string; body?: string }
+type Detail = { summary: string; body?: string; hunks?: Hunk[] }
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -15,6 +18,26 @@ function text(value: unknown): string {
 
 function cut(value: string): string {
   return value.length > maxDetailLength ? value.slice(0, maxDetailLength) + '\n…' : value
+}
+
+function editHunk(oldValue: unknown, newValue: unknown): Hunk {
+  const oldStr = cut(text(oldValue))
+  const newStr = cut(text(newValue))
+  const oldLines = oldStr === '' ? [] : oldStr.split('\n')
+  const newLines = newStr === '' ? [] : newStr.split('\n')
+  return {
+    oldStart: 1,
+    oldLines: oldLines.length,
+    newStart: 1,
+    newLines: newLines.length,
+    lines: [...oldLines.map((line) => `-${line}`), ...newLines.map((line) => `+${line}`)],
+  }
+}
+
+function writeHunk(content: unknown): Hunk {
+  const value = cut(text(content))
+  const lines = value === '' ? [] : value.split('\n').map((line) => `+${line}`)
+  return { oldStart: 0, oldLines: 0, newStart: 1, newLines: lines.length, lines }
 }
 
 // describe shows what the tool will actually do, so the answer is an informed one.
@@ -26,20 +49,22 @@ function describe(request: PermissionRequest): Detail {
     case 'Edit':
       return {
         summary: `Edit ${text(input.file_path)}`,
-        body: cut(
-          text(input.old_string)
-            .split('\n')
-            .map((line) => '- ' + line)
-            .join('\n') +
-            '\n' +
-            text(input.new_string)
-              .split('\n')
-              .map((line) => '+ ' + line)
-              .join('\n'),
-        ),
+        hunks: [editHunk(input.old_string, input.new_string)],
       }
+    case 'MultiEdit': {
+      const edits = Array.isArray(input.edits) ? input.edits : []
+      const hunks = edits
+        .filter((edit): edit is Record<string, unknown> => typeof edit === 'object' && edit !== null)
+        .map((edit) => editHunk(edit.old_string, edit.new_string))
+        .filter((hunk) => hunk.lines.length > 0)
+      return {
+        summary: `MultiEdit ${text(input.file_path)}`,
+        hunks: hunks.length > 0 ? hunks : undefined,
+        body: hunks.length === 0 ? cut(JSON.stringify(input, null, 2)) : undefined,
+      }
+    }
     case 'Write':
-      return { summary: `Write ${text(input.file_path)}`, body: cut(text(input.content)) }
+      return { summary: `Write ${text(input.file_path)}`, hunks: [writeHunk(input.content)] }
     case 'WebFetch':
       return { summary: 'Fetch a web page', body: text(input.url) }
     case 'ExitPlanMode':
@@ -59,7 +84,7 @@ function useReply(request: PermissionRequest) {
     try {
       await apiPost(`/api/permissions/${encodeURIComponent(request.id)}`, reply)
     } catch (caught) {
-      const message = caught instanceof ApiError && caught.status === 410 ? 'Already answered on the Mac.' : errorMessage(caught)
+      const message = caught instanceof ApiError && caught.status === 410 ? 'Already answered on the computer.' : errorMessage(caught)
       setState({ kind: 'failed', message })
     }
   }
@@ -99,7 +124,13 @@ function ToolChoices({ request }: { request: PermissionRequest }) {
   return (
     <>
       <p className="permission-summary">{detail.summary}</p>
-      {detail.body && <pre className="permission-body">{detail.body}</pre>}
+      {detail.hunks && detail.hunks.length > 0 ? (
+        <div className="permission-diff">
+          <Diff hunks={detail.hunks} />
+        </div>
+      ) : (
+        detail.body && <pre className="permission-body">{detail.body}</pre>
+      )}
       {state.kind === 'failed' && <p className="form-error">{state.message}</p>}
       {step.kind === 'choosing' ? (
         <div className="answer-list">
@@ -231,7 +262,7 @@ function QuestionForm({ request }: { request: PermissionRequest }) {
   const skip = () => send({ choice: 'deny', message: 'I would rather not answer this now.' })
 
   if (questions.length === 0) {
-    return <p className="form-error">This question could not be read. Answer it at the Mac.</p>
+    return <p className="form-error">This question could not be read. Answer it at the computer.</p>
   }
 
   const question = questions[step]

@@ -2,11 +2,17 @@ NAME := tether
 APP_NAME := Tether
 APP_BUNDLE := bin/$(APP_NAME).app
 
-.PHONY: build app web run dev clean
+.PHONY: build app windows linux web run dev clean
 
 # -s -w drops debug symbols and -trimpath drops local folder paths from the binary: about a third smaller.
 build: web
 	go build -trimpath -ldflags="-s -w" -o bin/$(NAME) ./cmd/$(NAME)
+
+windows: web
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H=windowsgui" -o bin/$(NAME).exe ./cmd/$(NAME)
+
+linux: web
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o bin/$(NAME)-linux ./cmd/$(NAME)
 
 # Vite empties dist/ on build; put .gitkeep back so `go build` works on a fresh clone.
 web:

@@ -13,13 +13,16 @@ const maxMessageBodyBytes = 32 << 20
 const maxSettingsBodyBytes = 4 << 10
 
 type runnerAPI struct {
-	runner *runner.Runner
+	runner RunnerService
 }
 
 func (api *runnerAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects/{project}/sessions", api.handleNewSession)
 	mux.HandleFunc("POST /api/projects/{project}/sessions/{session}/messages", api.handleSend)
 	mux.HandleFunc("POST /api/projects/{project}/sessions/{session}/interrupt", api.handleInterrupt)
+	mux.HandleFunc("DELETE /api/projects/{project}/sessions/{session}/queue/{item}", api.handleRemoveQueued)
+	mux.HandleFunc("DELETE /api/projects/{project}/sessions/{session}/queue", api.handleClearQueue)
+	mux.HandleFunc("POST /api/projects/{project}/sessions/{session}/queue/next", api.handleSendNext)
 	mux.HandleFunc("PUT /api/projects/{project}/sessions/{session}/settings", api.handleSettings)
 	mux.HandleFunc("GET /api/projects/{project}/capabilities", api.handleCapabilities)
 	mux.HandleFunc("GET /api/projects/{project}/files", api.handleFiles)
@@ -54,6 +57,21 @@ func (api *runnerAPI) handleSend(writer http.ResponseWriter, request *http.Reque
 
 func (api *runnerAPI) handleInterrupt(writer http.ResponseWriter, request *http.Request) {
 	err := api.runner.Interrupt(request.PathValue("project"), request.PathValue("session"))
+	api.reply(writer, request, err)
+}
+
+func (api *runnerAPI) handleRemoveQueued(writer http.ResponseWriter, request *http.Request) {
+	err := api.runner.RemoveQueued(request.PathValue("project"), request.PathValue("session"), request.PathValue("item"))
+	api.reply(writer, request, err)
+}
+
+func (api *runnerAPI) handleClearQueue(writer http.ResponseWriter, request *http.Request) {
+	api.runner.ClearQueue(request.PathValue("project"), request.PathValue("session"))
+	api.reply(writer, request, nil)
+}
+
+func (api *runnerAPI) handleSendNext(writer http.ResponseWriter, request *http.Request) {
+	err := api.runner.SendNext(request.PathValue("project"), request.PathValue("session"))
 	api.reply(writer, request, err)
 }
 
@@ -92,9 +110,9 @@ func (api *runnerAPI) reply(writer http.ResponseWriter, request *http.Request, e
 		writeMessage(writer, http.StatusBadRequest, err.Error())
 	case errors.Is(err, runner.ErrOutsideRoots):
 		writeMessage(writer, http.StatusForbidden, err.Error())
-	case errors.Is(err, runner.ErrFolderMissing):
+	case errors.Is(err, runner.ErrFolderMissing), errors.Is(err, runner.ErrQueueItemNotFound):
 		writeMessage(writer, http.StatusNotFound, err.Error())
-	case errors.Is(err, runner.ErrNotRunning), errors.Is(err, runner.ErrStopping), errors.Is(err, runner.ErrStopped):
+	case errors.Is(err, runner.ErrNotRunning), errors.Is(err, runner.ErrStopping), errors.Is(err, runner.ErrStopped), errors.Is(err, runner.ErrQueueEmpty):
 		writeMessage(writer, http.StatusConflict, err.Error())
 	case errors.Is(err, runner.ErrClaudeNotFound):
 		writeMessage(writer, http.StatusServiceUnavailable, err.Error())

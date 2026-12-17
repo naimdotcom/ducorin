@@ -24,22 +24,44 @@ export function modelValue(option: ModelOption): string {
   return option.value === 'default' ? '' : option.value
 }
 
+function modelFamily(model: string): string {
+  const base = model.replace(/\[[^\]]*\]$/, '')
+  const match = /^claude-([a-z]+)-/.exec(base)
+  if (match) return match[1]
+  return /^[a-z]+$/.test(base) ? base : ''
+}
+
 export function selectedModel(models: ModelOption[] | undefined, model: string): ModelOption | undefined {
-  return models?.find((option) => modelValue(option) === model)
+  if (!models) return undefined
+  const exact = models.find((option) => modelValue(option) === model)
+  if (exact || !model) return exact
+  const family = modelFamily(model)
+  if (!family) return undefined
+  return models.find((option) => modelValue(option) === family)
 }
 
 export function modelLabel(settings: RunSettings, models: ModelOption[] | undefined, activeModel?: string): string {
+  // A full id names its exact version; the picker's family entry may be a newer one.
+  if (settings.model.startsWith('claude-')) return shortModelName(settings.model)
   const option = selectedModel(models, settings.model)
   if (option) return option.value === 'default' ? 'Default model' : option.displayName
-  if (settings.model) return settings.model.charAt(0).toUpperCase() + settings.model.slice(1)
+  if (settings.model) {
+    const family = modelFamily(settings.model)
+    if (family && activeModel && modelFamily(activeModel) === family && /^claude-/.test(activeModel)) {
+      return shortModelName(activeModel)
+    }
+    const short = shortModelName(settings.model)
+    return short.charAt(0).toUpperCase() + short.slice(1)
+  }
   return activeModel ? shortModelName(activeModel) : 'Default model'
 }
 
-// "claude-opus-4-8" → "Opus 4.8"
+// "claude-opus-4-8" → "Opus 4.8", "claude-opus-4-8[1m]" → "Opus 4.8 (1M)"
 export function shortModelName(id: string): string {
+  const suffix = /\[1m\]$/i.test(id) ? ' (1M)' : ''
   const match = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id)
-  if (!match) return id
-  return `${match[1].charAt(0).toUpperCase()}${match[1].slice(1)} ${match[2]}.${match[3]}`
+  if (!match) return id.replace(/\[1m\]$/i, ' (1M)')
+  return `${match[1].charAt(0).toUpperCase()}${match[1].slice(1)} ${match[2]}.${match[3]}${suffix}`
 }
 
 export const defaultSettings: RunSettings = { model: '', mode: '', effort: '' }

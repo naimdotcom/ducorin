@@ -1,0 +1,40 @@
+.settings-group {
+  margin-bottom: 22px;
+}
+
+.settings-group-heading {
+  margin: 0 0 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-card-hint {
+  margin-bottom: 12px;
+}
+
+.settings-card-link {
+  text-decoration: none;
+}
+
+.swatch-accent {
+  background: var(--accent);
+}
+
+.swatch-permission {
+  background: var(--permission);
+}
+
+.swatch-ok {
+  background: var(--ok);
+}
+
+.swatch-error {
+  background: var(--error);
+}
+
+.swatch-warning {
+  background: var(--warning);
+}

@@ -21,6 +21,7 @@ const maxReplyBodyBytes = 64 << 10
 
 type hooksAPI struct {
 	hub          *hooks.Hub
+	auth         *auth.Auth
 	settingsPath string
 	hookURL      string
 }
@@ -43,7 +44,7 @@ type permissionOutput struct {
 
 // handleHook answers Claude Code. An empty 200 means "no opinion": Claude Code carries on as usual.
 func (api *hooksAPI) handleHook(writer http.ResponseWriter, request *http.Request) {
-	if !auth.IsLocal(request) {
+	if !auth.IsDirectLocal(request) || len(request.Header.Values("Origin")) > 0 {
 		writeMessage(writer, http.StatusForbidden, "only Claude Code on this computer can send hook events")
 		return
 	}
@@ -77,7 +78,7 @@ func (api *hooksAPI) handleAnswer(writer http.ResponseWriter, request *http.Requ
 	if !readJSON(writer, request, &reply, maxReplyBodyBytes) {
 		return
 	}
-	if err := api.hub.Answer(request.PathValue("id"), reply); err != nil {
+	if err := api.hub.AnswerAs(request.PathValue("id"), reply, api.auth.DeviceName(request)); err != nil {
 		if errors.Is(err, hooks.ErrNoSuchPermission) {
 			writeMessage(writer, http.StatusGone, err.Error())
 			return
@@ -122,7 +123,7 @@ func (api *hooksAPI) handleDisconnect(writer http.ResponseWriter, request *http.
 }
 
 func (api *hooksAPI) changeConnection(writer http.ResponseWriter, request *http.Request, change func(settingsPath, hookURL string) error) {
-	if !auth.IsLocal(request) {
+	if !auth.IsDirectLocal(request) {
 		writeMessage(writer, http.StatusForbidden, "only available on this computer")
 		return
 	}

@@ -39,7 +39,7 @@ func onReady(appName string, appServer *server.Server, database *store.Store) {
 	openPhoneItem := systray.AddMenuItem("Open on phone…", "")
 	settingsItem := systray.AddMenuItem("Security settings…", "")
 	systray.AddSeparator()
-	keepAwakeItem := systray.AddMenuItemCheckbox("Keep Mac awake", "Stops sleep while plugged in, so Tether and Claude keep working", false)
+	keepAwakeItem := systray.AddMenuItemCheckbox(keepAwakeLabel, "Stops sleep while plugged in, so Tether and Claude keep working", false)
 	if !power.Supported() {
 		keepAwakeItem.Hide()
 	} else if value, _, _ := database.Setting(settingKeepAwake); value == "true" {
@@ -48,7 +48,7 @@ func onReady(appName string, appServer *server.Server, database *store.Store) {
 	launchAtLoginItem := systray.AddMenuItemCheckbox("Launch at login", "", autostart.Enabled())
 	if !autostart.Supported() {
 		launchAtLoginItem.Disable()
-		launchAtLoginItem.SetTooltip("Only available when running " + appName + ".app")
+		launchAtLoginItem.SetTooltip(autostartUnsupportedTooltip(appName))
 	}
 	systray.AddSeparator()
 	quitItem := systray.AddMenuItem("Quit "+appName, "")
@@ -96,12 +96,12 @@ func onReady(appName string, appServer *server.Server, database *store.Store) {
 				}
 				refresh()
 			case <-openLocalItem.ClickedCh:
-				openURL(appServer.LocalURL())
+				openURL(appServer.OneTimeURL("/"))
 			case <-openPhoneItem.ClickedCh:
 				// The QR page is shown on this computer; the code inside it points at the Tailscale address.
-				openURL(appServer.LocalURL() + "/connect")
+				openURL(appServer.OneTimeURL("/connect"))
 			case <-settingsItem.ClickedCh:
-				openURL(appServer.LocalURL() + "/settings")
+				openURL(appServer.OneTimeURL("/settings"))
 			case <-keepAwakeItem.ClickedCh:
 				setKeepAwake(keepAwakeItem, database, !keepAwakeItem.Checked())
 			case <-launchAtLoginItem.ClickedCh:

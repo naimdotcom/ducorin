@@ -18,6 +18,7 @@ import (
 
 	"tether/internal/hooks"
 	"tether/internal/sessions"
+	"tether/internal/store"
 )
 
 const (
@@ -50,11 +51,13 @@ type Attention interface {
 	SetTetherProcess(project, session string, running bool)
 	SetProblem(project, session, message string)
 	SetRun(project, session string, run hooks.Run)
+	SetQueue(project, session string, queue hooks.QueueState)
 }
 
 type Runner struct {
 	library      *sessions.Library
 	attention    Attention
+	store        *store.Store
 	allowedRoots []string
 
 	setupOnce   sync.Once
@@ -65,7 +68,10 @@ type Runner struct {
 	mutex     sync.Mutex
 	processes map[string]*process // keyed "project/session"
 	// runs holds each session's chosen settings and what its process last reported, keyed "project/session".
-	runs map[string]hooks.Run
+	runs          map[string]hooks.Run
+	savedSettings map[string]time.Time // updated_at of explicit user choices, keyed "project/session"
+	adopted       map[string]adoptedFile
+	queues        map[string]*sessionQueue // in-memory message queues, keyed "project/session"
 
 	capabilitiesMutex sync.Mutex
 	capabilities      map[string]cachedCapabilities // keyed by folder
@@ -77,17 +83,60 @@ type Runner struct {
 	files      map[string]cachedFiles // keyed by folder
 }
 
+type adoptedFile struct {
+	size    int64
+	modTime time.Time
+}
+
 // New makes a runner; claudePath may be empty to look for claude the way the user's shell would.
 func New(library *sessions.Library, attention Attention, allowedRoots []string, claudePath string) *Runner {
 	return &Runner{
-		library:      library,
-		attention:    attention,
-		allowedRoots: allowedRoots,
-		claudePath:   claudePath,
-		processes:    map[string]*process{},
-		runs:         map[string]hooks.Run{},
-		capabilities: map[string]cachedCapabilities{},
-		files:        map[string]cachedFiles{},
+		library:       library,
+		attention:     attention,
+		allowedRoots:  allowedRoots,
+		claudePath:    claudePath,
+		processes:     map[string]*process{},
+		runs:          map[string]hooks.Run{},
+		savedSettings: map[string]time.Time{},
+		adopted:       map[string]adoptedFile{},
+		queues:        map[string]*sessionQueue{},
+		capabilities:  map[string]cachedCapabilities{},
+		files:         map[string]cachedFiles{},
+	}
+}
+
+// SetStore attaches the database and loads any persisted per-chat settings into memory and the hub.
+func (runner *Runner) SetStore(database *store.Store) {
+	runner.mutex.Lock()
+	runner.store = database
+	runner.mutex.Unlock()
+	if database == nil {
+		return
+	}
+	saved, err := database.AllChatRunSettings()
+	if err != nil {
+		log.Printf("load chat run settings: %v", err)
+		return
+	}
+	type loadedRun struct {
+		project, session string
+		run              hooks.Run
+	}
+	var loaded []loadedRun
+	runner.mutex.Lock()
+	for _, entry := range saved {
+		key := entry.ProjectID + "/" + entry.SessionID
+		run := runner.runs[key]
+		run.Model = entry.Model
+		run.Mode = entry.Mode
+		run.Effort = entry.Effort
+		runner.runs[key] = run
+		runner.savedSettings[key] = entry.UpdatedAt
+		loaded = append(loaded, loadedRun{project: entry.ProjectID, session: entry.SessionID, run: run})
+	}
+	runner.mutex.Unlock()
+	for _, item := range loaded {
+		runner.attention.SetRun(item.project, item.session, item.run)
 	}
 }
 
@@ -103,17 +152,73 @@ func (runner *Runner) setup() error {
 	return runner.setupError
 }
 
+// ClaudeVersion returns the resolved claude executable path and its --version output.
+func (runner *Runner) ClaudeVersion(ctx context.Context) (string, string, error) {
+	if err := runner.setup(); err != nil {
+		return runner.claudePath, "", err
+	}
+	command := exec.CommandContext(ctx, runner.claudePath, "--version")
+	command.Env = runner.environment
+	hideConsoleWindow(command)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		return runner.claudePath, "", err
+	}
+	return runner.claudePath, strings.TrimSpace(string(output)), nil
+}
+
+// ClaudeCommand returns the resolved claude executable path and child environment.
+func (runner *Runner) ClaudeCommand() (string, []string, error) {
+	if err := runner.setup(); err != nil {
+		return "", nil, err
+	}
+	return runner.claudePath, append([]string(nil), runner.environment...), nil
+}
+
 // Send gives Claude a message in a session, starting a process for it when none runs. While Claude is
-// working, Claude Code queues the message itself.
+// working (or a paused queue already holds messages), the message is added to Tether's in-memory queue.
 func (runner *Runner) Send(project, session string, message Message) error {
 	if err := message.validate(); err != nil {
 		return err
 	}
-	proc, err := runner.processFor(project, session, false)
-	if err != nil {
+	if err := runner.setup(); err != nil {
 		return err
 	}
-	return runner.deliver(proc, message)
+	runner.Adopt(project, session)
+	key := project + "/" + session
+	runner.mutex.Lock()
+	proc := runner.processes[key]
+	if proc != nil && proc.current() == stateStopping {
+		runner.mutex.Unlock()
+		return ErrStopping
+	}
+	q := runner.queues[key]
+	if (proc != nil && proc.current() == stateWorking) || (q != nil && len(q.items) > 0) {
+		runner.enqueueLocked(key, message)
+		snapshot := runner.queueSnapshotLocked(key)
+		runner.mutex.Unlock()
+		runner.attention.SetQueue(project, session, snapshot)
+		return nil
+	}
+	var started bool
+	if proc == nil {
+		var err error
+		proc, err = runner.start(project, session, false, runner.runs[key])
+		if err != nil {
+			runner.mutex.Unlock()
+			return err
+		}
+		runner.processes[key] = proc
+		started = true
+	}
+	proc.move(eventTurnStarted)
+	runner.mutex.Unlock()
+
+	if started {
+		runner.attention.SetTetherProcess(project, session, true)
+		go runner.follow(proc, proc.stdout)
+	}
+	return runner.deliverStarted(proc, message)
 }
 
 // NewSession starts a new chat in a project with the given settings and first message, and returns its ID.
@@ -133,14 +238,18 @@ func (runner *Runner) NewSession(project string, settings Settings, message Mess
 		runner.forget(project, session)
 		return "", err
 	}
+	runner.saveSettings(project, session, settings)
 	return session, runner.deliver(proc, message)
 }
 
 func (runner *Runner) deliver(proc *process, message Message) error {
+	proc.move(eventTurnStarted)
+	return runner.deliverStarted(proc, message)
+}
+
+func (runner *Runner) deliverStarted(proc *process, message Message) error {
 	runner.attention.SetProblem(proc.project, proc.session, "")
-	if proc.move(eventTurnStarted) == stateWorking {
-		runner.attention.SetActivity(proc.project, proc.session, hooks.StatusWorking)
-	}
+	runner.attention.SetActivity(proc.project, proc.session, hooks.StatusWorking)
 	return proc.write(newUserMessage(message))
 }
 
@@ -157,12 +266,14 @@ func (runner *Runner) Configure(project, session string, settings Settings) erro
 		if _, err := runner.library.SessionPath(project, session); err != nil {
 			return err
 		}
+		runner.Adopt(project, session)
 	}
 	var before hooks.Run
 	runner.update(project, session, func(run *hooks.Run) {
 		before = *run
 		run.Model, run.Mode, run.Effort = settings.Model, settings.Mode, settings.Effort
 	})
+	runner.saveSettings(project, session, settings)
 	if proc == nil || proc.current() == stateStopping {
 		return nil
 	}
@@ -207,16 +318,165 @@ func (runner *Runner) forget(project, session string) {
 	runner.attention.SetRun(project, session, hooks.Run{})
 }
 
+func (runner *Runner) saveSettings(project, session string, settings Settings) {
+	now := time.Now()
+	key := project + "/" + session
+	runner.mutex.Lock()
+	runner.savedSettings[key] = now
+	database := runner.store
+	runner.mutex.Unlock()
+	if database == nil {
+		return
+	}
+	if err := database.SetChatRunSettings(project, session, settings.Model, settings.Mode, settings.Effort, now); err != nil {
+		log.Printf("save chat run settings for %s/%s: %v", project, session, err)
+	}
+}
+
+// Adopt reads the session transcript's last turn and updates run settings when no Tether process is
+// running and either nothing is saved or a newer non-Tether turn occurred.
+func (runner *Runner) Adopt(project, session string) {
+	key := project + "/" + session
+	runner.mutex.Lock()
+	if runner.processes[key] != nil {
+		runner.mutex.Unlock()
+		return
+	}
+	runner.mutex.Unlock()
+
+	path, err := runner.library.SessionPath(project, session)
+	if err != nil {
+		return
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return
+	}
+
+	runner.mutex.Lock()
+	if runner.processes[key] != nil {
+		runner.mutex.Unlock()
+		return
+	}
+	if prev, ok := runner.adopted[key]; ok && prev.size == info.Size() && prev.modTime.Equal(info.ModTime()) {
+		runner.mutex.Unlock()
+		return
+	}
+	runner.mutex.Unlock()
+
+	turn, err := runner.library.LastTurn(project, session)
+	if err != nil {
+		return
+	}
+
+	runner.mutex.Lock()
+	if runner.processes[key] != nil {
+		runner.mutex.Unlock()
+		return
+	}
+	runner.adopted[key] = adoptedFile{size: info.Size(), modTime: info.ModTime()}
+
+	savedAt, hasSaved := runner.savedSettings[key]
+	adopt := !hasSaved || (turn.Entrypoint != "tether" && !turn.Timestamp.IsZero() && turn.Timestamp.After(savedAt))
+
+	run := runner.runs[key]
+	before := run
+	if adopt {
+		run.Model = validModel(turn.Model)
+		run.Mode = validMode(turn.PermissionMode)
+		run.Effort = validEffort(turn.Effort)
+	}
+	if run.ActiveModel == "" && turn.Model != "" {
+		run.ActiveModel = turn.Model
+	}
+	runner.runs[key] = run
+	changed := run != before
+	runner.mutex.Unlock()
+
+	// An older saved choice must not come back after a restart once a newer turn has replaced it.
+	if adopt && hasSaved {
+		runner.saveSettings(project, session, Settings{Model: run.Model, Mode: run.Mode, Effort: run.Effort})
+	}
+	if changed {
+		runner.attention.SetRun(project, session, run)
+	}
+}
+
+func validModel(model string) string {
+	if model != "" && modelPattern.MatchString(model) {
+		return model
+	}
+	return ""
+}
+
+func validMode(mode string) string {
+	if allowedModes[mode] {
+		return mode
+	}
+	return ""
+}
+
+func validEffort(effort string) string {
+	if allowedEfforts[effort] {
+		return effort
+	}
+	return ""
+}
+
 // Interrupt stops the turn Claude is working on, like Esc in Claude Code.
 func (runner *Runner) Interrupt(project, session string) error {
+	key := project + "/" + session
 	runner.mutex.Lock()
-	proc := runner.processes[project+"/"+session]
-	runner.mutex.Unlock()
+	proc := runner.processes[key]
 	if proc == nil || proc.current() == stateStopping {
+		runner.mutex.Unlock()
 		return ErrNotRunning
+	}
+	proc.interrupted = true
+	var queueSnapshot *hooks.QueueState
+	if q := runner.queues[key]; q != nil && len(q.items) > 0 && !q.paused {
+		q.paused = true
+		snap := q.snapshot()
+		queueSnapshot = &snap
+	}
+	runner.mutex.Unlock()
+	if queueSnapshot != nil {
+		runner.attention.SetQueue(project, session, *queueSnapshot)
 	}
 	proc.cancelAsks()
 	return proc.write(newControlRequest(subtypeOnly{Subtype: "interrupt"}))
+}
+
+// StopAll interrupts and stops every Claude process Tether currently runs, returning how many were stopped.
+func (runner *Runner) StopAll() int {
+	runner.mutex.Lock()
+	procs := make([]*process, 0, len(runner.processes))
+	for _, proc := range runner.processes {
+		// A turn that ends while stopping must not pull the next message off the queue.
+		proc.interrupted = true
+		procs = append(procs, proc)
+	}
+	paused := map[string]hooks.QueueState{}
+	for key, queue := range runner.queues {
+		queue.paused = true
+		paused[key] = queue.snapshot()
+	}
+	runner.mutex.Unlock()
+	for key, snapshot := range paused {
+		project, session, _ := strings.Cut(key, "/")
+		runner.attention.SetQueue(project, session, snapshot)
+	}
+	stopped := 0
+	for _, proc := range procs {
+		if proc.current() == stateStopping {
+			continue
+		}
+		proc.cancelAsks()
+		_ = proc.write(newControlRequest(subtypeOnly{Subtype: "interrupt"}))
+		runner.stop(proc)
+		stopped++
+	}
+	return stopped
 }
 
 // processFor returns the session's process, starting one when none runs; fresh starts a new session.
@@ -270,6 +530,7 @@ func (runner *Runner) start(project, session string, fresh bool, run hooks.Run) 
 	command := exec.Command(runner.claudePath, arguments...)
 	command.Dir = folder
 	command.Env = runner.environment
+	hideConsoleWindow(command)
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -359,14 +620,21 @@ func (runner *Runner) handle(proc *process, line []byte) {
 			runner.attention.SetActivity(proc.project, proc.session, hooks.StatusWorking)
 		}
 		// The mode changes by itself too, for example when Claude leaves plan mode.
+		var save *Settings
 		runner.update(proc.project, proc.session, func(run *hooks.Run) {
 			if message.PermissionMode != "" {
+				if message.PermissionMode != run.Mode && allowedModes[message.PermissionMode] {
+					save = &Settings{Model: run.Model, Mode: message.PermissionMode, Effort: run.Effort}
+				}
 				run.Mode = message.PermissionMode
 			}
 			if message.Subtype == "init" && message.Model != "" {
 				run.ActiveModel = message.Model
 			}
 		})
+		if save != nil {
+			runner.saveSettings(proc.project, proc.session, *save)
+		}
 	case "stream_event":
 		if message.ParentToolUseID == nil {
 			runner.handleStream(proc, message.Event)
@@ -377,8 +645,43 @@ func (runner *Runner) handle(proc *process, line []byte) {
 			runner.setPreview(proc, "")
 		}
 	case "result":
-		if proc.move(eventTurnEnded) == stateIdle {
+		turnError := message.IsError || (message.Subtype != "" && message.Subtype != "success")
+		key := proc.key()
+		runner.mutex.Lock()
+		wasInterrupted := proc.interrupted
+		proc.interrupted = false
+		q := runner.queues[key]
+		var next *queuedMessage
+		var queueSnapshot *hooks.QueueState
+		var becameIdle bool
+		if q != nil && len(q.items) > 0 {
+			if wasInterrupted || turnError || q.paused {
+				if !q.paused {
+					q.paused = true
+					snap := q.snapshot()
+					queueSnapshot = &snap
+				}
+				becameIdle = proc.move(eventTurnEnded) == stateIdle
+			} else {
+				popped := q.items[0]
+				q.items = q.items[1:]
+				if len(q.items) == 0 {
+					delete(runner.queues, key)
+				}
+				next = &popped
+				snap := runner.queueSnapshotLocked(key)
+				queueSnapshot = &snap
+			}
+		} else {
+			becameIdle = proc.move(eventTurnEnded) == stateIdle
+		}
+		runner.mutex.Unlock()
+
+		if becameIdle {
 			runner.attention.SetActivity(proc.project, proc.session, hooks.StatusIdle)
+		}
+		if queueSnapshot != nil {
+			runner.attention.SetQueue(proc.project, proc.session, *queueSnapshot)
 		}
 		proc.idleTimer.Reset(idleTimeout)
 		proc.preview = ""
@@ -389,6 +692,11 @@ func (runner *Runner) handle(proc *process, line []byte) {
 				run.ContextWindow = usage.ContextWindow
 			}
 		})
+		if next != nil {
+			if err := runner.deliverStarted(proc, next.message); err != nil {
+				log.Printf("deliver queued message for %s: %v", key, err)
+			}
+		}
 	case "control_request":
 		var request toolRequest
 		json.Unmarshal(message.Request, &request)
@@ -487,7 +795,16 @@ func (runner *Runner) exited(proc *process, waitError error) {
 	if runner.processes[proc.key()] == proc {
 		delete(runner.processes, proc.key())
 	}
+	var queueSnapshot *hooks.QueueState
+	if q, ok := runner.queues[proc.key()]; ok && len(q.items) > 0 && !q.paused {
+		q.paused = true
+		snap := q.snapshot()
+		queueSnapshot = &snap
+	}
 	runner.mutex.Unlock()
+	if queueSnapshot != nil {
+		runner.attention.SetQueue(proc.project, proc.session, *queueSnapshot)
+	}
 	runner.attention.SetTetherProcess(proc.project, proc.session, false)
 	runner.attention.SetActivity(proc.project, proc.session, hooks.StatusIdle)
 	runner.update(proc.project, proc.session, func(run *hooks.Run) { run.Preview = "" })
@@ -550,9 +867,10 @@ type process struct {
 	preview     string
 	previewSent time.Time
 
-	mutex sync.Mutex
-	state state
-	asks  map[string]context.CancelFunc // tool requests waiting for the phone, by request ID
+	mutex       sync.Mutex
+	state       state
+	interrupted bool
+	asks        map[string]context.CancelFunc // tool requests waiting for the phone, by request ID
 }
 
 func (proc *process) key() string { return proc.project + "/" + proc.session }

@@ -33,7 +33,7 @@ const (
 	settingTOTPLastStep = "totp_last_step"
 )
 
-// Auth decides who may use Tether: this computer always, other devices only with a login session.
+// Auth decides who may use Tether: this computer before setup, any device only with a login session after.
 type Auth struct {
 	store   *store.Store
 	secrets secrets.Store
@@ -50,6 +50,9 @@ type Auth struct {
 	lockedUntil      time.Time
 	pendingTOTPKey   string
 	pendingTOTPImage []byte
+
+	oneTimeMutex  sync.Mutex
+	oneTimeTokens map[string]oneTimeToken
 }
 
 func New(store *store.Store, secretStore secrets.Store) (*Auth, error) {
@@ -89,7 +92,7 @@ func (auth *Auth) adoptPendingTOTPKey(step int64, extraSettings map[string]strin
 	return nil
 }
 
-// IsLocal reports whether the request comes from this computer itself.
+// IsLocal reports whether the request's TCP peer is a loopback address.
 func IsLocal(request *http.Request) bool {
 	host, _, err := net.SplitHostPort(request.RemoteAddr)
 	if err != nil {
@@ -97,6 +100,18 @@ func IsLocal(request *http.Request) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// IsProxied reports whether the request carries forwarding headers from a reverse proxy or tunnel.
+func IsProxied(request *http.Request) bool {
+	return len(request.Header.Values("X-Forwarded-For")) > 0 ||
+		len(request.Header.Values("Forwarded")) > 0 ||
+		len(request.Header.Values("X-Forwarded-Host")) > 0
+}
+
+// IsDirectLocal reports whether the request comes directly from loopback without proxy headers.
+func IsDirectLocal(request *http.Request) bool {
+	return IsLocal(request) && !IsProxied(request)
 }
 
 func clientIP(request *http.Request) string {
@@ -121,6 +136,7 @@ var publicAPIPaths = map[string]bool{
 	"/api/health":      true,
 	"/api/auth/status": true,
 	"/api/auth/login":  true,
+	"/api/auth/local":  true,
 }
 
 func (auth *Auth) Middleware(next http.Handler) http.Handler {
@@ -129,7 +145,9 @@ func (auth *Auth) Middleware(next http.Handler) http.Handler {
 			writeError(writer, http.StatusForbidden, "cross-site request refused")
 			return
 		}
-		if IsLocal(request) || !strings.HasPrefix(request.URL.Path, "/api/") || publicAPIPaths[request.URL.Path] {
+		isHook := request.Method == http.MethodPost && request.URL.Path == "/api/hook"
+		beforeSetupLocal := IsDirectLocal(request) && !auth.SetupComplete()
+		if beforeSetupLocal || !strings.HasPrefix(request.URL.Path, "/api/") || publicAPIPaths[request.URL.Path] || isHook {
 			next.ServeHTTP(writer, request)
 			return
 		}
@@ -207,8 +225,23 @@ func clearSessionCookie(writer http.ResponseWriter) {
 
 // LoginSessionID returns the id of the visitor's login; ok is false without one (the Mac itself needs none).
 func (auth *Auth) LoginSessionID(request *http.Request) (int64, bool) {
+	if auth == nil || request == nil {
+		return 0, false
+	}
 	session, ok := auth.currentSession(request)
 	return session.ID, ok
+}
+
+// DeviceName returns the visitor's login session device name, or "computer" when no login session is present.
+func (auth *Auth) DeviceName(request *http.Request) string {
+	if auth == nil || request == nil {
+		return "computer"
+	}
+	session, ok := auth.currentSession(request)
+	if !ok {
+		return "computer"
+	}
+	return describeDevice(session.UserAgent)
 }
 
 // ValidLoginsUsedAfter is the cutoff: a login last used before it has expired.
