@@ -1,10 +1,11 @@
+import { Check, X } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-type Props = { title: string; onClose: () => void; tall?: boolean; children: ReactNode }
+type Props = { title: string; onClose: () => void; tall?: boolean; footer?: ReactNode; children: ReactNode }
 
 // A panel that slides up from the bottom of the screen, the phone's version of a popup menu.
-export default function Sheet({ title, onClose, tall, children }: Props) {
+export default function Sheet({ title, onClose, tall, footer, children }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
@@ -22,14 +23,17 @@ export default function Sheet({ title, onClose, tall, children }: Props) {
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="sheet-handle" aria-hidden="true" />
-        <div className="sheet-header">
-          <h2 className="sheet-title">{title}</h2>
-          <button type="button" className="sheet-close" onClick={onClose} aria-label="Close">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+        <div className="sheet-top">
+          <div className="sheet-handle" aria-hidden="true" />
+          <div className="sheet-header">
+            <h2 className="sheet-title">{title}</h2>
+            <button type="button" className="sheet-close" onClick={onClose} aria-label="Close">
+              <X size={22} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <div className="sheet-body">{children}</div>
+        {footer && <div className="sheet-footer">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -38,20 +42,26 @@ export default function Sheet({ title, onClose, tall, children }: Props) {
 
 type OptionProps = {
   label: string
+  badge?: string
   description?: string
   selected?: boolean
   disabled?: boolean
   onClick: () => void
 }
 
-export function SheetOption({ label, description, selected, disabled, onClick }: OptionProps) {
+export function SheetOption({ label, badge, description, selected, disabled, onClick }: OptionProps) {
   return (
     <button type="button" className={`sheet-option${selected ? ' sheet-option-selected' : ''}`} onClick={onClick} disabled={disabled}>
       <span className="sheet-option-text">
-        <span className="sheet-option-label">{label}</span>
+        <span className="sheet-option-label">
+          {label}
+          {badge && <span className="sheet-option-badge"> · {badge}</span>}
+        </span>
         {description && <span className="sheet-option-description">{description}</span>}
       </span>
-      {selected && <span className="sheet-option-check">✓</span>}
+      <span className={`sheet-option-check${selected ? ' sheet-option-check-selected' : ''}`} aria-hidden="true">
+        {selected && <Check size={14} strokeWidth={2.8} />}
+      </span>
     </button>
   )
 }

@@ -4,14 +4,14 @@ export type ModeOption = { value: string; label: string; description: string }
 
 // The modes the phone offers; Tether never offers turning permission checks off (internal/runner/settings.go).
 export const modeOptions: ModeOption[] = [
-  { value: 'default', label: 'Ask before edits', description: 'Claude asks before each file edit and command.' },
-  { value: 'acceptEdits', label: 'Edit automatically', description: 'Claude edits files without asking; commands still ask.' },
-  { value: 'plan', label: 'Plan mode', description: 'Claude explores and proposes a plan without changing anything.' },
-  { value: 'auto', label: 'Auto mode', description: 'Claude decides which actions are safe to run without asking.' },
+  { value: 'default', label: 'Ask first', description: 'Claude asks before each file edit and command.' },
+  { value: 'acceptEdits', label: 'Auto-edit', description: 'Claude edits files without asking; commands still ask.' },
+  { value: 'plan', label: 'Plan', description: 'Claude explores and proposes a plan without changing anything.' },
+  { value: 'auto', label: 'Auto', description: 'Claude decides which actions are safe to run without asking.' },
 ]
 
 export function modeLabel(mode: string): string {
-  if (mode === '') return 'Default mode'
+  if (mode === '') return 'Ask first'
   if (mode === 'bypassPermissions') return 'Bypass permissions'
   if (mode === 'dontAsk') return "Don't ask"
   return modeOptions.find((option) => option.value === mode)?.label ?? mode

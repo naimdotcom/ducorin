@@ -1,4 +1,4 @@
-import { ChevronLeft, Ellipsis, Pin } from 'lucide-react'
+import { ChevronLeft, Ellipsis, Pin, Square } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { apiPost, apiPut, errorMessage, useApi } from '../api'
@@ -9,16 +9,12 @@ import { defaultSettings, formatTokens } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
 import TaskQueue from '../chat/TaskQueue'
 import Transcript from '../chat/Transcript'
-import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
-import ReloadButton from '../components/ReloadButton'
 import { ChatSkeleton } from '../components/Skeleton'
-import StatusDot from '../components/StatusDot'
-import UsageBar from '../components/UsageBar'
 import { formatAgo } from '../format'
 import { useAttention, useTranscript } from '../live'
-import type { OutgoingMessage, RunSettings, SessionSummary } from '../types'
+import type { GitStatus, OutgoingMessage, Project, RunSettings, SessionSummary } from '../types'
 
 // Within this many pixels of the bottom counts as "at the bottom", so new messages keep it scrolled down.
 const stickToBottomSlack = 120
@@ -34,10 +30,15 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const base = `/api/projects/${encodeURIComponent(projectId)}/sessions/${encodeURIComponent(sessionId)}`
   const transcript = useTranscript(projectId, sessionId)
   const sessions = useApi<SessionSummary[]>(`/api/projects/${encodeURIComponent(projectId)}/sessions`)
+  const projects = useApi<Project[]>('/api/projects')
+  const gitStatus = useApi<GitStatus>(`/api/projects/${encodeURIComponent(projectId)}/git/status`)
   const session = sessions.data?.find((each) => each.id === sessionId)
+  const project = projects.data?.find((each) => each.id === projectId)
+  const branch = gitStatus.data?.repos?.[0]?.branch
   const atBottom = useRef(true)
   const attention = useAttention()
   const [menu, setMenu] = useState<MenuState>({ kind: 'closed' })
+  const [queueExpanded, setQueueExpanded] = useState(false)
   const [, navigate] = useLocation()
   const key = `${projectId}/${sessionId}`
   const waiting = attention.data?.permissions.filter((request) => request.project === projectId && request.session === sessionId) ?? []
@@ -105,24 +106,31 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   }
   if (problem) notes.push({ kind: 'error', text: problem })
   const contextHigh = run !== undefined && run.contextWindow > 0 && run.contextUsed / run.contextWindow >= 0.8
+  const subtitle = [project?.name ?? projectId, branch, session?.source].filter(Boolean).join(' · ')
 
   return (
     <main className="page chat-page">
       <header className="chat-header">
-        <DrawerButton />
-        <IconLink href={projectPath} label="Sessions">
-          <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+        <IconLink href={projectPath} label="Back">
+          <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
         </IconLink>
-        <StatusDot status={status} />
-        {session?.pinned && <Pin size={14} strokeWidth={2} className="chat-pin-icon" aria-label="Pinned" />}
-        <div className="chat-title truncate">{title}</div>
-        {session && <span className="source-badge">{session.source}</span>}
-        <ReloadButton />
+        <div className="chat-header-title-wrap">
+          <h1 className="chat-title truncate">
+            {session?.pinned && <Pin size={14} strokeWidth={2} className="chat-pin-icon" aria-label="Pinned" />}
+            {title}
+          </h1>
+          <div className="chat-subtitle truncate">{subtitle}</div>
+        </div>
+        {tether && busy && (
+          <button type="button" className="chat-stop-button" onClick={stop} aria-label="Stop chat">
+            <Square size={14} strokeWidth={1.8} aria-hidden="true" />
+            Stop
+          </button>
+        )}
         <button type="button" className="icon-button" onClick={() => setMenu({ kind: 'open' })} aria-label="Chat menu" title="Chat menu">
-          <Ellipsis size={20} strokeWidth={1.75} aria-hidden="true" />
+          <Ellipsis size={20} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </header>
-      <UsageBar compact />
       {transcript.error && !starting && <p className="form-error">{transcript.error}</p>}
       {starting && <p className="hint">Starting Claude…</p>}
       {transcript.loading && !starting && <ChatSkeleton />}
@@ -140,7 +148,9 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
             ))}
           </section>
         )}
-        <TaskQueue projectId={projectId} sessionId={sessionId} queue={queue} />
+        {queue && queue.items.length > 0 && (queueExpanded || queue.paused) && (
+          <TaskQueue projectId={projectId} sessionId={sessionId} queue={queue} />
+        )}
         <Composer
           key={key}
           projectId={projectId}
@@ -151,6 +161,11 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
           status={status}
           notes={notes}
           blocked={blockedByElsewhere}
+          queueCount={queue?.items.length ?? 0}
+          onQueueClick={() => setQueueExpanded((open) => !open)}
+          onCompact={() => {
+            void submit({ text: '/compact', images: [] })
+          }}
           onSettingsChange={changeSettings}
           submit={submit}
           stop={tether ? stop : undefined}

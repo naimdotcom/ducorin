@@ -1,4 +1,4 @@
-import { Bookmark } from 'lucide-react'
+import { ArrowUp, Bookmark, ChevronDown, Clock, Mic, Paperclip, Search, Shield, Sparkles } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { errorMessage, useApi } from '../api'
 import type { Capabilities, OutgoingMessage, RunSettings, SessionStatus, SlashCommand } from '../types'
@@ -24,6 +24,9 @@ type Props = {
   notes: ComposerNote[]
   // blocked stops sending, e.g. while VS Code works on the same chat.
   blocked: boolean
+  queueCount?: number
+  onQueueClick?: () => void
+  onCompact?: () => void
   onSettingsChange: (settings: RunSettings) => Promise<unknown>
   submit: (message: OutgoingMessage) => Promise<unknown>
   // stop is given while Tether's Claude is working on this chat.
@@ -67,13 +70,14 @@ function joinSpoken(typed: string, spoken: string): string {
 }
 
 export default function Composer(props: Props) {
-  const { projectId, draftKey, settings, activeModel, context, status, notes, blocked, onSettingsChange, submit, stop, onNewChat } = props
+  const { projectId, draftKey, settings, activeModel, context, status, notes, blocked, queueCount, onQueueClick, onCompact, onSettingsChange, submit, onNewChat } = props
   const projectPath = `/api/projects/${encodeURIComponent(projectId)}`
   const [text, setText] = useState(() => localStorage.getItem(draftKey) ?? '')
   const [caret, setCaret] = useState(() => text.length)
   const [images, setImages] = useState<PendingImage[]>([])
   const [state, setState] = useState<SendState>({ kind: 'ready' })
   const [panel, setPanel] = useState<Panel>('none')
+  const [modelQuery, setModelQuery] = useState('')
   const [capabilitiesWanted, setCapabilitiesWanted] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -134,6 +138,7 @@ export default function Composer(props: Props) {
 
   const openPanel = (next: Panel) => {
     setCapabilitiesWanted(true)
+    if (next === 'model') setModelQuery('')
     setPanel(next)
   }
 
@@ -219,14 +224,6 @@ export default function Composer(props: Props) {
     }
   }
 
-  const stopClaude = async () => {
-    try {
-      await stop?.()
-    } catch (caught) {
-      setState({ kind: 'failed', message: errorMessage(caught) })
-    }
-  }
-
   const changeSettings = (change: Partial<RunSettings>) => {
     onSettingsChange({ ...settings, ...change }).catch((caught: unknown) => setState({ kind: 'failed', message: errorMessage(caught) }))
   }
@@ -302,153 +299,141 @@ export default function Composer(props: Props) {
         </div>
       )}
 
-      <div className="composer-card">
-        {images.length > 0 && (
-          <div className="composer-images">
-            {images.map((image, index) => (
-              <div className="composer-image" key={image.previewUrl}>
-                <img src={image.previewUrl} alt={`Picture ${index + 1}`} />
-                <button type="button" className="composer-image-remove" onClick={() => removeImage(index)} aria-label="Remove picture">
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        <textarea
-          ref={input}
-          className="composer-input"
-          rows={1}
-          placeholder={
-            dictation.state.kind === 'loading'
-              ? 'Loading voice model…'
-              : dictation.state.kind === 'listening'
-                ? dictation.state.processing
-                  ? 'Listening… (processing)'
-                  : 'Listening…'
-                : dictation.state.kind === 'transcribing'
-                  ? 'Transcribing…'
-                  : 'Message Claude, / for commands, @ for files'
-          }
-          value={text}
-          onChange={(event) => {
-            // Typing ends dictation: the engine would otherwise repeat words it had not confirmed yet.
-            if (dictation.state.kind !== 'idle' && dictation.state.kind !== 'failed') dictation.cancel()
-            changeText(event.target.value, event.target.selectionStart)
-          }}
-          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-          onPaste={onPaste}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return
-            if ((event.key === 'Tab' || (event.key === 'Enter' && !touchKeyboard)) && suggestionsOpen && pickFirstSuggestion()) {
-              event.preventDefault()
-            } else if (event.key === 'Enter' && !event.shiftKey && !touchKeyboard) {
-              event.preventDefault()
-              send()
-            }
-          }}
-          enterKeyHint={touchKeyboard ? 'enter' : 'send'}
-        />
-        <div className="composer-toolbar">
-          <div className="composer-tools">
-            <button type="button" className="tool-button" onClick={() => fileInput.current?.click()} aria-label="Attach pictures" title="Attach pictures">
-              <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true">
-                <path
-                  d="M13.5 6.5 7.6 12.4a1.6 1.6 0 0 0 2.3 2.3l6-6a3.2 3.2 0 0 0-4.6-4.6l-6 6a4.8 4.8 0 0 0 6.8 6.8l5.4-5.4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={(event) => {
-                addImages(Array.from(event.target.files ?? []))
-                event.target.value = ''
-              }}
-            />
-            <button type="button" className="tool-button tool-text" onClick={() => typeTrigger('@')} aria-label="Mention a file" title="Mention a file">
-              @
-            </button>
-            <button type="button" className="tool-button tool-text" onClick={() => typeTrigger('/')} aria-label="Commands" title="Commands">
-              /
-            </button>
-            <button type="button" className="tool-button" onClick={() => setPanel('prompts')} aria-label="Saved prompts" title="Saved prompts">
-              <Bookmark size={18} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            {voiceEngine !== null && (
-              <button
-                ref={micButton}
-                type="button"
-                className={`tool-button${isDictating ? ' tool-listening' : ''}${dictation.state.kind === 'listening' ? ' tool-mic-listening' : ''}`}
-                onClick={toggleDictation}
-                disabled={dictation.state.kind === 'transcribing'}
-                aria-label={
-                  isDictating
-                    ? 'Stop dictation'
-                    : dictation.state.kind === 'transcribing'
-                      ? 'Transcribing'
-                      : 'Dictate'
-                }
-                aria-pressed={isDictating}
-                title={dictation.state.kind === 'transcribing' ? 'Transcribing…' : 'Dictate'}
-              >
-                <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true">
-                  <rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                  <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
+      {images.length > 0 && (
+        <div className="composer-images">
+          {images.map((image, index) => (
+            <div className="composer-image" key={image.previewUrl}>
+              <img src={image.previewUrl} alt={`Picture ${index + 1}`} />
+              <button type="button" className="composer-image-remove" onClick={() => removeImage(index)} aria-label="Remove picture">
+                ×
               </button>
-            )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="composer-chips">
+        <button type="button" className="composer-chip" onClick={() => openPanel('model')}>
+          <Sparkles size={16} strokeWidth={1.8} aria-hidden="true" />
+          <span>{modelLabel(settings, models, activeModel)}</span>
+          <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+        <button type="button" className="composer-chip" onClick={() => openPanel('model')}>
+          <span>{settings.effort ? `${effortLabels[settings.effort] ?? settings.effort} effort` : 'Default effort'}</span>
+        </button>
+        <button type="button" className={`composer-chip meta-mode-${settings.mode || 'unset'}`} onClick={() => openPanel('mode')}>
+          <Shield size={16} strokeWidth={1.8} aria-hidden="true" />
+          <span>{modeLabel(settings.mode)}</span>
+        </button>
+        {queueCount !== undefined && queueCount > 0 && (
+          <button type="button" className="composer-chip" onClick={onQueueClick}>
+            <Clock size={16} strokeWidth={1.8} aria-hidden="true" />
+            <span>Queue {queueCount}</span>
+          </button>
+        )}
+      </div>
+
+      {contextPercent !== undefined && context && (
+        <div className="composer-context" title={`${context.used.toLocaleString()} of ${context.window.toLocaleString()} tokens`}>
+          <div className="context-bar-track">
+            <div className={`context-bar-fill${contextPercent >= 80 ? ' context-bar-high' : ''}`} style={{ width: `${contextPercent}%` }} />
           </div>
-          <span className={`composer-status${busy || dictation.state.kind === 'transcribing' ? ' composer-status-busy' : ''}`}>
-            {state.kind === 'sending'
-              ? 'Sending…'
-              : dictation.state.kind === 'transcribing'
-                ? 'Transcribing…'
-                : status === 'working'
-                  ? 'Working…'
-                  : status === 'needs_you'
-                    ? 'Waiting for you'
-                    : ''}
-          </span>
-          {stop && busy && !hasContent ? (
-            <button type="button" className="composer-button composer-stop" onClick={stopClaude} aria-label="Stop" title="Stop">
-              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                <rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" />
-              </svg>
-            </button>
-          ) : (
-            <button type="button" className="composer-button" onClick={send} disabled={!canSend} aria-label={busy ? 'Queue message' : 'Send'} title={busy ? 'Queue message' : 'Send'}>
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+          <span className={contextPercent >= 80 ? 'context-high' : undefined}>{contextPercent}% context</span>
+          {onCompact && (
+            <button type="button" className="context-compact-button" onClick={onCompact} disabled={blocked}>
+              Compact
             </button>
           )}
         </div>
-      </div>
+      )}
 
-      <div className="composer-meta">
-        <button type="button" className={`meta-chip meta-mode-${settings.mode || 'unset'}`} onClick={() => openPanel('mode')}>
-          {modeLabel(settings.mode)}
+      <div className="composer-input-row">
+        <button type="button" className="tool-button" onClick={() => fileInput.current?.click()} aria-label="Attach image" title="Attach image">
+          <Paperclip size={22} strokeWidth={1.8} aria-hidden="true" />
         </button>
-        <button type="button" className="meta-chip" onClick={() => openPanel('model')}>
-          {modelLabel(settings, models, activeModel)}
-          {settings.effort && ` · ${effortLabels[settings.effort] ?? settings.effort}`}
-        </button>
-        {contextPercent !== undefined && context && (
-          <span
-            className={`context-meter${contextPercent >= 80 ? ' context-high' : ''}`}
-            title={`${context.used.toLocaleString()} of ${context.window.toLocaleString()} tokens`}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(event) => {
+            addImages(Array.from(event.target.files ?? []))
+            event.target.value = ''
+          }}
+        />
+        <div className="composer-input-pill">
+          <textarea
+            ref={input}
+            className="composer-input"
+            rows={1}
+            placeholder={
+              state.kind === 'sending'
+                ? 'Sending…'
+                : dictation.state.kind === 'loading'
+                  ? 'Loading voice model…'
+                  : dictation.state.kind === 'listening'
+                    ? dictation.state.processing
+                      ? 'Listening… (processing)'
+                      : 'Listening…'
+                    : dictation.state.kind === 'transcribing'
+                      ? 'Transcribing…'
+                      : 'Message Claude…'
+            }
+            value={text}
+            onChange={(event) => {
+              // Typing ends dictation: the engine would otherwise repeat words it had not confirmed yet.
+              if (dictation.state.kind !== 'idle' && dictation.state.kind !== 'failed') dictation.cancel()
+              changeText(event.target.value, event.target.selectionStart)
+            }}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            onPaste={onPaste}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
+              if ((event.key === 'Tab' || (event.key === 'Enter' && !touchKeyboard)) && suggestionsOpen && pickFirstSuggestion()) {
+                event.preventDefault()
+              } else if (event.key === 'Enter' && !event.shiftKey && !touchKeyboard) {
+                event.preventDefault()
+                send()
+              }
+            }}
+            enterKeyHint={touchKeyboard ? 'enter' : 'send'}
+          />
+          <div className="composer-pill-tools">
+            <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('@')} aria-label="Mention a file" title="Mention a file">
+              @
+            </button>
+            <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('/')} aria-label="Commands" title="Commands">
+              /
+            </button>
+            <button type="button" className="pill-tool-button" onClick={() => setPanel('prompts')} aria-label="Saved prompts" title="Saved prompts">
+              <Bookmark size={16} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        {voiceEngine !== null && (
+          <button
+            ref={micButton}
+            type="button"
+            className={`tool-button${isDictating ? ' tool-listening' : ''}${dictation.state.kind === 'listening' ? ' tool-mic-listening' : ''}`}
+            onClick={toggleDictation}
+            disabled={dictation.state.kind === 'transcribing'}
+            aria-label={
+              isDictating
+                ? 'Stop dictation'
+                : dictation.state.kind === 'transcribing'
+                  ? 'Transcribing'
+                  : 'Dictate'
+            }
+            aria-pressed={isDictating}
+            title={dictation.state.kind === 'transcribing' ? 'Transcribing…' : 'Dictate'}
           >
-            {contextPercent}% context
-          </span>
+            <Mic size={22} strokeWidth={1.8} aria-hidden="true" />
+          </button>
         )}
+        <button type="button" className="composer-button" onClick={send} disabled={!canSend} aria-label={busy ? 'Queue message' : 'Send'} title={busy ? 'Queue message' : 'Send'}>
+          <ArrowUp size={22} strokeWidth={1.8} aria-hidden="true" />
+        </button>
       </div>
 
       {panel === 'prompts' && <PromptsSheet draft={text} onInsert={insertPrompt} onClose={() => setPanel('none')} />}
@@ -474,21 +459,51 @@ export default function Composer(props: Props) {
       )}
 
       {panel === 'model' && (
-        <Sheet title="Switch model for this chat" onClose={() => setPanel('none')} tall>
+        <Sheet
+          title="Switch model for this chat"
+          onClose={() => setPanel('none')}
+          tall
+          footer={
+            models && models.length > 0 ? (
+              <>
+                {models.length} models on your plan
+                <br />
+                The new model applies from your next message
+              </>
+            ) : undefined
+          }
+        >
+          <div className="sheet-search">
+            <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+            <input
+              type="search"
+              className="sheet-search-input"
+              value={modelQuery}
+              onChange={(event) => setModelQuery(event.target.value)}
+              placeholder={models ? `Search ${models.length} models` : 'Search models'}
+              aria-label="Search models"
+            />
+          </div>
           {capabilities.loading && !models && <p className="sheet-note">Loading models…</p>}
           {capabilities.error && <p className="sheet-note form-error">{capabilities.error.message}</p>}
-          {models?.map((option) => (
-            <SheetOption
-              key={option.value}
-              label={option.displayName}
-              description={option.description}
-              selected={option === model}
-              onClick={() => {
-                const keepsEffort = option.supportedEffortLevels?.includes(settings.effort) ?? false
-                changeSettings({ model: modelValue(option), effort: keepsEffort ? settings.effort : '' })
-              }}
-            />
-          ))}
+          {models
+            ?.filter((option) => {
+              const q = modelQuery.trim().toLowerCase()
+              if (!q) return true
+              return option.displayName.toLowerCase().includes(q) || option.description.toLowerCase().includes(q) || option.value.toLowerCase().includes(q)
+            })
+            .map((option) => (
+              <SheetOption
+                key={option.value}
+                label={option.displayName}
+                description={option.description}
+                selected={option === model}
+                onClick={() => {
+                  const keepsEffort = option.supportedEffortLevels?.includes(settings.effort) ?? false
+                  changeSettings({ model: modelValue(option), effort: keepsEffort ? settings.effort : '' })
+                }}
+              />
+            ))}
           {efforts.length > 0 && (
             <>
               <h3 className="sheet-section">Effort</h3>
