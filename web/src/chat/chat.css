@@ -682,17 +682,29 @@
   background: none;
 }
 
-.markdown table {
-  display: block;
+.table-scroll {
   overflow-x: auto;
-  border-collapse: collapse;
+  -webkit-overflow-scrolling: touch;
   margin-bottom: 8px;
+}
+
+.markdown table {
+  display: table;
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
 }
 
 .markdown th,
 .markdown td {
+  min-width: 9ch;
+  max-width: 36ch;
   padding: 4px 8px;
   border: 1px solid var(--border-strong);
+}
+
+.markdown th {
+  white-space: nowrap;
 }
 
 .markdown blockquote {

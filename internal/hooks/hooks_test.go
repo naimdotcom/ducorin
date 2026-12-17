@@ -423,3 +423,59 @@ func TestStaleExternalActivityExpires(t *testing.T) {
 		t.Errorf("tether process status = %q, want working", got)
 	}
 }
+
+func TestExitPlanModeWithdrawnWithDifferentInput(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	result := requestInBackground(hub, Input{
+		Event:          "PermissionRequest",
+		TranscriptPath: transcript,
+		Cwd:            "/Users/me/app",
+		ToolName:       "ExitPlanMode",
+		ToolInput:      json.RawMessage(`{"plan":"initial plan"}`),
+	})
+	waitForPermission(t, hub)
+
+	hub.Handle(Input{
+		Event:          "PostToolUse",
+		TranscriptPath: transcript,
+		ToolName:       "ExitPlanMode",
+		ToolInput:      json.RawMessage(`{"plan":"edited plan"}`),
+	})
+	if got := <-result; got.answered {
+		t.Error("ExitPlanMode answered at the Mac with different input must return no decision")
+	}
+	if len(hub.Snapshot().Permissions) != 0 {
+		t.Error("ExitPlanMode permission still listed after PostToolUse")
+	}
+}
+
+func TestRepeatedIdenticalPermissionReplacesOldCard(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	input := Input{
+		Event:          "PermissionRequest",
+		TranscriptPath: transcript,
+		Cwd:            "/Users/me/app",
+		ToolName:       "ExitPlanMode",
+		ToolInput:      json.RawMessage(`{"plan":"same plan"}`),
+	}
+	firstResult := requestInBackground(hub, input)
+	first := waitForPermission(t, hub)
+
+	secondResult := requestInBackground(hub, input)
+	if got := <-firstResult; got.answered {
+		t.Error("replaced permission must return no decision")
+	}
+	second := waitForPermission(t, hub)
+	if len(hub.Snapshot().Permissions) != 1 {
+		t.Fatalf("permissions = %d, want 1", len(hub.Snapshot().Permissions))
+	}
+	if second.ID == first.ID {
+		t.Error("expected a new permission ID after replacement")
+	}
+	if err := hub.Answer(second.ID, Reply{Choice: ChoiceAllow}); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-secondResult; !got.answered || got.decision.Behavior != "allow" {
+		t.Errorf("second request: got %+v", got)
+	}
+}

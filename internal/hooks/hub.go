@@ -189,14 +189,14 @@ func (hub *Hub) Handle(input Input) {
 	}
 	switch input.Event {
 	case "UserPromptSubmit":
-		hub.resolveSession(current, "")
+		hub.resolveSession(current, "", "")
 		hub.setActivity(current, StatusWorking)
 	case "PostToolUse", "PostToolUseFailure":
 		// The tool ran, so any request for it was answered at the Mac.
-		hub.resolveSession(current, inputKey(input.ToolName, input.ToolInput))
+		hub.resolveSession(current, input.ToolName, inputKey(input.ToolName, input.ToolInput))
 		hub.setActivity(current, StatusWorking)
 	case "Stop":
-		hub.resolveSession(current, "")
+		hub.resolveSession(current, "", "")
 		hub.setActivity(current, StatusIdle)
 		hub.notifier.Send(notify.Message{
 			Kind:      notify.KindFinished,
@@ -207,10 +207,10 @@ func (hub *Hub) Handle(input Input) {
 			ProjectID: current.project,
 		})
 	case "Interrupt":
-		hub.resolveSession(current, "")
+		hub.resolveSession(current, "", "")
 		hub.setActivity(current, StatusIdle)
 	case "SessionEnd":
-		hub.resolveSession(current, "")
+		hub.resolveSession(current, "", "")
 		hub.mutex.Lock()
 		delete(hub.activity, current.key())
 		delete(hub.activityAt, current.key())
@@ -284,6 +284,18 @@ func (hub *Hub) hold(ctx context.Context, current session, input Input) (decisio
 		inputKey:    inputKey(input.ToolName, input.ToolInput),
 		done:        make(chan struct{}),
 	}
+	hub.mutex.Lock()
+	var staleIDs []string
+	for id, existing := range hub.permissions {
+		if existing.Project == permission.Project && existing.Session == permission.Session && existing.inputKey == permission.inputKey {
+			staleIDs = append(staleIDs, id)
+		}
+	}
+	hub.mutex.Unlock()
+	for _, id := range staleIDs {
+		hub.resolve(id, nil, "withdrawn", "computer")
+	}
+
 	hub.mutex.Lock()
 	hub.permissions[permission.ID] = permission
 	hub.mutex.Unlock()
@@ -403,12 +415,13 @@ func (hub *Hub) resolve(id string, decision *Decision, outcome, answeredBy strin
 }
 
 // resolveSession withdraws a session's held requests once the session has moved on without the phone:
-// all of them, or only those for one tool call when key is set.
-func (hub *Hub) resolveSession(current session, key string) {
+// all of them, or only those for one tool call when key is set (or by tool name for interactive tools).
+func (hub *Hub) resolveSession(current session, toolName, key string) {
 	hub.mutex.Lock()
 	var ids []string
 	for id, permission := range hub.permissions {
-		if permission.Project == current.project && permission.Session == current.id && (key == "" || permission.inputKey == key) {
+		if permission.Project == current.project && permission.Session == current.id &&
+			(key == "" || permission.inputKey == key || (matchByToolName(toolName) && permission.ToolName == toolName)) {
 			ids = append(ids, id)
 		}
 	}
@@ -416,6 +429,10 @@ func (hub *Hub) resolveSession(current session, key string) {
 	for _, id := range ids {
 		hub.resolve(id, nil, "withdrawn", "computer")
 	}
+}
+
+func matchByToolName(toolName string) bool {
+	return toolName == "ExitPlanMode" || toolName == "AskUserQuestion"
 }
 
 func (hub *Hub) hasPermission(current session) bool {

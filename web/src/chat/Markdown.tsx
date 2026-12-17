@@ -39,6 +39,11 @@ export default function Markdown({ text }: { text: string }) {
               {children}
             </a>
           ),
+          table: ({ children }) => (
+            <div className="table-scroll">
+              <table>{children}</table>
+            </div>
+          ),
         }}
       >
         {text}
