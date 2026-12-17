@@ -865,3 +865,263 @@ code {
   line-height: 1.25;
   color: var(--strong);
 }
+
+/* Phone push notification prompt on the home page */
+.push-prompt {
+  margin-bottom: 14px;
+}
+
+.push-prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.push-prompt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+/* Usage bars and analytics */
+.usage-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  margin-bottom: 14px;
+}
+
+.usage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.usage-card-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.usage-windows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.usage-window {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.usage-window-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.usage-window-stats {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.usage-bar-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--tool-background);
+  border: 1px solid var(--border);
+  overflow: visible;
+}
+
+.usage-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.usage-bar-fill.is-over {
+  background: var(--warning);
+}
+
+.usage-pace-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--strong);
+  border-radius: 1px;
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.usage-pace-text {
+  font-size: 12px;
+}
+
+.usage-over-text {
+  color: var(--warning);
+  font-weight: 500;
+}
+
+.usage-unavailable {
+  margin: 0;
+}
+
+.usage-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.usage-compact-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.usage-compact-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.usage-compact-track {
+  position: relative;
+  width: 36px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tool-background);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.usage-compact-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.usage-compact-fill.is-over {
+  background: var(--warning);
+}
+
+.usage-page-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.usage-cost-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.usage-cost-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+}
+
+.usage-cost-card strong {
+  font-size: 18px;
+  color: var(--strong);
+}
+
+.usage-estimate-value {
+  margin: 6px 0 2px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--strong);
+}
+
+.usage-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 96px;
+  margin-top: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.usage-chart-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--border);
+}
+
+.usage-chart-bar.has-cost {
+  background: var(--accent);
+}
+
+.usage-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.usage-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.usage-table th,
+.usage-table td {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.usage-table th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.usage-table tr:last-child td {
+  border-bottom: none;
+}
+
+.usage-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.usage-name-cell {
+  max-width: 170px;
+}

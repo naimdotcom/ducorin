@@ -16,13 +16,15 @@ import (
 	"tether/internal/sessions"
 )
 
-// Phones and proxies drop connections that stay silent; a comment line every 25 seconds keeps the stream open.
+// Phones and proxies drop connections that stay silent, and a half-open stream gives the browser no error
+// event; a real SSE event every 25 seconds keeps it open and lets the client check liveness.
 const eventsHeartbeat = 25 * time.Second
 
 type sessionsAPI struct {
-	library *sessions.Library
-	watcher *sessions.Watcher
-	hub     *hooks.Hub
+	library   *sessions.Library
+	watcher   *sessions.Watcher
+	hub       *hooks.Hub
+	heartbeat time.Duration
 }
 
 func (api *sessionsAPI) register(mux *http.ServeMux) {
@@ -95,14 +97,18 @@ func (api *sessionsAPI) handleEvents(writer http.ResponseWriter, request *http.R
 	defer stop()
 	attention, stopAttention := api.hub.Subscribe()
 	defer stopAttention()
-	heartbeat := time.NewTicker(eventsHeartbeat)
+	interval := api.heartbeat
+	if interval <= 0 {
+		interval = eventsHeartbeat
+	}
+	heartbeat := time.NewTicker(interval)
 	defer heartbeat.Stop()
 	for {
 		select {
 		case <-request.Context().Done():
 			return
 		case <-heartbeat.C:
-			fmt.Fprint(writer, ": ping\n\n")
+			fmt.Fprint(writer, "event: ping\ndata: {}\n\n")
 		case change := <-changes:
 			encoded, _ := json.Marshal(change)
 			fmt.Fprintf(writer, "data: %s\n\n", encoded)

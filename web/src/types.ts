@@ -106,3 +106,69 @@ export type Capabilities = { commands: SlashCommand[]; models: ModelOption[] }
 export type ImageAttachment = { mediaType: string; data: string }
 
 export type OutgoingMessage = { text: string; images: ImageAttachment[] }
+
+export type RateLimitWindow = { utilization: number; resets_at: string }
+
+export type PlanLimits = {
+  subscription_type: string
+  rate_limits_available: boolean
+  rate_limits: {
+    five_hour?: RateLimitWindow
+    seven_day?: RateLimitWindow
+  }
+}
+
+export type UsageTotals = {
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  totalTokens: number
+  costUsd: number
+  unpricedTokens: number
+}
+
+export type DailyUsage = {
+  date: string
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  totalTokens: number
+  costUsd: number
+}
+
+export type ModelUsage = {
+  model: string
+  priced: boolean
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  totalTokens: number
+  costUsd: number
+}
+
+export type ProjectUsage = {
+  id: string
+  name: string
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  totalTokens: number
+  costUsd: number
+}
+
+export type UsageReport = {
+  planLimits?: PlanLimits
+  limitsError?: string
+  planMonthlyUsd?: number
+  today: UsageTotals
+  last7Days: UsageTotals
+  last30Days: UsageTotals
+  allTime: UsageTotals
+  daily: DailyUsage[]
+  models: ModelUsage[]
+  projects: ProjectUsage[]
+}

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"tether/internal/store"
 )
 
 const (
@@ -23,10 +25,12 @@ const (
 
 // Library reads Claude Code's session files from ~/.claude/projects. It only ever reads.
 type Library struct {
-	root string
+	root  string
+	store *store.Store
 
-	mutex     sync.Mutex
-	summaries map[string]cachedSummary // keyed by file path
+	mutex      sync.Mutex
+	summaries  map[string]cachedSummary // keyed by file path
+	usageCache map[string]cachedUsageFile
 }
 
 type cachedSummary struct {
@@ -62,7 +66,11 @@ type Session struct {
 var ErrNotFound = errors.New("not found")
 
 func NewLibrary(root string) *Library {
-	return &Library{root: root, summaries: map[string]cachedSummary{}}
+	return &Library{root: root, summaries: map[string]cachedSummary{}, usageCache: map[string]cachedUsageFile{}}
+}
+
+func (library *Library) SetStore(database *store.Store) {
+	library.store = database
 }
 
 func DefaultRoot() (string, error) {
@@ -351,6 +359,8 @@ func sourceName(entrypoint string) string {
 		return "CLI"
 	case "sdk-cli", "sdk-ts", "sdk-py":
 		return "SDK"
+	case "tether":
+		return "Phone"
 	case "":
 		return "Unknown"
 	}

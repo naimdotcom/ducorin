@@ -70,6 +70,9 @@ type Runner struct {
 	capabilitiesMutex sync.Mutex
 	capabilities      map[string]cachedCapabilities // keyed by folder
 
+	usageMutex sync.Mutex
+	usageCache *cachedUsage
+
 	filesMutex sync.Mutex
 	files      map[string]cachedFiles // keyed by folder
 }

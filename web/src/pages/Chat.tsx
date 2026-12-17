@@ -9,7 +9,9 @@ import Sheet, { SheetOption } from '../chat/Sheet'
 import Transcript from '../chat/Transcript'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
+import ReloadButton from '../components/ReloadButton'
 import StatusDot from '../components/StatusDot'
+import UsageBar from '../components/UsageBar'
 import { formatAgo } from '../format'
 import { useAttention, useTranscript } from '../live'
 import type { OutgoingMessage, RunSettings, SessionSummary } from '../types'
@@ -107,10 +109,12 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
         <StatusDot status={status} />
         <div className="chat-title truncate">{title}</div>
         {session && <span className="source-badge">{session.source}</span>}
+        <ReloadButton />
         <button type="button" className="icon-button" onClick={() => setMenu({ kind: 'open' })} aria-label="Chat menu" title="Chat menu">
           <Ellipsis size={20} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </header>
+      <UsageBar compact />
       {transcript.error && !starting && <p className="form-error">{transcript.error}</p>}
       {(transcript.loading || starting) && <p className="hint">{starting ? 'Starting Claude…' : 'Loading…'}</p>}
       <Transcript key={key} items={transcript.items} />

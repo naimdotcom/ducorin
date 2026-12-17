@@ -340,3 +340,43 @@ func TestHoldForPhoneIgnoresThePreference(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+func TestStaleExternalActivityExpires(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	hub.now = func() time.Time { return now }
+	const key = "-Users-me-app/abc-123"
+
+	hub.Handle(Input{Event: "UserPromptSubmit", TranscriptPath: transcript})
+	if got := hub.Snapshot().Sessions[key]; got != StatusWorking {
+		t.Fatalf("status = %q, want working", got)
+	}
+
+	now = now.Add(externalActivityTimeout + time.Second)
+	if _, ok := hub.Snapshot().Sessions[key]; ok {
+		t.Error("stale external working status did not expire")
+	}
+
+	// A held permission keeps the session in needs_you even past externalActivityTimeout.
+	hub.Handle(Input{Event: "UserPromptSubmit", TranscriptPath: transcript})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go hub.RequestPermission(ctx, permissionInput(transcript))
+	waitForPermission(t, hub)
+
+	now = now.Add(externalActivityTimeout + time.Second)
+	if got := hub.Snapshot().Sessions[key]; got != StatusNeedsYou {
+		t.Errorf("status with held permission = %q, want needs_you", got)
+	}
+
+	// A Tether-managed process does not expire on externalActivityTimeout while running.
+	hub, _ = newTestHub(t)
+	hub.now = func() time.Time { return now }
+	hub.SetTetherProcess("-Users-me-app", "abc-123", true)
+	hub.SetActivity("-Users-me-app", "abc-123", StatusWorking)
+
+	now = now.Add(externalActivityTimeout + time.Second)
+	if got := hub.Snapshot().Sessions[key]; got != StatusWorking {
+		t.Errorf("tether process status = %q, want working", got)
+	}
+}

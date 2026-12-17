@@ -22,6 +22,8 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   return registration ? registration.pushManager.getSubscription() : null
 }
 
+type SubscribeResult = { ok?: boolean; expired?: boolean }
+
 export async function turnOnPush(publicKey: string): Promise<void> {
   const permission = await Notification.requestPermission()
   if (permission === 'denied') {
@@ -37,7 +39,12 @@ export async function turnOnPush(publicKey: string): Promise<void> {
     subscription = null
   }
   subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
-  await apiPost('/api/push/subscribe', subscription.toJSON())
+  const result = await apiPost<SubscribeResult>('/api/push/subscribe', subscription.toJSON())
+  if (!result.expired) return
+  await subscription.unsubscribe()
+  subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  const retry = await apiPost<SubscribeResult>('/api/push/subscribe', subscription.toJSON())
+  if (retry.expired) throw new Error('Push subscription could not be renewed.')
 }
 
 export async function turnOffPush(): Promise<void> {
@@ -51,7 +58,24 @@ export async function turnOffPush(): Promise<void> {
 // again, the old login is gone and with it the old binding).
 export async function refreshPushSubscription(): Promise<void> {
   const subscription = await currentSubscription()
-  if (subscription && Notification.permission === 'granted') await apiPost('/api/push/subscribe', subscription.toJSON())
+  if (!subscription || Notification.permission !== 'granted') return
+  const result = await apiPost<SubscribeResult>('/api/push/subscribe', subscription.toJSON())
+  if (!result.expired) return
+  const key = subscription.options.applicationServerKey
+  await subscription.unsubscribe()
+  if (!key) return
+  const registration = await navigator.serviceWorker.ready
+  const fresh = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  await apiPost<SubscribeResult>('/api/push/subscribe', fresh.toJSON())
+}
+
+export async function pruneExpiredSubscription(): Promise<boolean> {
+  const subscription = await currentSubscription()
+  if (!subscription) return false
+  const result = await apiPost<SubscribeResult>('/api/push/subscribe', subscription.toJSON())
+  if (!result.expired) return false
+  await subscription.unsubscribe()
+  return true
 }
 
 function base64UrlToBytes(text: string): Uint8Array<ArrayBuffer> {

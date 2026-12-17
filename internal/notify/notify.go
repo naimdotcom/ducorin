@@ -93,6 +93,21 @@ func New(database *store.Store, validLoginsUsedAfter func() time.Time) (*Notifie
 	return &Notifier{store: database, push: push}, nil
 }
 
+// PushResult is the outcome of sending a push notification to one subscribed device.
+type PushResult struct {
+	Host   string `json:"host"`
+	Status int    `json:"status,omitempty"`
+	OK     bool   `json:"ok"`
+	Error  string `json:"error,omitempty"`
+}
+
+// SendReport summarizes a synchronous push send across all active subscriptions.
+type SendReport struct {
+	Total     int          `json:"total"`
+	Delivered int          `json:"delivered"`
+	Results   []PushResult `json:"results"`
+}
+
 // Send delivers in the background, so a slow push service never holds up Claude Code's hook.
 func (notifier *Notifier) Send(message Message) {
 	preferences := notifier.Preferences()
@@ -107,6 +122,17 @@ func (notifier *Notifier) Send(message Message) {
 		}
 		notifier.push.sendAll(message)
 	}()
+}
+
+// SendSync delivers synchronously and returns the per-device push results.
+func (notifier *Notifier) SendSync(message Message) SendReport {
+	preferences := notifier.Preferences()
+	if preferences.Mac && macSupported {
+		if err := showOnMac(message); err != nil {
+			log.Printf("mac notification: %v", err)
+		}
+	}
+	return notifier.push.sendAll(message)
 }
 
 // Preferences default to on: someone who connected Claude Code wants to hear from it.
@@ -137,9 +163,9 @@ func (notifier *Notifier) PublicKey() string {
 	return notifier.push.publicKey
 }
 
-func (notifier *Notifier) Subscribe(subscription store.PushSubscription, loginSessionID *int64) error {
+func (notifier *Notifier) Subscribe(subscription store.PushSubscription, loginSessionID *int64) (bool, error) {
 	if err := checkEndpoint(subscription.Endpoint); err != nil {
-		return err
+		return false, err
 	}
 	return notifier.store.SavePushSubscription(subscription, loginSessionID, time.Now())
 }

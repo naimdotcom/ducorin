@@ -6,24 +6,59 @@ import type { Attention, SessionChange, TranscriptItem, TranscriptPage } from '.
 type LiveEvent = { kind: 'change'; change: SessionChange } | { kind: 'attention' } | { kind: 'resync' }
 type Listener = (event: LiveEvent) => void
 
+// Server sends a ping event every 25s; if nothing arrives for 40s, assume the stream died silently.
+const heartbeatTimeoutMs = 40_000
+const livenessCheckMs = 10_000
+
 // One EventSource for the whole app, open while anything listens and the page is visible.
 const listeners = new Set<Listener>()
 let source: EventSource | null = null
+let lastActivityAt = 0
+let livenessTimer: number | null = null
 
 function emit(event: LiveEvent) {
   listeners.forEach((listener) => listener(event))
 }
 
+function noteActivity() {
+  lastActivityAt = Date.now()
+}
+
+function checkLiveness() {
+  if (document.visibilityState !== 'visible' || listeners.size === 0) return
+  if (!source || source.readyState === EventSource.CLOSED || Date.now() - lastActivityAt > heartbeatTimeoutMs) {
+    connect()
+  }
+}
+
 function connect() {
   source?.close()
+  noteActivity()
   source = new EventSource('/api/events')
   // Every (re)connection may have missed events, the first one included (it races the first fetch).
-  source.onopen = () => emit({ kind: 'resync' })
-  source.onmessage = (event) => emit({ kind: 'change', change: JSON.parse(event.data) as SessionChange })
-  source.addEventListener('attention', () => emit({ kind: 'attention' }))
+  source.onopen = () => {
+    noteActivity()
+    emit({ kind: 'resync' })
+  }
+  source.onmessage = (event) => {
+    noteActivity()
+    emit({ kind: 'change', change: JSON.parse(event.data) as SessionChange })
+  }
+  source.addEventListener('attention', () => {
+    noteActivity()
+    emit({ kind: 'attention' })
+  })
+  source.addEventListener('ping', noteActivity)
+  if (livenessTimer === null) {
+    livenessTimer = window.setInterval(checkLiveness, livenessCheckMs)
+  }
 }
 
 function disconnect() {
+  if (livenessTimer !== null) {
+    window.clearInterval(livenessTimer)
+    livenessTimer = null
+  }
   source?.close()
   source = null
 }
@@ -42,7 +77,7 @@ window.addEventListener('pageshow', (event) => {
 
 function subscribe(listener: Listener): () => void {
   listeners.add(listener)
-  if (!source && document.visibilityState === 'visible') connect()
+  if ((!source || source.readyState === EventSource.CLOSED) && document.visibilityState === 'visible') connect()
   return () => {
     listeners.delete(listener)
     if (listeners.size === 0) disconnect()
@@ -101,6 +136,7 @@ export function useTranscript(project: string, session: string) {
             `/api/projects/${encodeURIComponent(project)}/sessions/${encodeURIComponent(session)}/transcript?from=${offset}`,
             controller.signal,
           )
+          if (controller.signal.aborted) return
           // The server restarts from 0 when the file got shorter than our offset (rewritten); so do we.
           if (page.size < offset) items = []
           items = items.concat(page.items)

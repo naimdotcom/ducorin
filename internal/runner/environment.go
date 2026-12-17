@@ -53,6 +53,9 @@ func findClaude(path string) (string, error) {
 // they would make Tether's sessions look like VS Code ones.
 var inheritedClaudeVariables = []string{"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"}
 
+// SDK entrypoints are hidden from Claude Code's history lists.
+const claudeEntrypoint = "tether"
+
 func childEnvironment(path string) []string {
 	var environment []string
 	for _, variable := range os.Environ() {
@@ -62,6 +65,6 @@ func childEnvironment(path string) []string {
 		}
 		environment = append(environment, variable)
 	}
-	return append(environment, "PATH="+path)
+	return append(environment, "PATH="+path, "CLAUDE_CODE_ENTRYPOINT="+claudeEntrypoint)
 }
 

@@ -30,7 +30,10 @@ export function useApi<T>(path: string | null): ApiState<T> {
     if (path === null || requestKey === null) return
     const controller = new AbortController()
     apiGet<T>(path, controller.signal)
-      .then((data) => setResult({ path, requestKey, data }))
+      .then((data) => {
+        if (controller.signal.aborted) return
+        setResult({ path, requestKey, data })
+      })
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return
         setResult({ path, requestKey, error: caught instanceof Error ? caught : new Error(String(caught)) })

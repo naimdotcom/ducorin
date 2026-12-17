@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { apiPost, apiPut, errorMessage, useApi } from '../api'
-import { currentSubscription, pushSupport, turnOffPush, turnOnPush } from '../push'
+import { currentSubscription, pruneExpiredSubscription, pushSupport, turnOffPush, turnOnPush } from '../push'
 
 type Preferences = { mac: boolean; finished: boolean; answerFromPhone: boolean }
+
+type PushResult = { host: string; status?: number; ok: boolean; error?: string }
+type SendReport = { total: number; delivered: number; results: PushResult[] }
 
 type NotificationStatus = {
   preferences: Preferences
@@ -60,8 +63,31 @@ export default function Notifications({ local }: { local: boolean }) {
 
   const sendTest = async () => {
     try {
-      await apiPost('/api/push/test', {})
-      setMessage({ text: 'Sent. It should arrive within a few seconds.', ok: true })
+      const report = await apiPost<SendReport>('/api/push/test', {})
+      if (report.total === 0 || report.delivered < report.total) {
+        const expired = await pruneExpiredSubscription().catch(() => false)
+        if (expired || !(await currentSubscription().catch(() => null))) {
+          setDevice('off')
+        }
+      }
+      if (report.total === 0) {
+        setMessage({ text: 'No subscribed devices found. Turn on notifications on your phone first.', ok: false })
+        return
+      }
+      if (report.delivered === report.total) {
+        setMessage({
+          text: `Delivered to ${report.delivered} ${report.delivered === 1 ? 'device' : 'devices'}.`,
+          ok: true,
+        })
+        return
+      }
+      const failures = report.results
+        .filter((result) => !result.ok)
+        .map((result) => `${result.host || 'push service'}: ${result.status ? `status ${result.status}` : ''}${result.error ? ` ${result.error}` : ''}`.trim())
+      setMessage({
+        text: `Delivered to ${report.delivered} of ${report.total} devices (${failures.join('; ')}).`,
+        ok: false,
+      })
     } catch (caught) {
       setMessage({ text: errorMessage(caught), ok: false })
     }
@@ -127,7 +153,12 @@ function DevicePush({ device, status, onSwitch }: { device: DeviceState; status:
     case 'unsupported':
       return <p className="hint">This browser can't receive notifications. On Android, use Chrome.</p>
     case 'blocked':
-      return <p className="form-error">Notifications are blocked for this site. Allow them in the browser’s site settings.</p>
+      return (
+        <p className="form-error">
+          Notifications are blocked. In Android, allow them in Chrome site settings (tap the icon in the address bar) and
+          in Android Settings → Apps → Tether/Chrome → Notifications, and set Battery to Unrestricted.
+        </p>
+      )
     case 'checking':
       return null
     default:

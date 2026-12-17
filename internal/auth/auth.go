@@ -39,8 +39,7 @@ type Auth struct {
 	secrets secrets.Store
 	now     func() time.Time
 
-	// The authenticator secret is read from the secret store once, at startup: on macOS a Keychain
-	// prompt (after an update) then appears while the user is at the Mac, not during a phone login.
+	// The authenticator secret is read from the secret store once at startup and cached in memory.
 	secretMutex sync.RWMutex
 	totpSecret  string
 

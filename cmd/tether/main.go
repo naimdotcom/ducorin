@@ -67,6 +67,7 @@ func main() {
 		log.Fatalf("watch sessions: %v", err)
 	}
 	library := sessions.NewLibrary(sessionsRoot)
+	library.SetStore(database)
 	notifier, err := notify.New(database, authenticator.ValidLoginsUsedAfter)
 	if err != nil {
 		log.Fatalf("notifications: %v", err)

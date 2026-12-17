@@ -7,6 +7,7 @@ import Projects from './pages/Projects'
 import Sessions from './pages/Sessions'
 import Settings from './pages/Settings'
 import Setup from './pages/Setup'
+import Usage from './pages/Usage'
 import { refreshPushSubscription } from './push'
 import { useTheme } from './theme'
 
@@ -58,7 +59,8 @@ export default function App() {
 
   return (
     <Switch>
-      <Route path="/">{() => <Projects />}</Route>
+      <Route path="/">{() => <Projects local={local} />}</Route>
+      <Route path="/usage">{() => <Usage />}</Route>
       <Route path="/p/:project">{(params) => <Sessions projectId={params.project} />}</Route>
       <Route path="/p/:project/new">
         {(params) => (
@@ -76,7 +78,7 @@ export default function App() {
       </Route>
       <Route path="/settings">{() => <Settings local={local} onSignedOut={status.reload} theme={theme} />}</Route>
       <Route path="/connect">{() => <Connect />}</Route>
-      <Route>{() => <Projects />}</Route>
+      <Route>{() => <Projects local={local} />}</Route>
     </Switch>
   )
 }

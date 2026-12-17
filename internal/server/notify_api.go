@@ -83,12 +83,17 @@ func (api *notifyAPI) handleSubscribe(writer http.ResponseWriter, request *http.
 		loginSessionID = &id
 	}
 	subscription := store.PushSubscription{Endpoint: body.Endpoint, P256dh: body.Keys.P256dh, Auth: body.Keys.Auth}
-	if err := api.notifier.Subscribe(subscription, loginSessionID); err != nil {
+	expired, err := api.notifier.Subscribe(subscription, loginSessionID)
+	if err != nil {
 		if errors.Is(err, notify.ErrBadEndpoint) {
 			writeMessage(writer, http.StatusBadRequest, err.Error())
 			return
 		}
 		writeAPIError(writer, err)
+		return
+	}
+	if expired {
+		writeJSON(writer, request, map[string]bool{"expired": true})
 		return
 	}
 	writeJSON(writer, request, map[string]bool{"ok": true})
@@ -107,12 +112,12 @@ func (api *notifyAPI) handleUnsubscribe(writer http.ResponseWriter, request *htt
 }
 
 func (api *notifyAPI) handleTest(writer http.ResponseWriter, request *http.Request) {
-	api.notifier.Send(notify.Message{
+	report := api.notifier.SendSync(notify.Message{
 		Kind:  notify.KindTest,
 		Title: "Tether",
 		Body:  "Notifications work. You'll hear this when Claude needs you.",
 		URL:   "/settings",
 		Tag:   "test",
 	})
-	writeJSON(writer, request, map[string]bool{"ok": true})
+	writeJSON(writer, request, report)
 }

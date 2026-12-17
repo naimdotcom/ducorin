@@ -58,6 +58,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 	(&hooksAPI{hub: services.Hub, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
 	(&runnerAPI{runner: services.Runner}).register(mux)
 	(&notifyAPI{notifier: services.Notifier, auth: services.Auth, certificates: services.Certificates}).register(mux)
+	(&usageAPI{library: services.Library, runner: services.Runner}).register(mux)
 	mux.Handle("/", spaHandler(ui))
 	server.handler = server.requireKnownHost(services.Auth.Middleware(mux))
 	return server

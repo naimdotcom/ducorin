@@ -2,6 +2,7 @@ import { ChevronLeft, Plus } from 'lucide-react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
 import IconLink from '../components/IconLink'
+import ReloadButton from '../components/ReloadButton'
 import StatusDot from '../components/StatusDot'
 import { formatAgo } from '../format'
 import { useAttention, useLiveChanges } from '../live'
@@ -21,6 +22,7 @@ export default function Sessions({ projectId }: { projectId: string }) {
           <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>
         <h1 className="truncate">{project?.name ?? 'Sessions'}</h1>
+        <ReloadButton />
         <Link className="primary-button new-chat-button" href={`/p/${encodeURIComponent(projectId)}/new`}>
           <Plus size={16} strokeWidth={2} aria-hidden="true" />
           New chat

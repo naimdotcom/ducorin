@@ -29,6 +29,10 @@ const elsewhereMemory = 10 * time.Minute
 // A new hook event from elsewhere refreshes the phone only when the remembered time is older than this.
 const elsewhereRefresh = time.Minute
 
+// An external session (VS Code or terminal) that stops sending hook events for this long is assumed to
+// have ended without its final hook, so it stops showing as running.
+const externalActivityTimeout = 15 * time.Minute
+
 // Status is what a session is doing, as the phone shows it.
 type Status string
 
@@ -103,11 +107,13 @@ type Hub struct {
 	mutex       sync.Mutex
 	permissions map[string]*Permission
 	activity    map[string]Status
+	activityAt  map[string]time.Time
 	tether      map[string]bool
 	elsewhere   map[string]time.Time
 	problems    map[string]string
 	runs        map[string]Run
 	subscribers map[chan struct{}]struct{}
+	now         func() time.Time
 }
 
 func NewHub(library *sessions.Library, notifier *notify.Notifier) *Hub {
@@ -116,11 +122,13 @@ func NewHub(library *sessions.Library, notifier *notify.Notifier) *Hub {
 		notifier:    notifier,
 		permissions: map[string]*Permission{},
 		activity:    map[string]Status{},
+		activityAt:  map[string]time.Time{},
 		tether:      map[string]bool{},
 		elsewhere:   map[string]time.Time{},
 		problems:    map[string]string{},
 		runs:        map[string]Run{},
 		subscribers: map[chan struct{}]struct{}{},
+		now:         time.Now,
 	}
 }
 
@@ -177,6 +185,7 @@ func (hub *Hub) Handle(input Input) {
 		hub.resolveSession(current, "")
 		hub.mutex.Lock()
 		delete(hub.activity, current.key())
+		delete(hub.activityAt, current.key())
 		hub.mutex.Unlock()
 		hub.broadcast()
 	case "Notification":
@@ -303,7 +312,9 @@ func (hub *Hub) resolve(id string, decision *Decision) bool {
 		permission.decision = decision
 		close(permission.done)
 		if decision != nil && decision.Behavior == "allow" {
-			hub.activity[permission.Project+"/"+permission.Session] = StatusWorking
+			key := permission.Project + "/" + permission.Session
+			hub.activity[key] = StatusWorking
+			hub.activityAt[key] = hub.now()
 		}
 	}
 	hub.mutex.Unlock()
@@ -342,7 +353,7 @@ func (hub *Hub) hasPermission(current session) bool {
 
 // noteUse remembers that a Claude Code Tether does not run used this session just now.
 func (hub *Hub) noteUse(current session) {
-	now := time.Now()
+	now := hub.now()
 	hub.mutex.Lock()
 	if hub.tether[current.key()] {
 		hub.mutex.Unlock()
@@ -403,9 +414,11 @@ func (hub *Hub) SetRun(project, id string, run Run) {
 }
 
 func (hub *Hub) setActivity(current session, status Status) {
+	now := hub.now()
 	hub.mutex.Lock()
 	changed := hub.activity[current.key()] != status
 	hub.activity[current.key()] = status
+	hub.activityAt[current.key()] = now
 	hub.mutex.Unlock()
 	if changed {
 		hub.broadcast()
@@ -415,6 +428,7 @@ func (hub *Hub) setActivity(current session, status Status) {
 // Snapshot lists held requests (oldest first) and each session's status; a held request makes its
 // session "needs you" whatever else happened.
 func (hub *Hub) Snapshot() Snapshot {
+	now := hub.now()
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
 	snapshot := Snapshot{
@@ -425,14 +439,30 @@ func (hub *Hub) Snapshot() Snapshot {
 		Problems:    map[string]string{},
 		Runs:        map[string]Run{},
 	}
+	held := map[string]bool{}
+	for _, permission := range hub.permissions {
+		key := permission.Project + "/" + permission.Session
+		held[key] = true
+		snapshot.Permissions = append(snapshot.Permissions, *permission)
+		snapshot.Sessions[key] = StatusNeedsYou
+	}
 	for key, status := range hub.activity {
-		snapshot.Sessions[key] = status
+		if status != StatusIdle && !hub.tether[key] && !held[key] {
+			if at, ok := hub.activityAt[key]; ok && now.Sub(at) > externalActivityTimeout {
+				delete(hub.activity, key)
+				delete(hub.activityAt, key)
+				continue
+			}
+		}
+		if !held[key] {
+			snapshot.Sessions[key] = status
+		}
 	}
 	for key := range hub.tether {
 		snapshot.Tether[key] = true
 	}
 	for key, at := range hub.elsewhere {
-		if time.Since(at) > elsewhereMemory {
+		if now.Sub(at) > elsewhereMemory {
 			delete(hub.elsewhere, key)
 			continue
 		}
@@ -443,10 +473,6 @@ func (hub *Hub) Snapshot() Snapshot {
 	}
 	for key, run := range hub.runs {
 		snapshot.Runs[key] = run
-	}
-	for _, permission := range hub.permissions {
-		snapshot.Permissions = append(snapshot.Permissions, *permission)
-		snapshot.Sessions[permission.Project+"/"+permission.Session] = StatusNeedsYou
 	}
 	sort.Slice(snapshot.Permissions, func(i, j int) bool {
 		return snapshot.Permissions[i].CreatedAt.Before(snapshot.Permissions[j].CreatedAt)

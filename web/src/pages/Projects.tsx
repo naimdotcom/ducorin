@@ -1,15 +1,18 @@
-import { Settings } from 'lucide-react'
+import { BarChart3, Settings } from 'lucide-react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
+import PushPrompt from '../components/PushPrompt'
+import ReloadButton from '../components/ReloadButton'
 import StatusDot from '../components/StatusDot'
+import UsageBar from '../components/UsageBar'
 import { formatAgo } from '../format'
 import { useAttention, useLiveChanges } from '../live'
 import { projectStatus } from '../status'
 import type { Project } from '../types'
 
-export default function Projects() {
+export default function Projects({ local = true }: { local?: boolean }) {
   const projects = useApi<Project[]>('/api/projects')
   useLiveChanges(projects.reload)
   const attention = useAttention()
@@ -19,10 +22,16 @@ export default function Projects() {
     <main className="page">
       <header className="page-header">
         <h1>Projects</h1>
+        <IconLink href="/usage" label="Usage">
+          <BarChart3 size={20} strokeWidth={1.75} aria-hidden="true" />
+        </IconLink>
+        <ReloadButton />
         <IconLink href="/settings" label="Settings">
           <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconLink>
       </header>
+      <PushPrompt local={local} />
+      <UsageBar />
       {waiting.length > 0 && (
         <section className="waiting">
           <h2>Waiting for you</h2>

@@ -19,4 +19,4 @@ fi
 rm -rf /Applications/Tether.app
 cp -R bin/Tether.app /Applications/
 open /Applications/Tether.app
-printf '%s\n' 'macOS may ask on the Mac screen to allow Keychain access for the new build, and Tether only starts listening after Allow is clicked.'
+printf '%s\n' 'Tether.app updated and started.'

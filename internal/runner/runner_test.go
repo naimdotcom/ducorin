@@ -307,3 +307,20 @@ func TestNextState(t *testing.T) {
 		}
 	}
 }
+
+func TestChildEnvironmentEntrypoint(t *testing.T) {
+	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")
+	env := childEnvironment("/usr/bin")
+	if len(env) == 0 || env[len(env)-1] != "CLAUDE_CODE_ENTRYPOINT=tether" {
+		t.Fatalf("env = %v, want last entry CLAUDE_CODE_ENTRYPOINT=tether", env)
+	}
+	count := 0
+	for _, entry := range env {
+		if strings.HasPrefix(entry, "CLAUDE_CODE_ENTRYPOINT=") {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("CLAUDE_CODE_ENTRYPOINT count = %d, want 1", count)
+	}
+}

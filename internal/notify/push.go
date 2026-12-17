@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -19,12 +20,13 @@ import (
 const (
 	settingVAPIDPublicKey  = "vapid_public_key"
 	settingVAPIDPrivateKey = "vapid_private_key"
-	// Push services want a contact in the signed header; this one deliberately names no person.
-	vapidSubscriber = "mailto:notifications@tether.invalid"
+	// webpush-go v1.4.0 prepends "mailto:" to Subscriber itself; including it here doubles the scheme.
+	vapidSubscriber = "notifications@tether.invalid"
 	pushTimeout     = 15 * time.Second
 	// A notification that could not be delivered within an hour (phone off) is out of date; drop it.
 	pushTimeToLive = 3600
 	maxBodyLength  = 300
+	maxErrorBody   = 512
 )
 
 // Browsers hand out push addresses at these services. Accepting only them stops a signed-in device
@@ -91,35 +93,40 @@ func newPusher(database *store.Store, validLoginsUsedAfter func() time.Time) (*p
 	}, nil
 }
 
-func (push *pusher) sendAll(message Message) {
+func (push *pusher) sendAll(message Message) SendReport {
 	subscriptions, err := push.store.ActivePushSubscriptions(push.validLoginsUsedAfter())
 	if err != nil {
 		log.Printf("read push subscriptions: %v", err)
-		return
+		return SendReport{Results: []PushResult{{Error: err.Error()}}}
 	}
 	if len([]rune(message.Body)) > maxBodyLength {
 		message.Body = string([]rune(message.Body)[:maxBodyLength]) + "…"
 	}
 	payload, err := json.Marshal(message)
 	if err != nil {
-		return
+		return SendReport{Results: []PushResult{{Error: err.Error()}}}
 	}
-	urgency := webpush.UrgencyNormal
-	if message.Kind != KindFinished {
-		urgency = webpush.UrgencyHigh // delivered at once even when the phone is dozing
-	}
+	results := make([]PushResult, len(subscriptions))
 	var group sync.WaitGroup
-	for _, subscription := range subscriptions {
+	for index, subscription := range subscriptions {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			push.send(payload, subscription, urgency)
+			results[index] = push.send(payload, subscription, webpush.UrgencyHigh)
 		}()
 	}
 	group.Wait()
+	delivered := 0
+	for _, result := range results {
+		if result.OK {
+			delivered++
+		}
+	}
+	return SendReport{Total: len(subscriptions), Delivered: delivered, Results: results}
 }
 
-func (push *pusher) send(payload []byte, subscription store.PushSubscription, urgency webpush.Urgency) {
+func (push *pusher) send(payload []byte, subscription store.PushSubscription, urgency webpush.Urgency) PushResult {
+	host := hostOf(subscription.Endpoint)
 	ctx, cancel := context.WithTimeout(context.Background(), pushTimeout)
 	defer cancel()
 	response, err := webpush.SendNotificationWithContext(ctx, payload, &webpush.Subscription{
@@ -134,18 +141,26 @@ func (push *pusher) send(payload []byte, subscription store.PushSubscription, ur
 		VAPIDPrivateKey: push.privateKey,
 	})
 	if err != nil {
-		log.Printf("push to %s: %v", hostOf(subscription.Endpoint), err)
-		return
+		log.Printf("push to %s: %v", host, err)
+		return PushResult{Host: host, Error: err.Error()}
 	}
+	bodyBytes, _ := io.ReadAll(io.LimitReader(response.Body, maxErrorBody))
 	response.Body.Close()
+	bodyText := strings.TrimSpace(string(bodyBytes))
 	switch {
 	case response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusGone:
-		// The browser dropped this subscription (app uninstalled, permission revoked).
-		if err := push.store.DeletePushSubscription(subscription.Endpoint); err != nil {
-			log.Printf("delete push subscription: %v", err)
+		log.Printf("push to %s: status %d (%s); expiring subscription", host, response.StatusCode, bodyText)
+		// The browser or push service dropped this subscription; remember it is dead so the client replaces it.
+		if err := push.store.ExpirePushSubscription(subscription.Endpoint, time.Now()); err != nil {
+			log.Printf("expire push subscription: %v", err)
 		}
+		return PushResult{Host: host, Status: response.StatusCode, Error: bodyText}
 	case response.StatusCode >= 300:
-		log.Printf("push to %s: status %d", hostOf(subscription.Endpoint), response.StatusCode)
+		log.Printf("push to %s: status %d: %s", host, response.StatusCode, bodyText)
+		return PushResult{Host: host, Status: response.StatusCode, Error: bodyText}
+	default:
+		log.Printf("push to %s: status %d", host, response.StatusCode)
+		return PushResult{Host: host, Status: response.StatusCode, OK: true}
 	}
 }
 
