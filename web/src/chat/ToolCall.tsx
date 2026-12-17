@@ -61,13 +61,17 @@ export default function ToolCall({ call, result }: { call: TranscriptItem; resul
   const { title, detail } = describe(name, input)
   const changes = result?.patch?.length ? countChanges(result.patch) : null
   const state = !result ? 'running' : result.isError ? 'error' : 'done'
+  const thinking = name === 'Think'
+  const icon = name === 'Read' || name === 'Write' || name === 'Edit' || name === 'MultiEdit' ? '▤' : thinking ? '✦' : '⌕'
+  const lineCount = result?.stdout ? result.stdout.split('\n').length : undefined
 
   return (
-    <details className={`tool-call tool-${state}`}>
+    <details className={`tool-call tool-${state}${thinking ? ' tool-thinking' : ''}`}>
       <summary>
-        <span className={`tool-dot tool-dot-${state}`} />
-        <span className="tool-title">{title}</span>
-        <span className="tool-detail">{detail}</span>
+        <span className="tool-icon" aria-hidden="true">{icon}</span>
+        <span className="tool-title">{thinking ? `Thinking about ${detail || '…'}` : `${title}${detail ? ` ${detail}` : ''}`}</span>
+        {lineCount !== undefined && <span className="tool-detail">· {lineCount} lines</span>}
+        <span className="tool-chevron" aria-hidden="true">›</span>
         {changes && (
           <span className="tool-changes">
             <span className="added-count">+{changes.added}</span> <span className="removed-count">−{changes.removed}</span>

@@ -99,10 +99,9 @@ export default function PermissionCard({ request, showSession }: { request: Perm
   return (
     <section className="permission-card">
       <div className="permission-heading">
-        <strong>{isQuestion ? 'Question' : request.toolName}</strong>
-        <span className="hint">
-          {request.projectName} · {formatAgo(request.createdAt)}
-        </span>
+        <span className="permission-dot" />
+        <strong>{isQuestion ? `${request.projectName} asks you` : 'Claude needs your OK'}</strong>
+        <span className="hint">{formatAgo(request.createdAt)}</span>
       </div>
       {isQuestion ? <QuestionForm request={request} /> : <ToolChoices request={request} />}
       {showSession && (

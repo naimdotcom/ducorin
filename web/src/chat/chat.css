@@ -636,6 +636,39 @@
   color: var(--background);
 }
 
+.user-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.selected-lines-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--tool-background);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.assistant-message { line-height: 1.55; }
+.assistant-message :is(code, .inline-code) {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--tool-background);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12.5px;
+}
+.user-entry > .chips { align-self: flex-end; }
+.user-entry .chip summary { background: var(--tool-background); color: var(--foreground); font-weight: 600; border-color: var(--border); }
+
 .user-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -787,7 +820,7 @@
 
 /* Tool calls */
 .tool-call {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   background: var(--surface);
   font-size: 14px;
@@ -796,7 +829,7 @@
 .tool-call summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 44px;
   box-sizing: border-box;
   padding: 6px 12px;
@@ -815,6 +848,12 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+.tool-icon { color: var(--muted); flex: none; width: 18px; text-align: center; }
+.tool-chevron { flex: none; margin-left: auto; color: var(--muted); font-size: 21px; line-height: 1; }
+.tool-thinking { border: 0; background: transparent; color: var(--muted); font-size: 13px; font-style: italic; }
+.tool-thinking summary { min-height: 28px; padding: 2px 0; }
+.tool-thinking .tool-icon { color: var(--accent); }
+.tool-thinking .tool-chevron { display: none; }
 
 .tool-dot-done {
   background: var(--ok);
@@ -831,6 +870,7 @@
 .tool-title {
   font-weight: 600;
   flex-shrink: 0;
+  color: var(--foreground);
 }
 
 .tool-detail {
@@ -921,6 +961,10 @@
   font-family: ui-monospace, Menlo, monospace;
   font-size: 12px;
 }
+
+.diff-card { overflow: hidden; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); }
+.diff-card-body { overflow: auto; padding: 4px 0; }
+.diff-card .diff-line { display: block; padding: 1px 12px; white-space: pre; overflow-wrap: normal; }
 
 .diff-line {
   display: grid;
