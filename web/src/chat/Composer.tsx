@@ -331,6 +331,17 @@ export default function Composer(props: Props) {
             <span>Queue {queueCount}</span>
           </button>
         )}
+        <div className="composer-pill-tools">
+          <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('@')} aria-label="Mention a file" title="Mention a file">
+            @
+          </button>
+          <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('/')} aria-label="Commands" title="Commands">
+            /
+          </button>
+          <button type="button" className="pill-tool-button" onClick={() => setPanel('prompts')} aria-label="Saved prompts" title="Saved prompts">
+            <Bookmark size={16} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {contextPercent !== undefined && context && (
@@ -399,38 +410,27 @@ export default function Composer(props: Props) {
             }}
             enterKeyHint={touchKeyboard ? 'enter' : 'send'}
           />
-          <div className="composer-pill-tools">
-            <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('@')} aria-label="Mention a file" title="Mention a file">
-              @
+          {voiceEngine !== null && (
+            <button
+              ref={micButton}
+              type="button"
+              className={`pill-tool-button${isDictating ? ' tool-listening' : ''}${dictation.state.kind === 'listening' ? ' tool-mic-listening' : ''}`}
+              onClick={toggleDictation}
+              disabled={dictation.state.kind === 'transcribing'}
+              aria-label={
+                isDictating
+                  ? 'Stop dictation'
+                  : dictation.state.kind === 'transcribing'
+                    ? 'Transcribing'
+                    : 'Dictate'
+              }
+              aria-pressed={isDictating}
+              title={dictation.state.kind === 'transcribing' ? 'Transcribing…' : 'Dictate'}
+            >
+              <Mic size={18} strokeWidth={1.8} aria-hidden="true" />
             </button>
-            <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('/')} aria-label="Commands" title="Commands">
-              /
-            </button>
-            <button type="button" className="pill-tool-button" onClick={() => setPanel('prompts')} aria-label="Saved prompts" title="Saved prompts">
-              <Bookmark size={16} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          </div>
+          )}
         </div>
-        {voiceEngine !== null && (
-          <button
-            ref={micButton}
-            type="button"
-            className={`tool-button${isDictating ? ' tool-listening' : ''}${dictation.state.kind === 'listening' ? ' tool-mic-listening' : ''}`}
-            onClick={toggleDictation}
-            disabled={dictation.state.kind === 'transcribing'}
-            aria-label={
-              isDictating
-                ? 'Stop dictation'
-                : dictation.state.kind === 'transcribing'
-                  ? 'Transcribing'
-                  : 'Dictate'
-            }
-            aria-pressed={isDictating}
-            title={dictation.state.kind === 'transcribing' ? 'Transcribing…' : 'Dictate'}
-          >
-            <Mic size={22} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        )}
         <button type="button" className="composer-button" onClick={send} disabled={!canSend} aria-label={busy ? 'Queue message' : 'Send'} title={busy ? 'Queue message' : 'Send'}>
           <ArrowUp size={22} strokeWidth={1.8} aria-hidden="true" />
         </button>
