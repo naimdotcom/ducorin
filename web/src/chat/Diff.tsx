@@ -3,7 +3,8 @@ import type { Hunk } from '../types'
 // Diff shows the hunks Claude Code recorded for an edit, with old and new line numbers.
 export default function Diff({ hunks }: { hunks: Hunk[] }) {
   return (
-    <div className="diff">
+    <div className="diff-card">
+      <div className="diff-card-body">
       {hunks.map((hunk, hunkIndex) => {
         let oldLine = hunk.oldStart
         let newLine = hunk.newStart
@@ -17,16 +18,14 @@ export default function Diff({ hunks }: { hunks: Hunk[] }) {
               const newNumber = kind === 'removed' ? '' : newLine++
               return (
                 <div key={lineIndex} className={`diff-line diff-${kind}`}>
-                  <span className="diff-number">{oldNumber}</span>
-                  <span className="diff-number">{newNumber}</span>
-                  <span className="diff-marker">{kind === 'context' ? ' ' : marker}</span>
-                  <span className="diff-text">{line.slice(1)}</span>
+                  <span className="diff-text">{line}</span>
                 </div>
               )
             })}
           </div>
         )
       })}
+      </div>
     </div>
   )
 }

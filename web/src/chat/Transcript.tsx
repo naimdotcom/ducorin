@@ -55,7 +55,7 @@ function Entry({ item, result }: { item: TranscriptItem; result?: TranscriptItem
     case 'user':
       return <UserMessage item={item} />
     case 'assistant':
-      return <Markdown text={item.text ?? ''} />
+      return <div className="assistant-message"><Markdown text={item.text ?? ''} /></div>
     case 'thinking': {
       const seconds = item.durationMs ? `${Math.max(1, Math.round(item.durationMs / 1000))}s` : ''
       if (!item.text) return <div className="thinking muted">Thought {seconds && `for ${seconds}`}</div>
@@ -96,12 +96,15 @@ function UserMessage({ item }: { item: TranscriptItem }) {
   const commandArgs = chips.find((chip) => chip.tag === 'command-args')?.text
   const otherChips = commandName ? chips.filter((chip) => !commandTags.has(chip.tag)) : chips
   const command = commandName ? `${commandName.startsWith('/') ? '' : '/'}${commandName} ${commandArgs ?? ''}`.trim() : ''
+  const selectedLines = otherChips.find((chip) => chip.tag === 'ide_selection')
+  const contextChips = selectedLines ? otherChips.filter((chip) => chip !== selectedLines) : otherChips
 
   return (
-    <div className="user-message">
-      {otherChips.length > 0 && (
+    <div className="user-entry">
+      {selectedLines && <div className="selected-lines-chip">{selectedLines.text}</div>}
+      {contextChips.length > 0 && (
         <div className="chips">
-          {otherChips.map((chip, index) => (
+          {contextChips.map((chip, index) => (
             <details key={index} className="chip">
               <summary>{chipLabels[chip.tag] ?? chip.tag}</summary>
               <pre>{chip.text}</pre>
@@ -110,7 +113,7 @@ function UserMessage({ item }: { item: TranscriptItem }) {
         </div>
       )}
       {command && <code className="user-command">{command}</code>}
-      {item.text && <div className="user-text">{item.text}</div>}
+      {item.text && <div className="user-message"><div className="user-text">{item.text}</div></div>}
     </div>
   )
 }
