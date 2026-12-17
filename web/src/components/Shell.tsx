@@ -192,19 +192,19 @@ function WorkspaceNav({ onClose, closeButtonRef }: { onClose?: () => void; close
 
       <nav className="sidebar-nav" aria-label="Primary">
         <Link className={`sidebar-nav-link${location === '/' ? ' is-active' : ''}`} href="/">
-          <FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />
+          <FolderOpen size={20} strokeWidth={1.8} aria-hidden="true" />
           <span>Projects</span>
         </Link>
         <Link className={`sidebar-nav-link${location === '/search' ? ' is-active' : ''}`} href="/search">
-          <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+          <Search size={20} strokeWidth={1.8} aria-hidden="true" />
           <span>Search</span>
         </Link>
         <Link className={`sidebar-nav-link${location === '/usage' ? ' is-active' : ''}`} href="/usage">
-          <BarChart3 size={16} strokeWidth={1.75} aria-hidden="true" />
+          <BarChart3 size={20} strokeWidth={1.8} aria-hidden="true" />
           <span>Usage</span>
         </Link>
         <Link className={`sidebar-nav-link${location === '/settings' ? ' is-active' : ''}`} href="/settings">
-          <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
+          <Settings size={20} strokeWidth={1.8} aria-hidden="true" />
           <span>Settings</span>
         </Link>
       </nav>
@@ -259,9 +259,9 @@ function ProjectGroup({
           title={project.path || project.name}
         >
           {expanded ? (
-            <ChevronDown size={14} strokeWidth={2} className="sidebar-group-chevron" aria-hidden="true" />
+            <ChevronDown size={16} strokeWidth={1.8} className="sidebar-group-chevron" aria-hidden="true" />
           ) : (
-            <ChevronRight size={14} strokeWidth={2} className="sidebar-group-chevron" aria-hidden="true" />
+            <ChevronRight size={16} strokeWidth={1.8} className="sidebar-group-chevron" aria-hidden="true" />
           )}
           <StatusDot status={projectStatus(attentionSessions, project.id)} />
           <span className="truncate">{project.name}</span>

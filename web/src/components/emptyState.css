@@ -3,28 +3,30 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 36px 20px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 14px;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
   background: var(--surface);
   text-align: center;
 }
 
 .empty-state-compact {
-  padding: 24px 16px;
+  padding: 18px 16px;
   margin: 4px 10px;
 }
 
 .empty-state-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--tool-background);
-  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--muted);
+}
+
+.empty-state-icon svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 1.5;
 }
 
 .empty-state-text {
@@ -32,14 +34,29 @@
   max-width: 34ch;
   color: var(--muted);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .empty-state-action {
-  margin-top: 2px;
+  margin-top: 6px;
 }
 
 .empty-state-action .primary-button,
 .empty-state-action .secondary-button {
+  height: 46px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 23px;
+  background: var(--strong);
+  color: var(--background);
+  font-size: 15px;
+  font-weight: 650;
   text-decoration: none;
+}
+
+.empty-state-action .primary-button:hover:not(:disabled),
+.empty-state-action .secondary-button:hover:not(:disabled) {
+  background: var(--strong);
+  opacity: 0.9;
 }

@@ -1,5 +1,7 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
   background: var(--background);
   color: var(--foreground);
 }
@@ -43,7 +45,7 @@ body {
 
 .phone-url {
   margin: 0 0 8px;
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
 }
 
 .hint {
@@ -93,7 +95,7 @@ body {
 .code-input {
   text-align: center;
   letter-spacing: 0.4em;
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
 }
 
 .auth-form button[type='submit'] {
@@ -147,21 +149,20 @@ body {
   flex-shrink: 0;
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface);
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
   color: var(--foreground);
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
 .icon-button:hover {
   background: var(--hover);
-  border-color: var(--border-strong);
 }
 
 .icon-button:active {
@@ -267,15 +268,31 @@ body {
 .page-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin-bottom: 16px;
+  gap: 2px;
+  height: calc(60px + env(safe-area-inset-top));
+  box-sizing: border-box;
+  margin: calc(-16px - env(safe-area-inset-top)) calc(-16px - env(safe-area-inset-right)) 14px
+    calc(-16px - env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) calc(6px + env(safe-area-inset-right)) 0
+    calc(6px + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
 }
 
 .page-header h1 {
   flex: 1;
   min-width: 0;
   margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.page-header h1:first-child {
+  padding-left: 10px;
 }
 
 .page-subtitle {
@@ -365,7 +382,7 @@ body {
 }
 
 code {
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   font-size: 0.92em;
 }
 
@@ -402,11 +419,11 @@ code {
   cursor: default;
 }
 
-/* Session status: orange like Claude Code's working spinner, blue-violet like its permission prompts. */
+/* Session status: working blue and needs-you orange with halo. */
 .status-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
   margin-right: 8px;
   border-radius: 50%;
   vertical-align: middle;
@@ -414,13 +431,13 @@ code {
 }
 
 .status-working {
-  background: var(--accent);
+  background: var(--link);
   animation: status-pulse 1.4s ease-in-out infinite;
 }
 
 .status-needs_you {
   background: var(--permission);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--permission) 30%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--permission) 25%, transparent);
 }
 
 .status-ok {
@@ -477,7 +494,7 @@ code {
 }
 
 .permission-heading strong {
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   color: var(--permission);
 }
 
@@ -494,7 +511,7 @@ code {
   border-radius: 4px;
   background: var(--code-background);
   color: var(--foreground);
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -746,7 +763,7 @@ code {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--code-background);
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   font-size: 12px;
 }
 

@@ -14,7 +14,7 @@ export default function DrawerButton() {
       aria-label="Open navigation"
       title="Open navigation"
     >
-      <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
+      <Menu size={22} strokeWidth={1.8} aria-hidden="true" />
     </button>
   )
 }

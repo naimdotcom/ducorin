@@ -5,11 +5,11 @@ export function ListSkeleton({ count = 4 }: { count?: number }) {
     <div className="skeleton-list" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="skeleton-row">
+          <div className="skeleton skeleton-dot" />
           <div className="skeleton-row-main">
             <div className="skeleton skeleton-title" />
             <div className="skeleton skeleton-subtitle" />
           </div>
-          <div className="skeleton skeleton-meta" />
         </div>
       ))}
     </div>
