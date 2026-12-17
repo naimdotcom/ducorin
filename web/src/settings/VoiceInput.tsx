@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiPost, errorMessage, useApi } from '../api'
 import {
@@ -19,6 +20,7 @@ export default function VoiceInput() {
   const [storedChoice, setStoredChoice] = useState<VoiceEngineChoice | null>(getStoredVoiceEngine)
   const [installing, setInstalling] = useState(false)
   const [installError, setInstallError] = useState<string>()
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   const installed = speech.data?.installed ?? false
   const activeEngine = resolveVoiceEngine(speech.data)
@@ -49,6 +51,7 @@ export default function VoiceInput() {
         const saved = await cacheWhistleFiles(status.version).catch(() => false)
         setCachedOnPhone(saved)
       }
+      selectEngine('whistle')
     } catch (caught) {
       setInstallError(errorMessage(caught))
     } finally {
@@ -56,75 +59,110 @@ export default function VoiceInput() {
     }
   }
 
+  const onWhistleToggle = () => {
+    if (!installed) {
+      void downloadWhistle()
+      return
+    }
+    if (!whistleSelectable) return
+    selectEngine(selectedEngine === 'whistle' ? 'browser' : 'whistle')
+  }
+
+  const whistleSubtitle = !whistleSupported
+    ? 'Requires HTTPS or localhost'
+    : !installed
+      ? installing
+        ? 'Downloading Whistle (18 MB)…'
+        : 'Whistle · not installed'
+      : cachedOnPhone
+        ? 'Whistle · saved on this phone'
+        : 'Whistle · ready on this device'
+
   return (
-    <section className="card">
-      <h2>Voice input</h2>
+    <section className="settings-card">
+      <button
+        type="button"
+        className="settings-row settings-row-button"
+        aria-expanded={pickerOpen}
+        onClick={() => setPickerOpen((open) => !open)}
+      >
+        <div className="settings-row-main">
+          <div className="settings-row-title">Voice dictation</div>
+          <div className="settings-row-sub">
+            {selectedEngine === 'whistle' ? 'Whistle (on this device)' : 'Browser speech'}
+          </div>
+        </div>
+        {pickerOpen ? (
+          <ChevronDown size={18} strokeWidth={1.8} className="settings-row-chevron" aria-hidden="true" />
+        ) : (
+          <ChevronRight size={18} strokeWidth={1.8} className="settings-row-chevron" aria-hidden="true" />
+        )}
+      </button>
 
-      <div className="voice-options" role="radiogroup" aria-label="Voice input engine">
-        <label
-          className={`voice-option${selectedEngine === 'browser' ? ' voice-option-selected' : ''}${
-            !browserSpeechSupported ? ' voice-option-disabled' : ''
-          }`}
-        >
-          <input
-            type="radio"
-            name="voice-engine"
-            value="browser"
-            checked={selectedEngine === 'browser'}
-            disabled={!browserSpeechSupported}
-            onChange={() => selectEngine('browser')}
-          />
-          <span className="voice-option-detail">
-            <span className="voice-option-name">Browser</span>
-            {!browserSpeechSupported && <span className="voice-option-note">Not supported in this browser</span>}
-          </span>
-        </label>
-
-        <label
-          className={`voice-option${selectedEngine === 'whistle' ? ' voice-option-selected' : ''}${
-            !whistleSelectable ? ' voice-option-disabled' : ''
-          }`}
-        >
-          <input
-            type="radio"
-            name="voice-engine"
-            value="whistle"
-            checked={selectedEngine === 'whistle'}
-            disabled={!whistleSelectable}
-            onChange={() => selectEngine('whistle')}
-          />
-          <span className="voice-option-detail">
-            <span className="voice-option-name">Whistle (on this device)</span>
-            {!whistleSupported ? (
-              <span className="voice-option-note">Requires HTTPS or localhost with WebAssembly and microphone access</span>
-            ) : !installed ? (
-              <span className="voice-option-note">Download Whistle below to use it</span>
-            ) : (
+      {pickerOpen && (
+        <div className="voice-picker-panel" role="radiogroup" aria-label="Voice input engine">
+          <label
+            className={`voice-option${selectedEngine === 'browser' ? ' voice-option-selected' : ''}${
+              !browserSpeechSupported ? ' voice-option-disabled' : ''
+            }`}
+          >
+            <input
+              type="radio"
+              name="voice-engine"
+              value="browser"
+              checked={selectedEngine === 'browser'}
+              disabled={!browserSpeechSupported}
+              onChange={() => selectEngine('browser')}
+            />
+            <span className="voice-option-detail">
+              <span className="voice-option-name">Browser speech</span>
+              {!browserSpeechSupported && <span className="voice-option-note">Not supported in this browser</span>}
+            </span>
+          </label>
+          <label
+            className={`voice-option${selectedEngine === 'whistle' ? ' voice-option-selected' : ''}${
+              !whistleSelectable ? ' voice-option-disabled' : ''
+            }`}
+          >
+            <input
+              type="radio"
+              name="voice-engine"
+              value="whistle"
+              checked={selectedEngine === 'whistle'}
+              disabled={!whistleSelectable}
+              onChange={() => selectEngine('whistle')}
+            />
+            <span className="voice-option-detail">
+              <span className="voice-option-name">Whistle (on this device)</span>
               <span className="voice-option-note">
-                {cachedOnPhone ? 'Saved on this phone' : 'Will be saved on this phone the first time you use it'}
+                English, German, French, Spanish, Italian, Dutch, Polish
               </span>
-            )}
-          </span>
-        </label>
-      </div>
-
-      {speech.data && !installed && (
-        <div className="voice-actions">
-          <button type="button" className="secondary-button" onClick={downloadWhistle} disabled={installing}>
-            {installing ? 'Downloading Whistle…' : 'Download Whistle (18 MB)'}
-          </button>
+            </span>
+          </label>
         </div>
       )}
 
-      {(installError || speech.error) && <p className="form-error">{installError ?? speech.error?.message}</p>}
-
-      <div className="voice-info">
-        <p className="hint">
-          Audio is transcribed on this device and is not sent anywhere. Whistle covers English, German, French, Spanish,
-          Italian, Dutch, and Polish; for other languages, use Browser.
-        </p>
-        <p className="hint">Whistle by Cactus Compute (Apache-2.0). Saved on this device only.</p>
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-title">On-device model</div>
+          <div className="settings-row-sub">{whistleSubtitle}</div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={selectedEngine === 'whistle' && whistleSelectable}
+          aria-label="Use on-device Whistle model"
+          className={`settings-switch${selectedEngine === 'whistle' && whistleSelectable ? ' is-on' : ''}`}
+          disabled={installing || (installed && !whistleSelectable)}
+          onClick={onWhistleToggle}
+        >
+          <span className="settings-switch-thumb" />
+        </button>
       </div>
+
+      {(installError || speech.error) && (
+        <p className="form-error settings-row-message">{installError ?? speech.error?.message}</p>
+      )}
     </section>
   )
 }

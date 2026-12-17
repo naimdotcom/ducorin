@@ -116,14 +116,14 @@ export default function Diagnostics() {
           <ul className="diagnostics-checks">
             {diagnostics.data.checks.map((check) => (
               <li key={check.id} className="diagnostics-check">
-                <div className="diagnostics-check-head">
-                  <strong>{check.label}</strong>
-                  <span className={`diagnostics-badge diagnostics-badge-${check.status}`}>
-                    {statusLabels[check.status]}
-                  </span>
+                <div className="diagnostics-check-main">
+                  <div className="diagnostics-check-title">{check.label}</div>
+                  <p className="diagnostics-detail">{check.detail}</p>
+                  {check.fixHint && <p className="diagnostics-hint">{check.fixHint}</p>}
                 </div>
-                <p className="diagnostics-detail">{check.detail}</p>
-                {check.fixHint && <p className="diagnostics-hint">{check.fixHint}</p>}
+                <span className={`diagnostics-badge diagnostics-badge-${check.status}`}>
+                  {statusLabels[check.status]}
+                </span>
               </li>
             ))}
           </ul>
