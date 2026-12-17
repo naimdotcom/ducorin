@@ -1,10 +1,9 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useApi } from '../api'
 import Sheet from '../chat/Sheet'
 import { formatDate } from '../format'
 import type { GitCommitDetail } from '../types'
-import { splitFilePath, statusBadges } from './gitHelpers'
+import { statusLabels } from './gitHelpers'
 
 type Props = {
   projectId: string
@@ -32,10 +31,9 @@ export default function CommitDetailSheet({ projectId, repoName, commitHash, onC
           <>
             <div className="changes-commit-detail-head">
               <h3 className="changes-commit-detail-subject">{commit.subject}</h3>
-              <p className="hint changes-commit-detail-meta">
-                {commit.author} · {formatDate(commit.date)}
+              <p className="changes-commit-detail-meta">
+                <span className="changes-mono">{commit.hash.slice(0, 7)}</span> · {commit.author} · {formatDate(commit.date)}
               </p>
-              <p className="changes-mono changes-commit-detail-hash">{commit.hash}</p>
               {commit.parents.length > 0 && (
                 <p className="hint changes-commit-detail-parents">
                   Parents:{' '}
@@ -47,15 +45,15 @@ export default function CommitDetailSheet({ projectId, repoName, commitHash, onC
             {commit.body.trim() && <pre className="changes-commit-detail-body">{commit.body.trim()}</pre>}
 
             <div className="changes-branch-section">
-              <h4 className="changes-sheet-heading">Changed files ({commit.files.length})</h4>
+              <h4 className="changes-sheet-heading">
+                {commit.files.length} {commit.files.length === 1 ? 'file' : 'files'} changed
+              </h4>
               {commit.files.length === 0 ? (
                 <p className="hint changes-sheet-note">No changed files in this commit.</p>
               ) : (
                 <ul className="changes-commit-detail-files">
                   {commit.files.map((file) => {
                     const isOpen = expandedFile === file.path
-                    const badge = statusBadges[file.status] ?? '?'
-                    const { fileName, folder } = splitFilePath(file.path)
                     return (
                       <li key={file.path} className="changes-commit-detail-file">
                         <button
@@ -65,31 +63,24 @@ export default function CommitDetailSheet({ projectId, repoName, commitHash, onC
                           aria-label={`Toggle stats for ${file.path}`}
                           onClick={() => setExpandedFile((current) => (current === file.path ? null : file.path))}
                         >
-                          <span className={`changes-status-badge changes-status-${file.status}`} title={file.status}>
-                            {badge}
-                          </span>
-                          <span className="changes-file-main">
-                            <span className="changes-file-name">{fileName}</span>
-                            {folder && <span className="changes-file-folder">{folder}</span>}
-                          </span>
-                          <span className="changes-chevron" aria-hidden="true">
-                            {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                          <span className="changes-commit-detail-file-path truncate">{file.path}</span>
+                          <span className="changes-file-stats">
+                            {file.binary ? (
+                              <span className="hint">binary</span>
+                            ) : file.status === 'added' ? (
+                              <span className="added-count">+{file.added} new</span>
+                            ) : (
+                              <>
+                                <span className="added-count">+{file.added}</span>{' '}
+                                <span className="removed-count">−{file.removed}</span>
+                              </>
+                            )}
                           </span>
                         </button>
                         {isOpen && (
                           <div className="changes-commit-file-stats">
                             <span className="changes-mono changes-commit-file-path">{file.path}</span>
-                            <div className="changes-commit-file-numbers">
-                              <span className="hint">{file.status}</span>
-                              {file.binary ? (
-                                <span className="hint">binary</span>
-                              ) : (
-                                <span className="changes-file-stats">
-                                  <span className="added-count">+{file.added}</span>
-                                  <span className="removed-count">-{file.removed}</span>
-                                </span>
-                              )}
-                            </div>
+                            <span className="hint">{statusLabels[file.status] ?? file.status}</span>
                           </div>
                         )}
                       </li>

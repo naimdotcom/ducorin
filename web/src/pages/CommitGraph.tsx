@@ -30,8 +30,8 @@ type GraphRow = {
 const MAX_GRAPH_WIDTH = 132
 const LANE_WIDTH = 14
 const PADDING_X = 9
-const NODE_Y = 20
-const CURVE_END_Y = 44
+const NODE_Y = 22
+const CURVE_END_Y = 48
 
 function laneX(lane: number, spacing: number): number {
   return PADDING_X + lane * spacing
@@ -173,12 +173,12 @@ export default function CommitGraph({ projectId, repoName, reloadTick }: Props) 
         type="button"
         className="changes-graph-toggle"
         aria-expanded={expanded}
-        aria-label={`Toggle commit graph${countLabel ? ` (${countLabel})` : ''}`}
+        aria-label={`Toggle commit history${countLabel ? ` (${countLabel})` : ''}`}
         onClick={() => setExpanded((value) => !value)}
       >
         <span className="changes-graph-title">
-          <GitCommitHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
-          <span>Graph</span>
+          <GitCommitHorizontal size={16} strokeWidth={1.8} aria-hidden="true" />
+          <span>History</span>
           {countLabel && <span className="changes-section-count">{countLabel}</span>}
         </span>
         <span className="changes-chevron" aria-hidden="true">
@@ -200,7 +200,7 @@ export default function CommitGraph({ projectId, repoName, reloadTick }: Props) 
                 const { commit } = row
                 const nodeX = laneX(row.lane, laneSpacing)
                 const nodeColor = laneColor(row.lane)
-                const dotRadius = laneCount > 8 ? (row.isHead ? 3 : 3.5) : row.isHead ? 3.5 : 4
+                const dotRadius = laneCount > 8 ? (row.isHead ? 4 : 4.5) : row.isHead ? 5 : 5.5
                 return (
                   <li key={commit.hash} className="changes-graph-item">
                     <button
@@ -307,22 +307,20 @@ export default function CommitGraph({ projectId, repoName, reloadTick }: Props) 
                       </svg>
 
                       <div className="changes-graph-content">
-                        {commit.refs.length > 0 && (
-                          <div className="changes-graph-refs">
-                            {commit.refs.map((ref) => (
-                              <span key={`${ref.kind}:${ref.name}`} className={refChipClass(ref.kind)}>
-                                {ref.name}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        <span className="changes-graph-subject">{commit.subject}</span>
+                        <div className="changes-graph-headline">
+                          <span className="changes-graph-subject">{commit.subject}</span>
+                          {commit.refs.map((ref) => (
+                            <span key={`${ref.kind}:${ref.name}`} className={refChipClass(ref.kind)}>
+                              {ref.name}
+                            </span>
+                          ))}
+                        </div>
                         <span className="changes-graph-meta">
-                          <span className="changes-mono">{commit.shortHash}</span>
-                          <span aria-hidden="true">·</span>
                           <span className="changes-graph-meta-author">{commit.author}</span>
                           <span aria-hidden="true">·</span>
                           <span>{formatAgo(commit.date)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="changes-mono">{commit.shortHash}</span>
                         </span>
                       </div>
                     </button>

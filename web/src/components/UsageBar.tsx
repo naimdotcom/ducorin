@@ -3,6 +3,7 @@ import { useApi } from '../api'
 import { useLiveChanges } from '../live'
 import type { UsageReport } from '../types'
 import { formatResetTime, formatUSD, weeklyPace } from '../usageFormat'
+import '../pages/usage.css'
 
 type Props = {
   compact?: boolean
@@ -60,14 +61,10 @@ export default function UsageBar({ compact = false, report: externalReport, link
   }
 
   const content = (
-    <section className="card usage-card">
-      <div className="usage-card-header">
-        <strong>{available ? 'Plan limits' : 'Usage'}</strong>
-        <span className="hint">Today {formatUSD(report.today.costUsd)} (API-price estimate)</span>
-      </div>
+    <section className="usage-limits-card" aria-label={available ? 'Plan limits' : 'Usage'}>
       {available && (fiveHour || sevenDay) ? (
-        <div className="usage-windows">
-          {fiveHour && <WindowRow label="5-hour" utilization={fiveHour.utilization} resetsAt={fiveHour.resets_at} />}
+        <>
+          {fiveHour && <WindowRow label="5-hour window" utilization={fiveHour.utilization} resetsAt={fiveHour.resets_at} />}
           {sevenDay && (
             <WindowRow
               label="Weekly"
@@ -78,9 +75,9 @@ export default function UsageBar({ compact = false, report: externalReport, link
               paceLabel={pace?.label}
             />
           )}
-        </div>
+        </>
       ) : (
-        <p className="hint usage-unavailable">Plan limits unavailable (not on a subscription). Showing cost only.</p>
+        <p className="hint usage-unavailable">Plan limits unavailable (not on a subscription). Today {formatUSD(report.today.costUsd)}.</p>
       )}
     </section>
   )
@@ -109,22 +106,27 @@ function WindowRow({
   paceLabel?: string
 }) {
   const used = Math.min(100, Math.max(0, Math.round(utilization)))
-  const left = Math.max(0, 100 - used)
   const reset = formatResetTime(resetsAt)
 
   return (
-    <div className="usage-window">
-      <div className="usage-window-top">
+    <div className="usage-limit-item">
+      <div className="usage-limit-top">
         <span>{label}</span>
-        <span className="usage-window-stats">
-          {used}% used · {left}% left{reset ? ` · resets in ${reset}` : ''}
-        </span>
+        <span>{used}%</span>
       </div>
-      <div className="usage-bar-track">
-        <div className={`usage-bar-fill ${over ? 'is-over' : ''}`} style={{ width: `${used}%` }} />
-        {pacePercent !== undefined && <div className="usage-pace-marker" style={{ left: `${pacePercent}%` }} title={`Even pace: ${Math.round(pacePercent)}%`} />}
+      <div className="usage-limit-track">
+        <div className={`usage-limit-fill${over ? ' is-over' : ''}`} style={{ width: `${used}%` }} />
+        {pacePercent !== undefined && (
+          <div className="usage-pace-marker" style={{ left: `${pacePercent}%` }} title={`Even pace: ${Math.round(pacePercent)}%`} />
+        )}
       </div>
-      {paceLabel && <div className={`usage-pace-text ${over ? 'usage-over-text' : 'hint'}`}>{paceLabel}</div>}
+      {(reset || paceLabel) && (
+        <div className={`usage-limit-sub${over ? ' is-over' : ''}`}>
+          {reset ? `Resets in ${reset}` : ''}
+          {reset && paceLabel ? ' · ' : ''}
+          {paceLabel ?? ''}
+        </div>
+      )}
     </div>
   )
 }
