@@ -27,6 +27,16 @@ export const statusBadges: Record<string, string> = {
   conflicted: '!',
 }
 
+export const statusLabels: Record<string, string> = {
+  modified: 'Modified',
+  added: 'Added',
+  deleted: 'Deleted',
+  renamed: 'Renamed',
+  copied: 'Copied',
+  untracked: 'Untracked',
+  conflicted: 'Conflicted',
+}
+
 export function splitFilePath(path: string): { fileName: string; folder: string } {
   const slash = path.lastIndexOf('/')
   if (slash < 0) return { fileName: path, folder: '' }

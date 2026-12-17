@@ -1,4 +1,4 @@
-import { Check, GitBranch, Loader2, Plus, Search } from 'lucide-react'
+import { GitBranch, Loader2, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorMessage, useApi } from '../api'
 import Sheet from '../chat/Sheet'
@@ -60,10 +60,10 @@ export default function BranchSheet({ projectId, repoName, reloadTick, onClose, 
   }
 
   return (
-    <Sheet title="Switch branch" onClose={() => !busy && onClose()}>
+    <Sheet title="Branches" onClose={() => !busy && onClose()}>
       <div className="changes-sheet-stack">
         <div className="changes-search-wrap">
-          <Search size={16} strokeWidth={1.75} className="changes-search-icon" aria-hidden="true" />
+          <Search size={18} strokeWidth={1.8} className="changes-search-icon" aria-hidden="true" />
           <input
             type="search"
             className="changes-search-input"
@@ -83,7 +83,7 @@ export default function BranchSheet({ projectId, repoName, reloadTick, onClose, 
             disabled={busy}
             aria-label="Create new branch"
           >
-            <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
+            <Plus size={18} strokeWidth={1.8} aria-hidden="true" />
             <span className="sheet-option-text">
               <span className="sheet-option-label">Create new branch</span>
               {query.trim() && <span className="sheet-option-description">Named “{query.trim()}”</span>}
@@ -146,44 +146,36 @@ export default function BranchSheet({ projectId, repoName, reloadTick, onClose, 
             )}
 
             <div className="changes-branch-section">
-              <h3 className="changes-sheet-heading">Local</h3>
               {localBranches.length === 0 ? (
                 <p className="hint changes-sheet-note">No matching local branches.</p>
               ) : (
                 localBranches.map((branch) => {
                   const isBusy = busyBranch === branch.name
                   const syncSummary = [
-                    branch.behind > 0 ? `↓${branch.behind}` : '',
-                    branch.ahead > 0 ? `↑${branch.ahead}` : '',
+                    branch.behind > 0 ? `${branch.behind} behind` : '',
+                    branch.ahead > 0 ? `${branch.ahead} ahead` : '',
                   ]
                     .filter(Boolean)
-                    .join(' ')
-                  const description = [
-                    syncSummary,
-                    branch.subject,
-                    branch.date ? formatAgo(branch.date) : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
+                    .join(', ')
+                  const rightMeta = syncSummary || (branch.date ? formatAgo(branch.date) : '')
 
                   return (
                     <button
                       key={branch.name}
                       type="button"
-                      className={`sheet-option${branch.current ? ' sheet-option-selected' : ''}`}
+                      className="changes-branch-row"
                       onClick={() => void checkoutBranch(branch.name)}
                       disabled={busy || branch.current}
                       aria-label={`Switch to local branch ${branch.name}${branch.current ? ' (current)' : ''}`}
                     >
-                      <GitBranch size={16} strokeWidth={1.75} className="changes-branch-icon" aria-hidden="true" />
-                      <span className="sheet-option-text">
-                        <span className="sheet-option-label changes-mono">{branch.name}</span>
-                        {description && <span className="sheet-option-description">{description}</span>}
-                      </span>
+                      <GitBranch size={18} strokeWidth={1.8} className="changes-branch-icon" aria-hidden="true" />
+                      <span className="changes-branch-name truncate">{branch.name}</span>
                       {isBusy ? (
                         <Loader2 size={16} className="changes-spin" aria-hidden="true" />
+                      ) : branch.current ? (
+                        <span className="changes-branch-current">current</span>
                       ) : (
-                        branch.current && <Check size={16} className="sheet-option-check" aria-hidden="true" />
+                        rightMeta && <span className="changes-branch-meta">{rightMeta}</span>
                       )}
                     </button>
                   )
@@ -200,15 +192,13 @@ export default function BranchSheet({ projectId, repoName, reloadTick, onClose, 
                     <button
                       key={branch.name}
                       type="button"
-                      className="sheet-option"
+                      className="changes-branch-row"
                       onClick={() => void checkoutBranch(branch.name)}
                       disabled={busy}
                       aria-label={`Track remote branch ${branch.name}`}
                     >
-                      <GitBranch size={16} strokeWidth={1.75} className="changes-branch-icon" aria-hidden="true" />
-                      <span className="sheet-option-text">
-                        <span className="sheet-option-label changes-mono">{branch.name}</span>
-                      </span>
+                      <GitBranch size={18} strokeWidth={1.8} className="changes-branch-icon" aria-hidden="true" />
+                      <span className="changes-branch-name truncate">{branch.name}</span>
                       {isBusy && <Loader2 size={16} className="changes-spin" aria-hidden="true" />}
                     </button>
                   )

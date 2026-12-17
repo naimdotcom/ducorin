@@ -1,0 +1,244 @@
+.usage-page-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.usage-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--tool-background);
+  border-radius: 13px;
+}
+
+.usage-segment {
+  flex: 1;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.usage-segment.is-active {
+  background: var(--surface);
+  color: var(--strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.usage-hero-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.usage-hero-label {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.usage-hero-value {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--strong);
+  margin: 2px 0;
+}
+
+.usage-hero-sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+.usage-hero-note {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.usage-bars-7d {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 130px;
+}
+
+.usage-bar-col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.usage-bar-rect {
+  width: 100%;
+  border-radius: 6px;
+  background: var(--border);
+  min-height: 4px;
+}
+
+.usage-bar-rect.is-today {
+  background: var(--strong);
+}
+
+.usage-bar-day {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.usage-bars-30d {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 110px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.usage-bar-30d {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--border);
+}
+
+.usage-bar-30d.has-cost {
+  background: var(--strong);
+}
+
+.usage-chart-axis-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.usage-section-label {
+  padding: 6px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.usage-group-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.usage-group-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.usage-group-row:last-child {
+  border-bottom: none;
+}
+
+.usage-group-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.usage-group-title {
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--strong);
+}
+
+.usage-group-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.usage-group-value {
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-empty-note {
+  padding: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* UsageBar redesign */
+.usage-limits-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.usage-limit-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.usage-limit-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--strong);
+  margin-bottom: 8px;
+}
+
+.usage-limit-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--tool-background);
+  overflow: visible;
+}
+
+.usage-limit-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--strong);
+}
+
+.usage-limit-fill.is-over {
+  background: var(--warning);
+}
+
+.usage-limit-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.usage-limit-sub.is-over {
+  color: var(--warning);
+  font-weight: 500;
+}
