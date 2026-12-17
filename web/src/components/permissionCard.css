@@ -5,3 +5,116 @@
 .permission-diff .diff {
   max-height: 220px;
 }
+
+.plan-preview {
+  position: relative;
+  max-height: 220px;
+  overflow: hidden;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code-background);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.plan-preview-fade {
+  position: absolute;
+  inset: auto 0 0;
+  height: 48px;
+  background: linear-gradient(to bottom, transparent, var(--code-background));
+  pointer-events: none;
+}
+
+.plan-read-button {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.plan-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.plan-changes-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.plan-changes textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--input-background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.plan-full {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 8px 8px;
+}
+
+.plan-full-markdown {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.plan-full-markdown .markdown h1 {
+  font-size: 18px;
+  margin: 16px 0 8px;
+}
+
+.plan-full-markdown .markdown h2 {
+  font-size: 16px;
+  margin: 14px 0 6px;
+}
+
+.plan-full-markdown .markdown h3,
+.plan-full-markdown .markdown h4 {
+  font-size: 15px;
+  margin: 12px 0 6px;
+}
+
+.plan-full-markdown .markdown p,
+.plan-full-markdown .markdown ul,
+.plan-full-markdown .markdown ol {
+  margin: 0 0 10px;
+}
+
+.plan-full-markdown .markdown ul,
+.plan-full-markdown .markdown ol {
+  padding-left: 20px;
+}
+
+.plan-full-markdown .markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.plan-full-markdown .markdown th,
+.plan-full-markdown .markdown td {
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+}
+
+.plan-full .plan-changes {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}

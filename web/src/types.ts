@@ -188,3 +188,107 @@ export type UsageReport = {
   models: ModelUsage[]
   projects: ProjectUsage[]
 }
+
+export type GitFileStatus = {
+  path: string
+  oldPath?: string
+  status: string
+  staged: boolean
+  unstaged: boolean
+  added: number
+  removed: number
+  binary?: boolean
+}
+
+export type GitRepoStatus = {
+  name: string
+  branch: string
+  ahead: number
+  behind: number
+  upstream: string
+  hasRemote: boolean
+  stashCount: number
+  files: GitFileStatus[]
+}
+
+export type GitStatus = {
+  repos: GitRepoStatus[]
+}
+
+export type GitFileDiff = {
+  path: string
+  status: string
+  hunks?: Hunk[]
+  summary?: string
+  binary?: boolean
+  tooLarge?: boolean
+  added: number
+  removed: number
+}
+
+export type GitOutputResult = {
+  output: string
+}
+
+export type GitMessageResult = {
+  message: string
+}
+
+export type GitBranch = {
+  name: string
+  current: boolean
+  upstream: string
+  ahead: number
+  behind: number
+  subject: string
+  date: string
+}
+
+export type GitRemoteBranch = {
+  name: string
+}
+
+export type GitBranchesResponse = {
+  current: string
+  detached: boolean
+  local: GitBranch[]
+  remote: GitRemoteBranch[]
+}
+
+export type GitRef = {
+  name: string
+  kind: 'head' | 'branch' | 'remote' | 'tag'
+}
+
+export type GitCommit = {
+  hash: string
+  shortHash: string
+  parents: string[]
+  refs: GitRef[]
+  author: string
+  date: string
+  subject: string
+}
+
+export type GitLogResponse = {
+  commits: GitCommit[]
+  hasMore: boolean
+}
+
+export type GitCommitFile = {
+  path: string
+  status: string
+  added: number
+  removed: number
+  binary?: boolean
+}
+
+export type GitCommitDetail = {
+  hash: string
+  subject: string
+  body: string
+  author: string
+  date: string
+  parents: string[]
+  files: GitCommitFile[]
+}

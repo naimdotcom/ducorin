@@ -237,25 +237,32 @@ func newDemoGit() *demoGit {
 		repos: map[string][]git.RepoStatus{
 			weatherProjectID: {
 				{
-					Name:   ".",
-					Branch: "main",
-					Ahead:  1,
+					Name:       ".",
+					Branch:     "main",
+					Upstream:   "origin/main",
+					HasRemote:  true,
+					StashCount: 1,
+					Ahead:      1,
 					Files: []git.FileStatus{
 						{Path: "src/components/Forecast.tsx", Status: "modified", Unstaged: true, Added: 7, Removed: 2},
 						{Path: "src/components/Forecast.test.tsx", Status: "untracked", Unstaged: true, Added: 24, Removed: 0},
 					},
 				},
 				{
-					Name:   "packages/weather-core",
-					Branch: "main",
-					Files:  []git.FileStatus{},
+					Name:      "packages/weather-core",
+					Branch:    "main",
+					Upstream:  "origin/main",
+					HasRemote: true,
+					Files:     []git.FileStatus{},
 				},
 			},
 			portfolioProjectID: {
 				{
-					Name:   ".",
-					Branch: "main",
-					Ahead:  1,
+					Name:      ".",
+					Branch:    "main",
+					Upstream:  "origin/main",
+					HasRemote: true,
+					Ahead:     1,
 					Files: []git.FileStatus{
 						{Path: "src/pages/Home.astro", Status: "modified", Staged: true, Added: 1, Removed: 1},
 					},
@@ -263,9 +270,11 @@ func newDemoGit() *demoGit {
 			},
 			cliProjectID: {
 				{
-					Name:   ".",
-					Branch: "main",
-					Ahead:  1,
+					Name:      ".",
+					Branch:    "main",
+					Upstream:  "origin/main",
+					HasRemote: true,
+					Ahead:     1,
 					Files: []git.FileStatus{
 						{Path: "cmd/status.go", Status: "modified", Unstaged: true, Added: 5, Removed: 1},
 					},
@@ -465,6 +474,300 @@ func (g *demoGit) SuggestMessage(_ context.Context, project, repoName string, fi
 		return git.CommitMessage{
 			Message: fmt.Sprintf("Update %d selected file(s)", len(files)),
 		}, nil
+	}
+}
+
+func (g *demoGit) findRepoLocked(project, repoName string) (*git.RepoStatus, bool) {
+	repos := g.repos[project]
+	for i := range repos {
+		if repos[i].Name == repoName {
+			return &repos[i], true
+		}
+	}
+	return nil, false
+}
+
+func (g *demoGit) Branches(project, repoName string) (git.BranchesResult, error) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.BranchesResult{}, git.ErrInvalidRepo
+	}
+	return git.BranchesResult{
+		Current: repo.Branch,
+		Local: []git.Branch{
+			{
+				Name:     "main",
+				Current:  repo.Branch == "main",
+				Upstream: "origin/main",
+				Ahead:    repo.Ahead,
+				Behind:   repo.Behind,
+				Subject:  "Merge pull request #14 from demo/forecast-grid",
+				Date:     "2026-12-16T18:20:00Z",
+			},
+			{
+				Name:     "feature/forecast-units",
+				Current:  repo.Branch == "feature/forecast-units",
+				Upstream: "origin/feature/forecast-units",
+				Subject:  "Add Celsius/Fahrenheit toggle to Forecast",
+				Date:     "2026-12-15T14:05:00Z",
+			},
+			{
+				Name:    "fix/mobile-scroll",
+				Current: repo.Branch == "fix/mobile-scroll",
+				Subject: "Preserve scroll position on diff refresh",
+				Date:    "2026-12-12T09:45:00Z",
+			},
+		},
+		Remote: []git.RemoteBranch{
+			{Name: "origin/main"},
+			{Name: "origin/feature/forecast-units"},
+		},
+	}, nil
+}
+
+func (g *demoGit) Checkout(project, repoName, branch string, create bool) (git.CommandResult, error) {
+	if branch == "" || strings.HasPrefix(branch, "-") {
+		return git.CommandResult{}, git.ErrInvalidBranch
+	}
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.CommandResult{}, git.ErrInvalidRepo
+	}
+	localName := strings.TrimPrefix(branch, "origin/")
+	repo.Branch = localName
+	if create {
+		repo.Upstream = ""
+		repo.Ahead = 0
+		repo.Behind = 0
+		return git.CommandResult{Output: fmt.Sprintf("Switched to a new branch '%s'", localName)}, nil
+	}
+	return git.CommandResult{Output: fmt.Sprintf("Switched to branch '%s'", localName)}, nil
+}
+
+func (g *demoGit) Sync(project, repoName, action string) (git.CommandResult, error) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.CommandResult{}, git.ErrInvalidRepo
+	}
+	switch action {
+	case "fetch":
+		return git.CommandResult{Output: "Fetching origin"}, nil
+	case "pull":
+		repo.Behind = 0
+		return git.CommandResult{Output: "Already up to date."}, nil
+	case "push":
+		repo.Ahead = 0
+		if repo.Upstream == "" {
+			repo.Upstream = "origin/" + repo.Branch
+		}
+		return git.CommandResult{Output: fmt.Sprintf("To origin\n   main -> %s", repo.Branch)}, nil
+	default:
+		return git.CommandResult{}, git.ErrInvalidAction
+	}
+}
+
+func demoCommits(branch string) []git.Commit {
+	return []git.Commit{
+		{
+			Hash:      "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+			ShortHash: "a1b2c3d",
+			Parents:   []string{"b2c3d4e5f60718293a4b5c6d7e8f901234567890", "c3d4e5f60718293a4b5c6d7e8f90123456789012"},
+			Refs: []git.CommitRef{
+				{Name: branch, Kind: "head"},
+				{Name: "origin/main", Kind: "remote"},
+			},
+			Author:  "Alex Rivera",
+			Date:    "2026-12-16T18:20:00Z",
+			Subject: "Merge pull request #14 from demo/forecast-grid",
+		},
+		{
+			Hash:      "c3d4e5f60718293a4b5c6d7e8f90123456789012",
+			ShortHash: "c3d4e5f",
+			Parents:   []string{"b2c3d4e5f60718293a4b5c6d7e8f901234567890"},
+			Refs: []git.CommitRef{
+				{Name: "feature/forecast-units", Kind: "branch"},
+			},
+			Author:  "Samira Chen",
+			Date:    "2026-12-15T14:05:00Z",
+			Subject: "Add Celsius/Fahrenheit toggle to Forecast",
+		},
+		{
+			Hash:      "b2c3d4e5f60718293a4b5c6d7e8f901234567890",
+			ShortHash: "b2c3d4e",
+			Parents:   []string{"d4e5f60718293a4b5c6d7e8f9012345678901234"},
+			Refs:      []git.CommitRef{{Name: "v1.2.0", Kind: "tag"}},
+			Author:    "Alex Rivera",
+			Date:      "2026-12-14T11:30:00Z",
+			Subject:   "Release v1.2.0",
+		},
+		{
+			Hash:      "d4e5f60718293a4b5c6d7e8f9012345678901234",
+			ShortHash: "d4e5f60",
+			Parents:   []string{},
+			Refs:      []git.CommitRef{},
+			Author:    "Alex Rivera",
+			Date:      "2026-12-10T09:00:00Z",
+			Subject:   "Initial commit",
+		},
+	}
+}
+
+func (g *demoGit) Log(project, repoName string, limit, skip int) (git.LogResult, error) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.LogResult{}, git.ErrInvalidRepo
+	}
+	if limit <= 0 {
+		limit = 50
+	} else if limit > 200 {
+		limit = 200
+	}
+	if skip < 0 {
+		skip = 0
+	}
+	all := demoCommits(repo.Branch)
+	if skip >= len(all) {
+		return git.LogResult{Commits: []git.Commit{}, HasMore: false}, nil
+	}
+	end := skip + limit
+	hasMore := false
+	if end < len(all) {
+		hasMore = true
+	} else {
+		end = len(all)
+	}
+	return git.LogResult{Commits: all[skip:end], HasMore: hasMore}, nil
+}
+
+func (g *demoGit) CommitDetail(project, repoName, hash string) (git.CommitDetail, error) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.CommitDetail{}, git.ErrInvalidRepo
+	}
+	if len(hash) < 7 {
+		return git.CommitDetail{}, git.ErrInvalidHash
+	}
+	for _, c := range demoCommits(repo.Branch) {
+		if strings.HasPrefix(c.Hash, hash) {
+			return git.CommitDetail{
+				Hash:    c.Hash,
+				Subject: c.Subject,
+				Body:    "Updated forecast layout and unit formatting.",
+				Author:  c.Author,
+				Date:    c.Date,
+				Parents: c.Parents,
+				Files: []git.CommitFile{
+					{Path: "src/components/Forecast.tsx", Status: "modified", Added: 14, Removed: 3},
+					{Path: "src/api/weather.ts", Status: "modified", Added: 4, Removed: 1},
+				},
+			}, nil
+		}
+	}
+	return git.CommitDetail{}, git.ErrInvalidHash
+}
+
+func (g *demoGit) Stage(project, repoName string, files []string) (git.CommandResult, error) {
+	if len(files) == 0 {
+		return git.CommandResult{}, git.ErrNoFiles
+	}
+	selected := map[string]bool{}
+	for _, f := range files {
+		selected[f] = true
+	}
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.CommandResult{}, git.ErrInvalidRepo
+	}
+	for i := range repo.Files {
+		if selected[repo.Files[i].Path] {
+			repo.Files[i].Staged = true
+			repo.Files[i].Unstaged = false
+		}
+	}
+	return git.CommandResult{}, nil
+}
+
+func (g *demoGit) Unstage(project, repoName string, files []string) (git.CommandResult, error) {
+	if len(files) == 0 {
+		return git.CommandResult{}, git.ErrNoFiles
+	}
+	selected := map[string]bool{}
+	for _, f := range files {
+		selected[f] = true
+	}
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.CommandResult{}, git.ErrInvalidRepo
+	}
+	for i := range repo.Files {
+		if selected[repo.Files[i].Path] {
+			repo.Files[i].Staged = false
+			repo.Files[i].Unstaged = true
+		}
+	}
+	return git.CommandResult{}, nil
+}
+
+func (g *demoGit) Discard(project, repoName string, files []string) (git.CommandResult, error) {
+	if len(files) == 0 {
+		return git.CommandResult{}, git.ErrNoFiles
+	}
+	selected := map[string]bool{}
+	for _, f := range files {
+		selected[f] = true
+	}
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.CommandResult{}, git.ErrInvalidRepo
+	}
+	remaining := make([]git.FileStatus, 0, len(repo.Files))
+	for _, f := range repo.Files {
+		if !selected[f.Path] {
+			remaining = append(remaining, f)
+		}
+	}
+	repo.Files = remaining
+	return git.CommandResult{}, nil
+}
+
+func (g *demoGit) Stash(project, repoName, action, message string) (git.CommandResult, error) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	repo, ok := g.findRepoLocked(project, repoName)
+	if !ok {
+		return git.CommandResult{}, git.ErrInvalidRepo
+	}
+	switch action {
+	case "push":
+		repo.StashCount++
+		repo.Files = []git.FileStatus{}
+		if strings.TrimSpace(message) != "" {
+			return git.CommandResult{Output: fmt.Sprintf("Saved working directory and index state On %s: %s", repo.Branch, message)}, nil
+		}
+		return git.CommandResult{Output: fmt.Sprintf("Saved working directory and index state WIP on %s", repo.Branch)}, nil
+	case "pop":
+		if repo.StashCount > 0 {
+			repo.StashCount--
+		}
+		return git.CommandResult{Output: "Dropped refs/stash@{0}"}, nil
+	default:
+		return git.CommandResult{}, git.ErrInvalidAction
 	}
 }
 

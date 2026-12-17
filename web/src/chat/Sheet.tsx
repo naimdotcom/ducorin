@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-type Props = { title: string; onClose: () => void; children: ReactNode }
+type Props = { title: string; onClose: () => void; tall?: boolean; children: ReactNode }
 
 // A panel that slides up from the bottom of the screen, the phone's version of a popup menu.
-export default function Sheet({ title, onClose, children }: Props) {
+export default function Sheet({ title, onClose, tall, children }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
@@ -15,7 +15,13 @@ export default function Sheet({ title, onClose, children }: Props) {
 
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
+      <div
+        className={`sheet${tall ? ' sheet-tall' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="sheet-header">
           <h2 className="sheet-title">{title}</h2>
           <button type="button" className="sheet-close" onClick={onClose} aria-label="Close">

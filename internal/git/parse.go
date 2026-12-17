@@ -42,6 +42,8 @@ func parseStatus(raw []byte) (RepoStatus, bool) {
 			} else {
 				status.Branch = head
 			}
+		case strings.HasPrefix(rec, "# branch.upstream "):
+			status.Upstream = strings.TrimPrefix(rec, "# branch.upstream ")
 		case strings.HasPrefix(rec, "# branch.ab "):
 			ab := strings.TrimPrefix(rec, "# branch.ab ")
 			fields := strings.Fields(ab)
@@ -293,5 +295,195 @@ func formatSize(size int64) string {
 		return fmt.Sprintf("%.1f KB", float64(size)/(1<<10))
 	default:
 		return fmt.Sprintf("%d B", size)
+	}
+}
+
+type nameStatusEntry struct {
+	path   string
+	status string
+}
+
+func parseLocalBranches(raw []byte) []Branch {
+	branches := []Branch{}
+	for _, recBytes := range bytes.Split(raw, []byte{0}) {
+		rec := strings.TrimLeft(string(recBytes), "\r\n")
+		if rec == "" {
+			continue
+		}
+		fields := strings.Split(rec, "\x1f")
+		if len(fields) < 6 {
+			continue
+		}
+		ahead, behind := parseAheadBehind(fields[3])
+		branches = append(branches, Branch{
+			Name:     fields[1],
+			Current:  strings.TrimSpace(fields[0]) == "*",
+			Upstream: fields[2],
+			Ahead:    ahead,
+			Behind:   behind,
+			Subject:  fields[4],
+			Date:     fields[5],
+		})
+	}
+	return branches
+}
+
+func parseRemoteBranches(raw []byte) []RemoteBranch {
+	remotes := []RemoteBranch{}
+	for _, recBytes := range bytes.Split(raw, []byte{0}) {
+		rec := strings.TrimLeft(string(recBytes), "\r\n")
+		if rec == "" {
+			continue
+		}
+		fields := strings.Split(rec, "\x1f")
+		if len(fields) < 2 || fields[0] == "" || fields[1] != "" {
+			continue
+		}
+		remotes = append(remotes, RemoteBranch{Name: fields[0]})
+	}
+	return remotes
+}
+
+func parseAheadBehind(track string) (int, int) {
+	var ahead, behind int
+	for _, part := range strings.Split(track, ",") {
+		part = strings.TrimSpace(part)
+		if val, ok := strings.CutPrefix(part, "ahead "); ok {
+			ahead, _ = strconv.Atoi(val)
+		} else if val, ok := strings.CutPrefix(part, "behind "); ok {
+			behind, _ = strconv.Atoi(val)
+		}
+	}
+	return ahead, behind
+}
+
+func parseLog(raw []byte) []Commit {
+	commits := []Commit{}
+	for _, recBytes := range bytes.Split(raw, []byte{0}) {
+		rec := strings.TrimLeft(string(recBytes), "\r\n")
+		if rec == "" {
+			continue
+		}
+		fields := strings.Split(rec, "\x1f")
+		if len(fields) < 7 {
+			continue
+		}
+		parents := []string{}
+		if fields[2] != "" {
+			parents = strings.Fields(fields[2])
+		}
+		commits = append(commits, Commit{
+			Hash:      fields[0],
+			ShortHash: fields[1],
+			Parents:   parents,
+			Refs:      parseRefs(fields[3]),
+			Author:    fields[4],
+			Date:      fields[5],
+			Subject:   fields[6],
+		})
+	}
+	return commits
+}
+
+func parseRefs(raw string) []CommitRef {
+	refs := []CommitRef{}
+	if strings.TrimSpace(raw) == "" {
+		return refs
+	}
+	for _, item := range strings.Split(raw, ", ") {
+		item = strings.TrimSpace(item)
+		switch {
+		case item == "HEAD":
+			refs = append(refs, CommitRef{Name: "HEAD", Kind: "head"})
+		case strings.HasPrefix(item, "HEAD -> "):
+			name := strings.TrimPrefix(strings.TrimPrefix(item, "HEAD -> "), "refs/heads/")
+			refs = append(refs, CommitRef{Name: name, Kind: "head"})
+		case strings.HasPrefix(item, "tag: "):
+			name := strings.TrimPrefix(strings.TrimPrefix(item, "tag: "), "refs/tags/")
+			refs = append(refs, CommitRef{Name: name, Kind: "tag"})
+		case strings.HasPrefix(item, "refs/heads/"):
+			refs = append(refs, CommitRef{Name: strings.TrimPrefix(item, "refs/heads/"), Kind: "branch"})
+		case strings.HasPrefix(item, "refs/remotes/"):
+			name := strings.TrimPrefix(item, "refs/remotes/")
+			if !strings.HasSuffix(name, "/HEAD") {
+				refs = append(refs, CommitRef{Name: name, Kind: "remote"})
+			}
+		}
+	}
+	return refs
+}
+
+func parseCommitDetail(raw []byte) (CommitDetail, bool) {
+	for _, recBytes := range bytes.Split(raw, []byte{0}) {
+		rec := strings.TrimLeft(string(recBytes), "\r\n")
+		if rec == "" {
+			continue
+		}
+		fields := strings.Split(rec, "\x1f")
+		if len(fields) < 6 {
+			continue
+		}
+		parents := []string{}
+		if fields[5] != "" {
+			parents = strings.Fields(fields[5])
+		}
+		return CommitDetail{
+			Hash:    fields[0],
+			Subject: fields[1],
+			Body:    strings.TrimRight(fields[2], "\r\n"),
+			Author:  fields[3],
+			Date:    fields[4],
+			Parents: parents,
+			Files:   []CommitFile{},
+		}, true
+	}
+	return CommitDetail{}, false
+}
+
+func parseNameStatus(raw []byte) []nameStatusEntry {
+	var entries []nameStatusEntry
+	records := bytes.Split(raw, []byte{0})
+	for i := 0; i < len(records); i++ {
+		code := string(records[i])
+		if code == "" {
+			continue
+		}
+		isRenameOrCopy := strings.HasPrefix(code, "R") || strings.HasPrefix(code, "C")
+		var path string
+		if isRenameOrCopy {
+			if i+2 >= len(records) {
+				break
+			}
+			i += 2
+			path = string(records[i])
+		} else {
+			if i+1 >= len(records) {
+				break
+			}
+			i++
+			path = string(records[i])
+		}
+		if path != "" {
+			entries = append(entries, nameStatusEntry{
+				path:   path,
+				status: mapNameStatusCode(code[0]),
+			})
+		}
+	}
+	return entries
+}
+
+func mapNameStatusCode(code byte) string {
+	switch code {
+	case 'A':
+		return "added"
+	case 'D':
+		return "deleted"
+	case 'R':
+		return "renamed"
+	case 'C':
+		return "copied"
+	default:
+		return "modified"
 	}
 }

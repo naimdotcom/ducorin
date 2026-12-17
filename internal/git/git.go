@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,11 +20,14 @@ import (
 const (
 	readTimeout      = 15 * time.Second
 	writeTimeout     = 60 * time.Second
+	networkTimeout   = 120 * time.Second
 	maxDiffBytes     = 512 * 1024
 	binaryProbe      = 8000
 	maxDiscoverDepth = 3
 	maxDiscoverRepos = 32
 )
+
+var commitHashPattern = regexp.MustCompile("^[0-9a-f]{7,40}$")
 
 var (
 	ErrOutsideRoots  = errors.New("this folder is outside the folders Tether may access (allowedRoots in Tether's config.json)")
@@ -31,6 +35,9 @@ var (
 	ErrNotRepo       = errors.New("this folder is not a git repository")
 	ErrInvalidRepo   = errors.New("repository not found in project")
 	ErrInvalidPath   = errors.New("invalid file path")
+	ErrInvalidBranch = errors.New("invalid branch name")
+	ErrInvalidHash   = errors.New("invalid commit hash")
+	ErrInvalidAction = errors.New("invalid action")
 	ErrEmptyMessage  = errors.New("commit message cannot be empty")
 	ErrNoFiles       = errors.New("select at least one file to commit")
 )
@@ -45,11 +52,14 @@ func (e *CommandError) Error() string {
 }
 
 type RepoStatus struct {
-	Name   string       `json:"name"`
-	Branch string       `json:"branch"`
-	Ahead  int          `json:"ahead"`
-	Behind int          `json:"behind"`
-	Files  []FileStatus `json:"files"`
+	Name       string       `json:"name"`
+	Branch     string       `json:"branch"`
+	Upstream   string       `json:"upstream"`
+	HasRemote  bool         `json:"hasRemote"`
+	StashCount int          `json:"stashCount"`
+	Ahead      int          `json:"ahead"`
+	Behind     int          `json:"behind"`
+	Files      []FileStatus `json:"files"`
 }
 
 type Status struct {
@@ -254,6 +264,13 @@ func statusInFolder(folder string) (RepoStatus, error) {
 		added, binary := countUntrackedLines(folder, status.Files[i].Path)
 		status.Files[i].Added = added
 		status.Files[i].Binary = binary
+	}
+
+	if remoteOut, err := runGit(folder, readTimeout, true, "remote"); err == nil {
+		status.HasRemote = len(bytes.TrimSpace(remoteOut)) > 0
+	}
+	if stashOut, err := runGit(folder, readTimeout, true, "stash", "list", "--format=%gd"); err == nil {
+		status.StashCount = len(splitLines(string(stashOut)))
 	}
 	return status, nil
 }
@@ -506,6 +523,16 @@ func isSafeRelPath(path string) bool {
 	}
 	cleaned := filepath.ToSlash(filepath.Clean(filepath.FromSlash(path)))
 	return cleaned != "." && cleaned != ".." && !strings.HasPrefix(cleaned, "../")
+}
+
+func validateBranchName(folder, branch string) error {
+	if branch == "" || strings.HasPrefix(branch, "-") || strings.ContainsRune(branch, 0) {
+		return ErrInvalidBranch
+	}
+	if _, err := runGit(folder, readTimeout, true, "check-ref-format", "--branch", branch); err != nil {
+		return ErrInvalidBranch
+	}
+	return nil
 }
 
 func findFile(files []FileStatus, path string) (FileStatus, bool) {

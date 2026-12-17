@@ -5,12 +5,13 @@ import '../chat/chat.css'
 import Diff from '../chat/Diff'
 import { formatAgo } from '../format'
 import type { Hunk, PermissionReply, PermissionRequest } from '../types'
+import PlanView from './PlanView'
 import './permissionCard.css'
 
 // Long inputs are cut for the phone screen; the full call is in the transcript.
 const maxDetailLength = 2000
 
-type Detail = { summary: string; body?: string; hunks?: Hunk[] }
+type Detail = { summary: string; body?: string; plan?: string; hunks?: Hunk[] }
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -67,8 +68,10 @@ function describe(request: PermissionRequest): Detail {
       return { summary: `Write ${text(input.file_path)}`, hunks: [writeHunk(input.content)] }
     case 'WebFetch':
       return { summary: 'Fetch a web page', body: text(input.url) }
-    case 'ExitPlanMode':
-      return { summary: 'Approve the plan and start', body: cut(text(input.plan)) }
+    case 'ExitPlanMode': {
+      const plan = text(input.plan)
+      return { summary: 'Approve the plan and start', plan: plan || undefined }
+    }
     default:
       return { summary: request.toolName, body: cut(JSON.stringify(input, null, 2)) }
   }
@@ -111,15 +114,19 @@ export default function PermissionCard({ request, showSession }: { request: Perm
   )
 }
 
-type ToolStep = { kind: 'choosing' } | { kind: 'explaining'; message: string }
+type ToolStep =
+  | { kind: 'choosing'; planChanges: string }
+  | { kind: 'reading_plan'; planChanges: string }
+  | { kind: 'explaining'; message: string }
 
 // ToolChoices offers what Claude Code's own dialog offers: yes, yes and don't ask again, no, or no with a reason.
 function ToolChoices({ request }: { request: PermissionRequest }) {
   const detail = describe(request)
   const { state, send } = useReply(request)
-  const [step, setStep] = useState<ToolStep>({ kind: 'choosing' })
+  const [step, setStep] = useState<ToolStep>({ kind: 'choosing', planChanges: '' })
   const sending = state.kind === 'sending'
   const suggestions = request.suggestions ?? []
+  const planChanges = step.kind === 'explaining' ? '' : step.planChanges
 
   return (
     <>
@@ -128,28 +135,25 @@ function ToolChoices({ request }: { request: PermissionRequest }) {
         <div className="permission-diff">
           <Diff hunks={detail.hunks} />
         </div>
+      ) : detail.plan ? (
+        <PlanView
+          plan={detail.plan}
+          changes={planChanges}
+          onChangesChange={(value) =>
+            setStep({ kind: step.kind === 'reading_plan' ? 'reading_plan' : 'choosing', planChanges: value })
+          }
+          open={step.kind === 'reading_plan'}
+          onOpenChange={(open) => setStep({ kind: open ? 'reading_plan' : 'choosing', planChanges })}
+          sending={sending}
+          error={state.kind === 'failed' ? state.message : undefined}
+          onApprove={() => send({ choice: 'allow' })}
+          onSendChanges={() => send({ choice: 'deny', message: `I want changes to the plan: ${planChanges.trim()}` })}
+        />
       ) : (
         detail.body && <pre className="permission-body">{detail.body}</pre>
       )}
       {state.kind === 'failed' && <p className="form-error">{state.message}</p>}
-      {step.kind === 'choosing' ? (
-        <div className="answer-list">
-          <AnswerButton number={1} disabled={sending} onClick={() => send({ choice: 'allow' })}>
-            Yes
-          </AnswerButton>
-          {suggestions.map((suggestion, index) => (
-            <AnswerButton key={index} number={index + 2} disabled={sending} onClick={() => send({ choice: 'allow_always', suggestion: index })}>
-              {suggestion.label}
-            </AnswerButton>
-          ))}
-          <AnswerButton number={suggestions.length + 2} disabled={sending} onClick={() => send({ choice: 'deny' })}>
-            No
-          </AnswerButton>
-          <AnswerButton number={suggestions.length + 3} disabled={sending} onClick={() => setStep({ kind: 'explaining', message: '' })}>
-            No, and tell Claude what to do instead
-          </AnswerButton>
-        </div>
-      ) : (
+      {step.kind === 'explaining' ? (
         <form
           className="answer-explain"
           onSubmit={(event) => {
@@ -168,11 +172,33 @@ function ToolChoices({ request }: { request: PermissionRequest }) {
             <button type="submit" className="primary-button" disabled={sending || step.message.trim() === ''}>
               Send to Claude
             </button>
-            <button type="button" className="secondary-button" disabled={sending} onClick={() => setStep({ kind: 'choosing' })}>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={sending}
+              onClick={() => setStep({ kind: 'choosing', planChanges: '' })}
+            >
               Back
             </button>
           </div>
         </form>
+      ) : (
+        <div className="answer-list">
+          <AnswerButton number={1} disabled={sending} onClick={() => send({ choice: 'allow' })}>
+            Yes
+          </AnswerButton>
+          {suggestions.map((suggestion, index) => (
+            <AnswerButton key={index} number={index + 2} disabled={sending} onClick={() => send({ choice: 'allow_always', suggestion: index })}>
+              {suggestion.label}
+            </AnswerButton>
+          ))}
+          <AnswerButton number={suggestions.length + 2} disabled={sending} onClick={() => send({ choice: 'deny' })}>
+            No
+          </AnswerButton>
+          <AnswerButton number={suggestions.length + 3} disabled={sending} onClick={() => setStep({ kind: 'explaining', message: '' })}>
+            No, and tell Claude what to do instead
+          </AnswerButton>
+        </div>
       )}
     </>
   )

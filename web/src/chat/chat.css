@@ -389,6 +389,16 @@
   animation: sheet-rise 0.18s ease-out;
 }
 
+.sheet-tall {
+  height: 92dvh;
+  max-height: 92dvh;
+}
+
+.sheet-tall .sheet-body {
+  flex: 1;
+  min-height: 0;
+}
+
 @keyframes sheet-fade {
   from {
     opacity: 0;

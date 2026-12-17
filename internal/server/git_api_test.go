@@ -166,3 +166,102 @@ func TestGitAPIStatusDiffMessageCommit(t *testing.T) {
 		t.Fatalf("expected clean status after commit, got %+v", status.Repos)
 	}
 }
+
+func TestGitAPIExtendedRoutes(t *testing.T) {
+	handler, repo := newGitTestMux(t)
+
+	// Branches
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/projects/-work-app/git/branches?repo=.", nil)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("branches returned %d: %s", rec.Code, rec.Body.String())
+	}
+	var branches git.BranchesResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &branches); err != nil {
+		t.Fatal(err)
+	}
+	if branches.Current != "main" || len(branches.Local) != 1 {
+		t.Fatalf("unexpected branches: %+v", branches)
+	}
+
+	// Checkout create + invalid branch
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/projects/-work-app/git/checkout", bytes.NewBufferString(`{"repo":".","branch":"feat/ui","create":true}`))
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("checkout returned %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/projects/-work-app/git/checkout", bytes.NewBufferString(`{"repo":".","branch":"bad..branch","create":true}`))
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid branch, got %d", rec.Code)
+	}
+
+	// Log + CommitDetail
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/projects/-work-app/git/log?repo=.&limit=10", nil)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("log returned %d: %s", rec.Code, rec.Body.String())
+	}
+	var logRes git.LogResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &logRes); err != nil {
+		t.Fatal(err)
+	}
+	if len(logRes.Commits) != 1 {
+		t.Fatalf("expected 1 commit, got %+v", logRes)
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/projects/-work-app/git/commit?repo=.&hash="+logRes.Commits[0].Hash, nil)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("commit detail returned %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/projects/-work-app/git/commit?repo=.&hash=invalid", nil)
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid hash, got %d", rec.Code)
+	}
+
+	// Stage, Unstage, Stash, Discard
+	if err := os.WriteFile(filepath.Join(repo, "file.txt"), []byte("modified\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"stage", "unstage", "discard"} {
+		rec = httptest.NewRecorder()
+		req = httptest.NewRequest(http.MethodPost, "/api/projects/-work-app/git/"+path, bytes.NewBufferString(`{"repo":".","files":["file.txt"]}`))
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s returned %d: %s", path, rec.Code, rec.Body.String())
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(repo, "file.txt"), []byte("for stash\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/projects/-work-app/git/stash", bytes.NewBufferString(`{"repo":".","action":"push","message":"wip"}`))
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("stash push returned %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/projects/-work-app/git/stash", bytes.NewBufferString(`{"repo":".","action":"pop"}`))
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("stash pop returned %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/projects/-work-app/git/sync", bytes.NewBufferString(`{"repo":".","action":"invalid"}`))
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid sync action, got %d", rec.Code)
+	}
+}

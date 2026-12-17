@@ -64,6 +64,15 @@ type GitService interface {
 	Diff(project, repo, path string) (git.FileDiff, error)
 	Commit(project, repo, message string, files []string) (git.CommitResult, error)
 	SuggestMessage(ctx context.Context, project, repo string, files []string) (git.CommitMessage, error)
+	Branches(project, repo string) (git.BranchesResult, error)
+	Checkout(project, repo, branch string, create bool) (git.CommandResult, error)
+	Sync(project, repo, action string) (git.CommandResult, error)
+	Log(project, repo string, limit, skip int) (git.LogResult, error)
+	CommitDetail(project, repo, hash string) (git.CommitDetail, error)
+	Stage(project, repo string, files []string) (git.CommandResult, error)
+	Unstage(project, repo string, files []string) (git.CommandResult, error)
+	Discard(project, repo string, files []string) (git.CommandResult, error)
+	Stash(project, repo, action, message string) (git.CommandResult, error)
 }
 
 // Services are the parts of the app the HTTP API exposes.
