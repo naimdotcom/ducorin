@@ -4,3 +4,214 @@
   vertical-align: -2px;
   color: var(--muted);
 }
+
+.waiting-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--button);
+  color: var(--button-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.waiting-banner:active {
+  transform: scale(0.99);
+}
+
+.waiting-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.waiting-banner-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.waiting-banner-sub {
+  font-size: 13px;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.waiting-banner-pill {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--button-text);
+  color: var(--button);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.waiting-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.projects-section-label {
+  margin: 0 -16px;
+  padding: 18px 16px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.projects-list {
+  list-style: none;
+  margin: 0 -16px;
+  padding: 0;
+}
+
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.project-row:hover {
+  background: var(--hover);
+}
+
+.project-row:active {
+  background: var(--hover);
+}
+
+.project-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.project-dot-needs_you {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.project-dot-working {
+  background: var(--link);
+  animation: status-pulse 1.4s ease-in-out infinite;
+}
+
+.project-dot-idle {
+  width: 10px;
+  height: 10px;
+  margin: 0 1px;
+  border-radius: 5px;
+  border: 2px solid var(--muted);
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-dot-working {
+    animation: none;
+  }
+}
+
+.project-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-row-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-row-meta {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-row-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.status-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.status-pill-needs_you {
+  background: var(--button);
+  color: var(--button-text);
+}
+
+.status-pill-working {
+  border: 1.5px solid var(--link);
+  color: var(--link);
+}
+
+@media (min-width: 900px) {
+  .projects-section-label,
+  .projects-list {
+    margin-left: -28px;
+    margin-right: -28px;
+  }
+
+  .projects-section-label,
+  .project-row {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+
+.push-prompt {
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.push-prompt .primary-button {
+  border-radius: 12px;
+  font-weight: 650;
+}

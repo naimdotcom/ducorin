@@ -1,65 +1,232 @@
-.sessions-toolbar {
+.sessions-page {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
+  flex-direction: column;
+  min-height: 100dvh;
+  box-sizing: border-box;
 }
 
-.archive-toggle {
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
+.sessions-header-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.sessions-header-title h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.sessions-header-sub {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sessions-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 0 8px;
+}
+
+.sessions-search-bar {
+  height: 44px;
+  box-sizing: border-box;
+  border-radius: 12px;
   background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 15px;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sessions-search-bar:hover {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+
+.sessions-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--tool-background);
+  border-radius: 13px;
+}
+
+.sessions-tab {
+  flex: 1;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.archive-toggle:hover,
-.archive-toggle[aria-pressed='true'] {
+.sessions-tab-active {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  color: var(--strong);
+}
+
+.sessions-list {
+  list-style: none;
+  margin: 0 -16px;
+  padding: 0;
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.session-row:hover,
+.session-row:active {
   background: var(--hover);
-  color: var(--foreground);
 }
 
-.session-pin-icon {
-  display: inline-block;
-  margin-right: 6px;
-  vertical-align: -2px;
-  color: var(--accent);
+.session-row-needs_you {
+  background: color-mix(in srgb, var(--accent) 11%, var(--background));
 }
 
-.session-badges {
+.session-row-needs_you:hover,
+.session-row-needs_you:active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--background));
+}
+
+.session-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.session-dot-needs_you {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.session-dot-working {
+  background: var(--link);
+  animation: status-pulse 1.4s ease-in-out infinite;
+}
+
+.session-dot-idle {
+  width: 10px;
+  height: 10px;
+  margin: 0 1px;
+  border-radius: 5px;
+  border: 2px solid var(--muted);
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-dot-working {
+    animation: none;
+  }
+}
+
+.session-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-row-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-row-meta {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-row-side {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
+  color: var(--muted);
 }
 
-/* The header has several buttons; on a narrow phone the project name needs the room. */
-@media (max-width: 480px) {
-  .new-chat-button {
-    width: 40px;
-    padding: 0;
-  }
-
-  .new-chat-label {
-    display: none;
-  }
+.session-pin-icon {
+  color: var(--muted);
 }
 
-/* On a phone the buttons leave no room for the project name, so it gets its own line. */
-@media (max-width: 600px) {
-  .sessions-header {
-    flex-wrap: wrap;
+.sessions-fab-wrap {
+  position: sticky;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.sessions-fab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--strong);
+  color: var(--background);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.sessions-fab:hover {
+  opacity: 0.94;
+}
+
+.sessions-fab:active {
+  transform: scale(0.99);
+}
+
+@media (min-width: 900px) {
+  .sessions-list {
+    margin-left: -28px;
+    margin-right: -28px;
   }
 
-  .sessions-header h1 {
-    order: 1;
-    flex-basis: 100%;
-  }
-
-  .sessions-header a[aria-label='Projects'] {
-    margin-right: auto;
+  .session-row {
+    padding-left: 28px;
+    padding-right: 28px;
   }
 }

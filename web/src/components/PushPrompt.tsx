@@ -78,7 +78,7 @@ export default function PushPrompt({ local }: { local: boolean }) {
           <span className="hint">Get alerted on this phone when Claude finishes or needs permission.</span>
         </div>
         <button type="button" className="primary-button" disabled={busy || !status.data} onClick={enable}>
-          {busy ? 'Turning on…' : 'Turn on notifications'}
+          {busy ? 'Turning on…' : 'Turn on'}
         </button>
       </div>
       {error && <p className="form-error">{error}</p>}

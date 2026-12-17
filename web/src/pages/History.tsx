@@ -68,7 +68,7 @@ export default function History() {
       <header className="page-header">
         <DrawerButton />
         <IconLink href="/settings" label="Settings">
-          <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+          <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
         </IconLink>
         <h1>Approval history</h1>
         <ReloadButton />
@@ -91,7 +91,7 @@ export default function History() {
       {history.data && history.data.length > 0 && (
         <ul className="history-list">
           {history.data.map((entry) => (
-            <li key={entry.id} className="card history-item">
+            <li key={entry.id} className="history-item">
               <div className="history-top">
                 <strong className="history-tool">
                   {entry.toolName === 'AskUserQuestion' ? 'Question' : entry.toolName}

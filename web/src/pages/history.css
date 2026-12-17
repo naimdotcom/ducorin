@@ -2,8 +2,7 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 0;
+  margin: 0 -16px;
   padding: 0;
 }
 
@@ -11,18 +10,21 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
 }
 
 .history-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 .history-tool {
   font-size: 15px;
+  font-weight: 600;
   color: var(--strong);
   min-width: 0;
   overflow-wrap: anywhere;
@@ -30,22 +32,29 @@
 
 .history-outcome {
   flex-shrink: 0;
-  padding: 2px 8px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--tool-background);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .history-outcome-allowed {
   color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
 
 .history-outcome-denied {
   color: var(--error);
   border-color: var(--error-border);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
 }
 
 .history-outcome-withdrawn {
@@ -56,7 +65,7 @@
   margin: 0;
   font-size: 13px;
   color: var(--foreground);
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   overflow-wrap: anywhere;
 }
 
@@ -65,16 +74,29 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
 .history-project {
   max-width: 100%;
   color: var(--link);
+  font-weight: 500;
   text-decoration: none;
 }
 
 .history-project:hover {
   text-decoration: underline;
+}
+
+@media (min-width: 900px) {
+  .history-list {
+    margin-left: -28px;
+    margin-right: -28px;
+  }
+
+  .history-item {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
 }
