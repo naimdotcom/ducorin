@@ -10,7 +10,7 @@
     opacity: 0.9;
   }
   50% {
-    opacity: 0.4;
+    opacity: 0.45;
   }
 }
 
@@ -24,10 +24,23 @@
 .skeleton-list {
   display: flex;
   flex-direction: column;
-  padding: 6px 14px;
+  padding: 14px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
+}
+
+.skeleton-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 4px;
 }
 
 .skeleton-row {
@@ -78,7 +91,7 @@
 .skeleton-bubble {
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--surface);
 }
 
@@ -91,7 +104,7 @@
 .skeleton-tool {
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--tool-background);
 }
 
@@ -119,6 +132,7 @@
   flex-direction: column;
   gap: 10px;
   margin-bottom: 0;
+  border-radius: 16px;
 }
 
 .skeleton-cost-card {
@@ -127,6 +141,7 @@
   gap: 6px;
   padding: 12px;
   margin-bottom: 0;
+  border-radius: 16px;
 }
 
 .skeleton-bar {
@@ -156,7 +171,7 @@
   align-items: center;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface);
 }
 

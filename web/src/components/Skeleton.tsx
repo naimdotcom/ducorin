@@ -3,6 +3,7 @@ import './skeleton.css'
 export function ListSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div className="skeleton-list" aria-busy="true" aria-label="Loading">
+      <div className="skeleton-label">LOADING</div>
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="skeleton-row">
           <div className="skeleton skeleton-dot" />
@@ -76,7 +77,7 @@ export function ChangesSkeleton() {
 
 export function HistorySkeleton() {
   return (
-    <div className="skeleton-list" aria-busy="true" aria-label="Loading history">
+    <div className="skeleton-history" aria-busy="true" aria-label="Loading history">
       {Array.from({ length: 4 }, (_, index) => (
         <div key={index} className="card skeleton-card">
           <div className="skeleton-history-top">

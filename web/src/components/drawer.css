@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(20, 18, 14, 0.45);
+  background: rgb(20 18 14 / 0.45);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -38,6 +38,7 @@
   flex-direction: column;
   border-right: 1px solid var(--border);
   background: var(--surface);
+  box-shadow: 8px 0 30px rgb(0 0 0 / 0.3);
   transform: translateX(-100%);
   visibility: hidden;
   transition: transform 0.22s ease, visibility 0s linear 0.22s;
@@ -47,7 +48,6 @@
 .drawer-panel.is-open {
   transform: translateX(0);
   visibility: visible;
-  box-shadow: 8px 0 30px rgba(0, 0, 0, 0.3);
   transition: transform 0.22s ease, visibility 0s linear 0s;
 }
 
@@ -95,9 +95,9 @@
 
 .sidebar-usage {
   flex-shrink: 0;
-  max-height: 20%;
+  max-height: 24%;
   overflow-y: auto;
-  padding: 16px 20px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--border);
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -110,17 +110,18 @@
 .sidebar-usage .usage-compact {
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
-  font-size: 13px;
 }
 
 .sidebar-usage .usage-compact-item {
   justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .sidebar-usage .usage-compact-track {
@@ -134,10 +135,6 @@
 
 .sidebar-usage .usage-compact-fill {
   background: var(--strong);
-}
-
-.sidebar-usage .usage-compact-fill.is-over {
-  background: var(--warning);
 }
 
 .sidebar-scroll {
@@ -163,14 +160,16 @@
 .sidebar-groups {
   display: flex;
   flex-direction: column;
-  gap: 0;
+}
+
+.sidebar-group + .sidebar-group {
+  border-top: 1px solid var(--border);
 }
 
 .sidebar-group-header {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding-right: 12px;
   min-width: 0;
 }
 
@@ -181,7 +180,7 @@
   align-items: center;
   gap: 10px;
   height: 44px;
-  padding: 0 12px 0 20px;
+  padding: 0 8px 0 20px;
   border: none;
   background: transparent;
   color: var(--muted);
@@ -204,7 +203,7 @@
 
 .sidebar-group-chevron {
   flex-shrink: 0;
-  color: inherit;
+  color: currentColor;
 }
 
 .sidebar-group-toggle .status-dot {
@@ -219,10 +218,10 @@
   display: flex;
   align-items: center;
   height: 40px;
-  padding: 0 20px 0 52px;
+  padding: 0 20px 0 46px;
   color: var(--link);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 550;
   text-decoration: none;
   transition: background-color 0.15s ease;
 }
@@ -240,8 +239,9 @@
 }
 
 .drawer-panel .sidebar-icon-action {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
 }
 
 .drawer-panel .sidebar-usage .usage-compact {

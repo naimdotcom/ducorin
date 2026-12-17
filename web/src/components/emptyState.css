@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 20px;
+  padding: 24px 20px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
@@ -12,14 +12,15 @@
 }
 
 .empty-state-compact {
-  padding: 18px 16px;
+  padding: 20px 16px;
   margin: 4px 10px;
 }
 
 .empty-state-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   color: var(--muted);
 }
 
@@ -44,7 +45,6 @@
 .empty-state-action .primary-button,
 .empty-state-action .secondary-button {
   height: 46px;
-  min-height: 46px;
   padding: 0 22px;
   border: 0;
   border-radius: 23px;
@@ -53,10 +53,4 @@
   font-size: 15px;
   font-weight: 650;
   text-decoration: none;
-}
-
-.empty-state-action .primary-button:hover:not(:disabled),
-.empty-state-action .secondary-button:hover:not(:disabled) {
-  background: var(--strong);
-  opacity: 0.9;
 }
