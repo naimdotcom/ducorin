@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { apiPost, errorMessage } from '../api'
-import AppMark from '../components/AppMark'
 
 const minimumPasswordLength = 10
 
@@ -35,13 +34,19 @@ export default function Setup({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <main className="placeholder">
+    <main className="setup-screen">
       <form className="auth-form setup-form" onSubmit={onSubmit}>
-        <AppMark />
-        <h1>Set up Tether</h1>
-        <p className="hint">Your phone will log in with this password, or with a code from an authenticator app.</p>
+        <header className="setup-header">
+          <button type="button" aria-label="Back" onClick={() => window.history.back()}>‹</button>
+          <div><h1>First-run setup</h1><span>On your computer</span></div>
+        </header>
+        <div className="setup-progress" aria-label="Step 2 of 3"><i /><i /><i /></div>
+        <div className="setup-content">
+        <div className="setup-step">STEP 2 OF 3</div>
+        <h2 className="setup-title">Add an authenticator</h2>
+        <p className="hint setup-intro">Scan with Google Authenticator, 1Password or similar, then enter the 6 digit code.</p>
 
-        <h2>1. Password</h2>
+        <details className="setup-password"><summary>Password setup</summary>
         <input
           type="password"
           autoComplete="new-password"
@@ -57,9 +62,8 @@ export default function Setup({ onDone }: { onDone: () => void }) {
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
         />
+        </details>
 
-        <h2>2. Authenticator</h2>
-        <p className="hint">Scan with Google Authenticator, 1Password or a similar app, then type the code it shows.</p>
         <img className="qr" src="/api/totp/pending.png" alt="Authenticator QR code" />
         <input
           className="code-input"
@@ -71,9 +75,10 @@ export default function Setup({ onDone }: { onDone: () => void }) {
         />
 
         {error && <p className="form-error">{error}</p>}
-        <button type="submit" disabled={busy || !password || !confirmation || code.length !== 6}>
-          Finish setup
+        <button className="setup-submit" type="submit" disabled={busy || !password || !confirmation || code.length !== 6}>
+          Continue
         </button>
+        </div>
       </form>
     </main>
   )
