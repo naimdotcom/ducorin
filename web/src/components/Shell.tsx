@@ -267,7 +267,7 @@ function DesktopProjectPanel({
                 ? 'Working'
                 : session.pinned
                   ? 'Pinned'
-                  : formatAgo(session.updatedAt)
+                  : formatAgo(session.lastActive)
           return (
             <Link
               key={session.id}
