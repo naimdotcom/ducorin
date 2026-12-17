@@ -22,10 +22,11 @@ export default function Sheet({ title, onClose, tall, children }: Props) {
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="sheet-handle" aria-hidden="true" />
         <div className="sheet-header">
           <h2 className="sheet-title">{title}</h2>
           <button type="button" className="sheet-close" onClick={onClose} aria-label="Close">
-            ×
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
         <div className="sheet-body">{children}</div>
