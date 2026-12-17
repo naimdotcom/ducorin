@@ -22,29 +22,45 @@ export default function ClaudeCode({ local }: { local: boolean }) {
 
   const data = connection.data
   return (
-    <section className="card">
-      <h2>Claude Code</h2>
-      {data?.connected ? (
-        <p className="hint">
-          <span className="status-dot status-ok" /> Connected: Claude Code tells Tether when it needs you, works or finishes.
-        </p>
-      ) : (
-        <p className="hint">
-          Not connected. Connecting adds Tether to the hooks in <code>{data?.settingsPath ?? '~/.claude/settings.json'}</code> (a
-          backup is saved next to it first). Sessions already open usually pick it up within seconds; if not, restart them.
-        </p>
-      )}
-      {data?.error && <p className="form-error">{data.error}</p>}
-      {state.kind === 'failed' && <p className="form-error">{state.message}</p>}
-      {local ? (
-        data && (
-          <button type="button" className={data.connected ? 'secondary-button' : 'primary-button'} disabled={state.kind === 'saving'} onClick={() => change(!data.connected)}>
-            {data.connected ? 'Disconnect' : 'Connect Claude Code'}
+    <section className="settings-card">
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-title">Claude Code hooks</div>
+          <div className="settings-row-sub">
+            {data?.connected
+              ? 'Connected · tells Tether when Claude needs you'
+              : `Not connected (${data?.settingsPath ?? '~/.claude/settings.json'})`}
+          </div>
+        </div>
+        {data?.connected ? (
+          local ? (
+            <button
+              type="button"
+              className="settings-pill settings-pill-ok"
+              disabled={state.kind === 'saving'}
+              onClick={() => change(false)}
+              title="Disconnect Claude Code hooks"
+            >
+              OK
+            </button>
+          ) : (
+            <span className="settings-pill settings-pill-ok">OK</span>
+          )
+        ) : local && data ? (
+          <button
+            type="button"
+            className="settings-pill settings-pill-action"
+            disabled={state.kind === 'saving'}
+            onClick={() => change(true)}
+          >
+            {state.kind === 'saving' ? 'Connecting…' : 'Connect'}
           </button>
-        )
-      ) : (
-        <p className="hint">This can only be changed on your computer.</p>
-      )}
+        ) : (
+          <span className="settings-pill settings-pill-off">Off</span>
+        )}
+      </div>
+      {data?.error && <p className="form-error settings-row-message">{data.error}</p>}
+      {state.kind === 'failed' && <p className="form-error settings-row-message">{state.message}</p>}
     </section>
   )
 }

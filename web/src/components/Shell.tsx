@@ -1,31 +1,34 @@
 import {
   BarChart3,
+  Bell,
   BellOff,
   ChevronDown,
   ChevronRight,
+  Clock,
   FolderOpen,
   GitBranch,
+  MoreHorizontal,
   Pin,
   Plus,
   Search,
-  Settings,
+  SlidersHorizontal,
+  Wifi,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'wouter'
 import { useApi } from '../api'
+import { formatAgo } from '../format'
 import { useAttention, useLiveChanges } from '../live'
 import { projectStatus } from '../status'
-import type { Project, SessionStatus, SessionSummary } from '../types'
+import type { Project, SessionStatus, SessionSummary, UsageReport } from '../types'
 import AppMark from './AppMark'
 import { DrawerContext } from './drawerContext'
-import StatusDot from './StatusDot'
-import UsageBar from './UsageBar'
 import './drawer.css'
 import './shell.css'
 
-const desktopQuery = '(min-width: 900px)'
+const desktopQuery = '(min-width: 1024px)'
 const maxGroupChats = 8
 
 function useIsDesktop(): boolean {
@@ -39,22 +42,51 @@ function useIsDesktop(): boolean {
   return matches
 }
 
-function parseRoute(location: string): { projectId?: string; sessionId?: string } {
-  const match = /^\/p\/([^/]+)(?:\/s\/([^/]+))?/.exec(location)
-  if (!match) return {}
-  return {
-    projectId: decodeURIComponent(match[1]),
-    sessionId: match[2] ? decodeURIComponent(match[2]) : undefined,
+function parseRoute(location: string): { projectId?: string; sessionId?: string; isChat: boolean } {
+  const sessionMatch = /^\/p\/([^/]+)\/s\/([^/]+)/.exec(location)
+  if (sessionMatch) {
+    return {
+      projectId: decodeURIComponent(sessionMatch[1]),
+      sessionId: decodeURIComponent(sessionMatch[2]),
+      isChat: true,
+    }
   }
+  const newChatMatch = /^\/p\/([^/]+)\/new/.exec(location)
+  if (newChatMatch) {
+    return {
+      projectId: decodeURIComponent(newChatMatch[1]),
+      isChat: true,
+    }
+  }
+  const projectMatch = /^\/p\/([^/]+)/.exec(location)
+  if (projectMatch) {
+    return {
+      projectId: decodeURIComponent(projectMatch[1]),
+      isChat: false,
+    }
+  }
+  return { isChat: false }
+}
+
+function NavStatusDot({ status }: { status?: SessionStatus }) {
+  if (status === 'needs_you') return <span className="nav-dot nav-dot-needs-you" aria-hidden="true" />
+  if (status === 'working') return <span className="nav-dot nav-dot-working" aria-hidden="true" />
+  return <span className="nav-dot nav-dot-idle" aria-hidden="true" />
 }
 
 export default function Shell({ children }: { children: ReactNode }) {
   const isDesktop = useIsDesktop()
   const [location] = useLocation()
+  const { projectId, sessionId, isChat } = parseRoute(location)
   const [drawer, setDrawer] = useState<'unopened' | 'closed' | string>('unopened')
   const triggerRef = useRef<HTMLElement | null>(null)
   const prevOpenRef = useRef(false)
   const prevLocationRef = useRef(location)
+
+  const projects = useApi<Project[]>('/api/projects')
+  useLiveChanges(projects.reload)
+  const attention = useAttention()
+  const waitingCount = attention.data?.permissions.length ?? 0
 
   // Leaving the page closes the drawer for good, so going back to that page does not reopen it.
   if (drawer !== 'unopened' && drawer !== 'closed' && drawer !== location) setDrawer('closed')
@@ -84,27 +116,203 @@ export default function Shell({ children }: { children: ReactNode }) {
   }, [isOpen, location])
 
   const contextValue = useMemo(() => (isDesktop ? null : { open: openDrawer }), [isDesktop, openDrawer])
+  const changesProjectId = projectId ?? projects.data?.[0]?.id
+  const changesHref = changesProjectId ? `/p/${encodeURIComponent(changesProjectId)}/changes` : '/'
+  const activeProject = projectId ? projects.data?.find((p) => p.id === projectId) : undefined
 
   return (
     <DrawerContext.Provider value={contextValue}>
       {isDesktop ? (
         <div className="app-shell">
           <aside className="app-sidebar" aria-label="Workspace navigation">
-            <WorkspaceNav />
+            <WorkspaceNav
+              projects={projects.data}
+              waitingCount={waitingCount}
+              changesHref={changesHref}
+              attentionSessions={attention.data?.sessions}
+            />
           </aside>
+          {projectId && (
+            <DesktopProjectPanel
+              projectId={projectId}
+              projectName={activeProject?.name ?? projectId}
+              currentSessionId={sessionId}
+              attentionSessions={attention.data?.sessions}
+            />
+          )}
           <div className="app-content">{children}</div>
         </div>
       ) : (
-        <>
-          {children}
-          {drawer !== 'unopened' && <MobileDrawer isOpen={isOpen} onClose={closeDrawer} />}
-        </>
+        <div className="mobile-shell">
+          <div className="mobile-content">{children}</div>
+          {!isChat && (
+            <BottomTabBar
+              location={location}
+              waitingCount={waitingCount}
+              changesHref={changesHref}
+              onOpenMore={(button) => openDrawer(button)}
+            />
+          )}
+          {drawer !== 'unopened' && (
+            <MobileDrawer
+              isOpen={isOpen}
+              onClose={closeDrawer}
+              projects={projects.data}
+              waitingCount={waitingCount}
+              changesHref={changesHref}
+              attentionSessions={attention.data?.sessions}
+            />
+          )}
+        </div>
       )}
     </DrawerContext.Provider>
   )
 }
 
-function MobileDrawer({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+function BottomTabBar({
+  location,
+  waitingCount,
+  changesHref,
+  onOpenMore,
+}: {
+  location: string
+  waitingCount: number
+  changesHref: string
+  onOpenMore: (button: HTMLButtonElement) => void
+}) {
+  const isWaiting = location === '/waiting'
+  const isChanges = location.endsWith('/changes')
+  const isUsage = location === '/usage'
+  const isProjects = location === '/' || (location.startsWith('/p/') && !isChanges)
+
+  return (
+    <nav className="bottom-tab-bar" aria-label="Primary navigation">
+      <Link className={`bottom-tab${isProjects ? ' is-active' : ''}`} href="/">
+        <span className="bottom-tab-pill">
+          <FolderOpen size={22} strokeWidth={1.8} aria-hidden="true" />
+        </span>
+        <span>Projects</span>
+      </Link>
+      <Link className={`bottom-tab${isWaiting ? ' is-active' : ''}`} href="/waiting">
+        <span className="bottom-tab-pill">
+          <Bell size={22} strokeWidth={1.8} aria-hidden="true" />
+          {waitingCount > 0 && <span className="bottom-tab-badge">{waitingCount}</span>}
+        </span>
+        <span>Waiting</span>
+      </Link>
+      <Link className={`bottom-tab${isChanges ? ' is-active' : ''}`} href={changesHref}>
+        <span className="bottom-tab-pill">
+          <GitBranch size={22} strokeWidth={1.8} aria-hidden="true" />
+        </span>
+        <span>Changes</span>
+      </Link>
+      <Link className={`bottom-tab${isUsage ? ' is-active' : ''}`} href="/usage">
+        <span className="bottom-tab-pill">
+          <BarChart3 size={22} strokeWidth={1.8} aria-hidden="true" />
+        </span>
+        <span>Usage</span>
+      </Link>
+      <button
+        type="button"
+        className="bottom-tab"
+        onClick={(event) => onOpenMore(event.currentTarget)}
+        aria-label="More"
+      >
+        <span className="bottom-tab-pill">
+          <MoreHorizontal size={22} strokeWidth={1.8} aria-hidden="true" />
+        </span>
+        <span>More</span>
+      </button>
+    </nav>
+  )
+}
+
+function DesktopProjectPanel({
+  projectId,
+  projectName,
+  currentSessionId,
+  attentionSessions,
+}: {
+  projectId: string
+  projectName: string
+  currentSessionId?: string
+  attentionSessions?: Record<string, SessionStatus>
+}) {
+  const encodedProject = encodeURIComponent(projectId)
+  const sessions = useApi<SessionSummary[]>(`/api/projects/${encodedProject}/sessions`)
+  useLiveChanges(sessions.reload, (change) => change.project === projectId)
+  const visibleSessions = sessions.data?.filter((session) => !session.archived) ?? []
+
+  return (
+    <section className="desktop-sessions-panel" aria-label={`${projectName} chats`}>
+      <div className="desktop-sessions-header">
+        <span className="truncate">{projectName}</span>
+        <Link
+          className="sidebar-icon-action"
+          href={`/p/${encodedProject}/new`}
+          aria-label={`New chat in ${projectName}`}
+          title="New chat"
+        >
+          <Plus size={18} strokeWidth={2} aria-hidden="true" />
+        </Link>
+      </div>
+      <div className="desktop-sessions-list">
+        {visibleSessions.map((session) => {
+          const status = attentionSessions?.[`${projectId}/${session.id}`]
+          const active = session.id === currentSessionId
+          const meta =
+            status === 'needs_you'
+              ? 'Waiting for you'
+              : status === 'working'
+                ? 'Working'
+                : session.pinned
+                  ? 'Pinned'
+                  : formatAgo(session.updatedAt)
+          return (
+            <Link
+              key={session.id}
+              className={`desktop-session-row${active ? ' is-active' : ''}${status === 'needs_you' ? ' is-needs-you' : ''}`}
+              href={`/p/${encodedProject}/s/${encodeURIComponent(session.id)}`}
+              aria-current={active ? 'page' : undefined}
+            >
+              <NavStatusDot status={status} />
+              <div className="desktop-session-main">
+                <div className="desktop-session-title">{session.title}</div>
+                <div className="desktop-session-meta">{meta}</div>
+              </div>
+              {status === 'needs_you' ? (
+                <span className="desktop-session-pill is-needs-you">Needs you</span>
+              ) : status === 'working' ? (
+                <span className="desktop-session-pill is-working">Working</span>
+              ) : (
+                <ChevronRight size={18} strokeWidth={1.8} className="desktop-session-chevron" aria-hidden="true" />
+              )}
+            </Link>
+          )
+        })}
+        {visibleSessions.length === 0 && sessions.data && (
+          <p className="sidebar-empty-hint">No active chats.</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function MobileDrawer({
+  isOpen,
+  onClose,
+  projects,
+  waitingCount,
+  changesHref,
+  attentionSessions,
+}: {
+  isOpen: boolean
+  onClose: () => void
+  projects?: Project[]
+  waitingCount: number
+  changesHref: string
+  attentionSessions?: Record<string, SessionStatus>
+}) {
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -138,26 +346,87 @@ function MobileDrawer({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
           if ((event.target as Element).closest('a')) onClose()
         }}
       >
-        <WorkspaceNav onClose={onClose} closeButtonRef={closeButtonRef} />
+        <WorkspaceNav
+          onClose={onClose}
+          closeButtonRef={closeButtonRef}
+          projects={projects}
+          waitingCount={waitingCount}
+          changesHref={changesHref}
+          attentionSessions={attentionSessions}
+        />
       </aside>
     </>,
     document.body,
   )
 }
 
-function WorkspaceNav({ onClose, closeButtonRef }: { onClose?: () => void; closeButtonRef?: RefObject<HTMLButtonElement | null> }) {
+function DrawerUsageMeter() {
+  const usage = useApi<UsageReport>('/api/usage')
+  useLiveChanges(usage.reload)
+  const limits = usage.data?.planLimits
+  if (!limits?.rate_limits_available) return null
+  const fiveHour = limits.rate_limits.five_hour
+  const sevenDay = limits.rate_limits.seven_day
+  if (!fiveHour && !sevenDay) return null
+
+  return (
+    <Link href="/usage" className="sidebar-usage" aria-label="Usage limits">
+      {fiveHour && (
+        <div className="sidebar-usage-block">
+          <div className="sidebar-usage-row">
+            <span>5-hour limit</span>
+            <span>{Math.round(fiveHour.utilization)}%</span>
+          </div>
+          <div className="sidebar-usage-track">
+            <div
+              className="sidebar-usage-fill"
+              style={{ width: `${Math.min(100, Math.max(0, fiveHour.utilization))}%` }}
+            />
+          </div>
+        </div>
+      )}
+      {sevenDay && (
+        <div className="sidebar-usage-block">
+          <div className="sidebar-usage-row">
+            <span>Weekly</span>
+            <span>{Math.round(sevenDay.utilization)}%</span>
+          </div>
+          <div className="sidebar-usage-track">
+            <div
+              className="sidebar-usage-fill"
+              style={{ width: `${Math.min(100, Math.max(0, sevenDay.utilization))}%` }}
+            />
+          </div>
+        </div>
+      )}
+    </Link>
+  )
+}
+
+function WorkspaceNav({
+  onClose,
+  closeButtonRef,
+  projects,
+  waitingCount,
+  changesHref,
+  attentionSessions,
+}: {
+  onClose?: () => void
+  closeButtonRef?: RefObject<HTMLButtonElement | null>
+  projects?: Project[]
+  waitingCount: number
+  changesHref: string
+  attentionSessions?: Record<string, SessionStatus>
+}) {
   const [location] = useLocation()
   const { projectId, sessionId } = parseRoute(location)
-  const projects = useApi<Project[]>('/api/projects')
-  useLiveChanges(projects.reload)
-  const attention = useAttention()
 
   const [overrides, setOverrides] = useState<{ routeProject?: string; map: Record<string, boolean> }>({
     routeProject: projectId,
     map: {},
   })
   const activeMap = overrides.routeProject === projectId ? overrides.map : {}
-  const defaultExpandedId = projectId ?? projects.data?.[0]?.id
+  const defaultExpandedId = projectId ?? projects?.[0]?.id
 
   const toggleProject = (id: string, currentExpanded: boolean) => {
     setOverrides((prev) => {
@@ -186,32 +455,47 @@ function WorkspaceNav({ onClose, closeButtonRef }: { onClose?: () => void; close
         )}
       </div>
 
-      <div className="sidebar-usage">
-        <UsageBar compact />
-      </div>
-
-      <nav className="sidebar-nav" aria-label="Primary">
-        <Link className={`sidebar-nav-link${location === '/' ? ' is-active' : ''}`} href="/">
-          <FolderOpen size={20} strokeWidth={1.8} aria-hidden="true" />
-          <span>Projects</span>
-        </Link>
-        <Link className={`sidebar-nav-link${location === '/search' ? ' is-active' : ''}`} href="/search">
-          <Search size={20} strokeWidth={1.8} aria-hidden="true" />
-          <span>Search</span>
-        </Link>
-        <Link className={`sidebar-nav-link${location === '/usage' ? ' is-active' : ''}`} href="/usage">
-          <BarChart3 size={20} strokeWidth={1.8} aria-hidden="true" />
-          <span>Usage</span>
-        </Link>
-        <Link className={`sidebar-nav-link${location === '/settings' ? ' is-active' : ''}`} href="/settings">
-          <Settings size={20} strokeWidth={1.8} aria-hidden="true" />
-          <span>Settings</span>
-        </Link>
-      </nav>
+      <DrawerUsageMeter />
 
       <div className="sidebar-scroll">
+        <nav className="sidebar-nav" aria-label="Primary">
+          <Link className={`sidebar-nav-link${location === '/' ? ' is-active' : ''}`} href="/">
+            <FolderOpen size={20} strokeWidth={1.8} aria-hidden="true" />
+            <span>Projects</span>
+          </Link>
+          <Link className={`sidebar-nav-link${location === '/waiting' ? ' is-active' : ''}`} href="/waiting">
+            <Bell size={20} strokeWidth={1.8} aria-hidden="true" />
+            <span>Waiting</span>
+            {waitingCount > 0 && <span className="sidebar-nav-badge">{waitingCount}</span>}
+          </Link>
+          <Link className={`sidebar-nav-link${location.endsWith('/changes') ? ' is-active' : ''}`} href={changesHref}>
+            <GitBranch size={20} strokeWidth={1.8} aria-hidden="true" />
+            <span>Changes</span>
+          </Link>
+          <Link className={`sidebar-nav-link${location === '/usage' ? ' is-active' : ''}`} href="/usage">
+            <BarChart3 size={20} strokeWidth={1.8} aria-hidden="true" />
+            <span>Usage</span>
+          </Link>
+          <Link className={`sidebar-nav-link${location === '/search' ? ' is-active' : ''}`} href="/search">
+            <Search size={20} strokeWidth={1.8} aria-hidden="true" />
+            <span>Search</span>
+          </Link>
+          <Link className={`sidebar-nav-link${location === '/history' ? ' is-active' : ''}`} href="/history">
+            <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
+            <span>History</span>
+          </Link>
+          <Link className={`sidebar-nav-link${location === '/diagnostics' ? ' is-active' : ''}`} href="/diagnostics">
+            <Wifi size={20} strokeWidth={1.8} aria-hidden="true" />
+            <span>Diagnostics</span>
+          </Link>
+          <Link className={`sidebar-nav-link${location === '/settings' ? ' is-active' : ''}`} href="/settings">
+            <SlidersHorizontal size={20} strokeWidth={1.8} aria-hidden="true" />
+            <span>Settings</span>
+          </Link>
+        </nav>
+
         <div className="sidebar-groups">
-          {projects.data?.map((project) => {
+          {projects?.map((project) => {
             const expanded = activeMap[project.id] ?? project.id === defaultExpandedId
             return (
               <ProjectGroup
@@ -220,7 +504,7 @@ function WorkspaceNav({ onClose, closeButtonRef }: { onClose?: () => void; close
                 expanded={expanded}
                 isCurrentProject={project.id === projectId}
                 currentSessionId={sessionId}
-                attentionSessions={attention.data?.sessions}
+                attentionSessions={attentionSessions}
                 onToggle={() => toggleProject(project.id, expanded)}
               />
             )
@@ -247,6 +531,7 @@ function ProjectGroup({
   onToggle: () => void
 }) {
   const encodedProject = encodeURIComponent(project.id)
+  const status = projectStatus(attentionSessions, project.id)
 
   return (
     <section className="sidebar-group">
@@ -263,28 +548,10 @@ function ProjectGroup({
           ) : (
             <ChevronRight size={16} strokeWidth={1.8} className="sidebar-group-chevron" aria-hidden="true" />
           )}
-          <StatusDot status={projectStatus(attentionSessions, project.id)} />
+          <NavStatusDot status={status} />
           <span className="truncate">{project.name}</span>
           {project.muted && <BellOff size={12} strokeWidth={1.75} className="sidebar-muted-icon" aria-label="Muted" />}
         </button>
-        <div className="sidebar-section-actions">
-          <Link
-            className="sidebar-icon-action"
-            href={`/p/${encodedProject}/changes`}
-            aria-label={`Git changes in ${project.name}`}
-            title="Git changes"
-          >
-            <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-          <Link
-            className="sidebar-icon-action"
-            href={`/p/${encodedProject}/new`}
-            aria-label={`New chat in ${project.name}`}
-            title="New chat"
-          >
-            <Plus size={15} strokeWidth={2} aria-hidden="true" />
-          </Link>
-        </div>
       </div>
 
       {expanded && (
@@ -333,7 +600,7 @@ function ProjectGroupSessions({
                 title={session.title}
                 aria-current={active ? 'page' : undefined}
               >
-                <StatusDot status={attentionSessions?.[`${projectId}/${session.id}`]} />
+                <NavStatusDot status={attentionSessions?.[`${projectId}/${session.id}`]} />
                 {session.pinned && <Pin size={12} strokeWidth={2} className="sidebar-pin-icon" aria-label="Pinned" />}
                 <span className="truncate">{session.title}</span>
               </Link>
@@ -341,6 +608,14 @@ function ProjectGroupSessions({
           )
         })}
       </ul>
+      <Link className="sidebar-item sidebar-item-muted" href={`/p/${encodedProject}/changes`}>
+        <GitBranch size={16} strokeWidth={1.8} aria-hidden="true" />
+        <span>Changes</span>
+      </Link>
+      <Link className="sidebar-item sidebar-item-strong" href={`/p/${encodedProject}/new`}>
+        <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+        <span>New chat</span>
+      </Link>
       {visibleSessions.length > maxGroupChats && (
         <Link className="sidebar-show-all" href={`/p/${encodedProject}`}>
           Show all ({visibleSessions.length})

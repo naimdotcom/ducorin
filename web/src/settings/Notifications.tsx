@@ -24,7 +24,6 @@ type NotificationStatus = {
   problem?: string
 }
 
-// What this browser can do about push, as one status so impossible combinations can't show.
 type DeviceState = 'checking' | 'insecure' | 'unsupported' | 'blocked' | 'off' | 'on' | 'switching'
 
 function initialDeviceState(): DeviceState {
@@ -105,127 +104,196 @@ export default function Notifications({ local }: { local: boolean }) {
   const data = status.data
   if (!data) return null
   const preferences = data.preferences
-  return (
-    <section className="card">
-      <h2>Notifications</h2>
 
-      {!local && <DevicePush device={device} status={data} onSwitch={switchDevice} />}
+  return (
+    <section className="settings-card">
+      {!local && <DevicePushRow device={device} status={data} onSwitch={switchDevice} />}
+
       {local && !data.tailscaleHttps && (
-        <p className="hint">
-          Phones need HTTPS for notifications. Turn on <strong>HTTPS Certificates</strong> in the Tailscale admin console
-          (DNS page); Tether picks it up within a minute and the phone address switches to https.
-          {data.problem && <span className="problem"> ({data.problem})</span>}
+        <div className="settings-row">
+          <div className="settings-row-main">
+            <div className="settings-row-title">HTTPS required for phone push</div>
+            <div className="settings-row-sub">
+              Turn on HTTPS Certificates in Tailscale DNS settings.
+              {data.problem ? ` (${data.problem})` : ''}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {data.macSupported && (
+        <SwitchRow
+          title="Show on this computer"
+          subtitle="Desktop notifications on macOS"
+          checked={preferences.mac}
+          onChange={(checked) => setPreference({ mac: checked })}
+        />
+      )}
+
+      <SwitchRow
+        title="Push on finish"
+        subtitle="Notify when Claude finishes, not only when it needs you"
+        checked={preferences.finished}
+        onChange={(checked) => setPreference({ finished: checked })}
+      />
+
+      <SwitchRow
+        title="Answer from phone"
+        subtitle="Allow or deny permission requests remotely"
+        checked={preferences.answerFromPhone}
+        onChange={(checked) => setPreference({ answerFromPhone: checked })}
+      />
+
+      <SwitchRow
+        title="Quiet hours"
+        subtitle={
+          preferences.quietHoursEnabled
+            ? `${preferences.quietHoursStart} to ${preferences.quietHoursEnd}`
+            : 'Off'
+        }
+        checked={preferences.quietHoursEnabled}
+        onChange={(checked) => setPreference({ quietHoursEnabled: checked })}
+      />
+
+      {preferences.quietHoursEnabled && (
+        <div className="quiet-hours-panel">
+          <div className="quiet-hours-times">
+            <label className="quiet-hours-field">
+              From
+              <input
+                type="time"
+                value={preferences.quietHoursStart}
+                onChange={(event) => {
+                  if (event.target.value) void setPreference({ quietHoursStart: event.target.value })
+                }}
+              />
+            </label>
+            <label className="quiet-hours-field">
+              To
+              <input
+                type="time"
+                value={preferences.quietHoursEnd}
+                onChange={(event) => {
+                  if (event.target.value) void setPreference({ quietHoursEnd: event.target.value })
+                }}
+              />
+            </label>
+          </div>
+          <label className="choice">
+            <input
+              type="checkbox"
+              checked={preferences.quietHoursAllowNeedsYou}
+              onChange={(event) => setPreference({ quietHoursAllowNeedsYou: event.target.checked })}
+            />
+            Still notify when Claude needs you
+          </label>
+        </div>
+      )}
+
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-title">Test notification</div>
+          <div className="settings-row-sub">Send a push to all subscribed devices</div>
+        </div>
+        <button type="button" className="settings-pill settings-pill-action" onClick={sendTest}>
+          Send test
+        </button>
+      </div>
+
+      {message && (
+        <p className={`${message.ok ? 'form-success' : 'form-error'} settings-row-message`}>
+          {message.text}
         </p>
       )}
-
-      <div className="choice-list">
-        {data.macSupported && (
-          <label className="choice">
-            <input type="checkbox" checked={preferences.mac} onChange={(event) => setPreference({ mac: event.target.checked })} />
-            Show on this computer
-          </label>
-        )}
-        <label className="choice">
-          <input type="checkbox" checked={preferences.finished} onChange={(event) => setPreference({ finished: event.target.checked })} />
-          Also when Claude finishes (not only when it needs you)
-        </label>
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={preferences.answerFromPhone}
-            onChange={(event) => setPreference({ answerFromPhone: event.target.checked })}
-          />
-          Answer permission requests from the phone
-        </label>
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={preferences.quietHoursEnabled}
-            onChange={(event) => setPreference({ quietHoursEnabled: event.target.checked })}
-          />
-          Quiet hours
-        </label>
-        {preferences.quietHoursEnabled && (
-          <div className="quiet-hours-panel">
-            <div className="quiet-hours-times">
-              <label className="quiet-hours-field">
-                From
-                <input
-                  type="time"
-                  value={preferences.quietHoursStart}
-                  onChange={(event) => {
-                    if (event.target.value) void setPreference({ quietHoursStart: event.target.value })
-                  }}
-                />
-              </label>
-              <label className="quiet-hours-field">
-                To
-                <input
-                  type="time"
-                  value={preferences.quietHoursEnd}
-                  onChange={(event) => {
-                    if (event.target.value) void setPreference({ quietHoursEnd: event.target.value })
-                  }}
-                />
-              </label>
-            </div>
-            <label className="choice">
-              <input
-                type="checkbox"
-                checked={preferences.quietHoursAllowNeedsYou}
-                onChange={(event) => setPreference({ quietHoursAllowNeedsYou: event.target.checked })}
-              />
-              Still notify when Claude needs you
-            </label>
-            <p className="hint">Silences desktop and phone notifications during these local hours.</p>
-          </div>
-        )}
-      </div>
-      {preferences.answerFromPhone && (
-        <p className="hint">Claude Code waits until you allow or deny, here or at the computer.</p>
-      )}
-      {message && <p className={message.ok ? 'form-success' : 'form-error'}>{message.text}</p>}
-      <button type="button" className="secondary-button" onClick={sendTest}>
-        Send a test notification
-      </button>
     </section>
   )
 }
 
-function DevicePush({ device, status, onSwitch }: { device: DeviceState; status: NotificationStatus; onSwitch: (on: boolean) => void }) {
-  switch (device) {
-    case 'insecure':
-      return (
-        <p className="hint">
-          {status.tailscaleHttps
-            ? 'Open Tether with its https address (scan the QR code on the computer again) to turn on notifications.'
-            : 'Notifications need HTTPS. On the computer, turn on HTTPS Certificates in the Tailscale admin console (DNS page).'}
-        </p>
-      )
-    case 'unsupported':
-      return <p className="hint">This browser can't receive notifications. On Android, use Chrome.</p>
-    case 'blocked':
-      return (
-        <p className="form-error">
-          Notifications are blocked. In Android, allow them in Chrome site settings (tap the icon in the address bar) and
-          in Android Settings → Apps → Tether/Chrome → Notifications, and set Battery to Unrestricted.
-        </p>
-      )
-    case 'checking':
-      return null
-    default:
-      return (
-        <div className="device-push">
-          <p className="hint">{device === 'on' ? 'This phone gets notifications.' : 'This phone gets no notifications yet.'}</p>
-          <button
-            type="button"
-            className={device === 'on' ? 'secondary-button' : 'primary-button'}
-            disabled={device === 'switching'}
-            onClick={() => onSwitch(device !== 'on')}
-          >
-            {device === 'on' ? 'Turn off on this phone' : 'Turn on for this phone'}
-          </button>
+function SwitchRow({
+  title,
+  subtitle,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string
+  subtitle?: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <div className="settings-row">
+      <div className="settings-row-main">
+        <div className="settings-row-title">{title}</div>
+        {subtitle && <div className="settings-row-sub">{subtitle}</div>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={title}
+        className={`settings-switch${checked ? ' is-on' : ''}`}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+      >
+        <span className="settings-switch-thumb" />
+      </button>
+    </div>
+  )
+}
+
+function DevicePushRow({
+  device,
+  status,
+  onSwitch,
+}: {
+  device: DeviceState
+  status: NotificationStatus
+  onSwitch: (on: boolean) => void
+}) {
+  if (device === 'checking') return null
+  if (device === 'insecure') {
+    return (
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-title">Push on this phone</div>
+          <div className="settings-row-sub">
+            {status.tailscaleHttps
+              ? 'Open Tether over HTTPS to enable push'
+              : 'Enable HTTPS Certificates in Tailscale DNS'}
+          </div>
         </div>
-      )
+      </div>
+    )
   }
+  if (device === 'unsupported') {
+    return (
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-title">Push on this phone</div>
+          <div className="settings-row-sub">Not supported in this browser</div>
+        </div>
+      </div>
+    )
+  }
+  if (device === 'blocked') {
+    return (
+      <div className="settings-row">
+        <div className="settings-row-main">
+          <div className="settings-row-title">Push on this phone</div>
+          <div className="settings-row-sub">Blocked in browser notification settings</div>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <SwitchRow
+      title="Push on this phone"
+      subtitle="Allow and Needs you"
+      checked={device === 'on'}
+      disabled={device === 'switching'}
+      onChange={(on) => onSwitch(on)}
+    />
+  )
 }

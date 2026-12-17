@@ -1,13 +1,13 @@
 .diagnostics-page {
-  min-height: 0;
-  overflow-y: auto;
   padding-bottom: 24px;
 }
 
-.diagnostics-message { margin: 14px 16px 0; }
+.diagnostics-message {
+  margin: 14px 0 0;
+}
 
 .diagnostics-summary {
-  margin: 14px 16px 0;
+  margin: 14px 0 0;
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -21,27 +21,39 @@
   font-weight: 650;
 }
 
-.diagnostics-summary-head span { color: var(--muted); }
-.diagnostics-progress { height: 8px; overflow: hidden; border-radius: 4px; background: var(--tool-background); }
-.diagnostics-progress span { display: block; height: 100%; background: var(--ok); }
+.diagnostics-summary-head span {
+  color: var(--muted);
+}
+
+.diagnostics-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--tool-background);
+}
+
+.diagnostics-progress span {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
 
 .diagnostics-section-label {
   margin: 0;
-  padding: 18px 16px 8px;
+  padding: 18px 0 8px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: .06em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .diagnostics-checks {
   list-style: none;
-  margin: 0 16px;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -54,51 +66,51 @@
   padding: 8px 14px;
   border-bottom: 1px solid var(--border);
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.diagnostics-check:last-child { border-bottom: 0; }
-
-.diagnostics-check-head {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
 }
 
-.diagnostics-check-head strong {
+.diagnostics-check:last-child {
+  border-bottom: 0;
+}
+
+.diagnostics-check-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.diagnostics-check-title {
   font-size: 15px;
   font-weight: 550;
   color: var(--strong);
 }
 
 .diagnostics-badge {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  border-radius: 11px;
   font-size: 12px;
-  font-weight: 600;
-  flex-shrink: 0;
-  border: 0;
-  background: var(--tool-background);
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .diagnostics-badge-ok {
-  color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+  background: var(--diff-added);
+  color: var(--diff-added-text);
 }
 
 .diagnostics-badge-warning {
+  background: var(--tool-background);
   color: var(--warning);
-  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
 }
 
 .diagnostics-badge-problem {
-  color: var(--error);
-  border-color: color-mix(in srgb, var(--error) 45%, var(--border));
+  background: var(--diff-removed);
+  color: var(--diff-removed-text);
 }
 
 .diagnostics-detail {
@@ -154,17 +166,9 @@
   border: 1px solid var(--border);
   background: var(--code-background);
   color: var(--foreground);
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   font-size: 12px;
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.settings-diagnostics-hint {
-  margin-bottom: 12px;
-}
-
-.settings-diagnostics-link {
-  text-decoration: none;
 }

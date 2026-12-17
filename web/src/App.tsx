@@ -14,6 +14,7 @@ import Sessions from './pages/Sessions'
 import Settings from './pages/Settings'
 import Setup from './pages/Setup'
 import Usage from './pages/Usage'
+import Waiting from './pages/Waiting'
 import { refreshPushSubscription } from './push'
 import { useTheme } from './theme'
 
@@ -67,6 +68,7 @@ export default function App() {
     <Shell>
       <Switch>
         <Route path="/">{() => <Projects local={local} />}</Route>
+        <Route path="/waiting">{() => <Waiting />}</Route>
         <Route path="/search">{() => <Search />}</Route>
         <Route path="/usage">{() => <Usage />}</Route>
         <Route path="/p/:project">{(params) => <Sessions projectId={params.project} />}</Route>
