@@ -20,6 +20,7 @@ import Usage from './pages/Usage'
 import Waiting from './pages/Waiting'
 import You from './pages/You'
 import Addons from './settings/Addons'
+import Artifacts from './settings/Artifacts'
 import CommitMessages from './settings/CommitMessages'
 import Notifications from './settings/Notifications'
 import Security from './settings/Security'
@@ -112,6 +113,7 @@ export default function App() {
             <Route path="/settings/notifications">{() => <Notifications local={local} />}</Route>
             <Route path="/settings/voice">{() => <VoiceInput />}</Route>
             <Route path="/settings/commit-messages">{() => <CommitMessages />}</Route>
+            <Route path="/settings/artifacts">{() => <Artifacts />}</Route>
             <Route path="/settings/agents">{() => <Addons local={local} />}</Route>
             <Route path="/settings/security">{() => <Security local={local} onSignedOut={status.reload} />}</Route>
             <Route path="/history">{() => <History />}</Route>

@@ -75,6 +75,7 @@ type DailyUsage struct {
 
 // ModelUsage summarizes usage for a single model.
 type ModelUsage struct {
+	Agent            string  `json:"agent"`
 	Model            string  `json:"model"`
 	Priced           bool    `json:"priced"`
 	InputTokens      int64   `json:"inputTokens"`
@@ -85,27 +86,43 @@ type ModelUsage struct {
 	CostUSD          float64 `json:"costUsd"`
 }
 
-// ProjectUsage summarizes usage for a single project.
-type ProjectUsage struct {
-	ID               string  `json:"id"`
-	Name             string  `json:"name"`
+// AgentUsage summarizes usage for a single agent across all history windows.
+type AgentUsage struct {
+	Agent            string  `json:"agent"`
 	InputTokens      int64   `json:"inputTokens"`
 	OutputTokens     int64   `json:"outputTokens"`
 	CacheReadTokens  int64   `json:"cacheReadTokens"`
 	CacheWriteTokens int64   `json:"cacheWriteTokens"`
 	TotalTokens      int64   `json:"totalTokens"`
 	CostUSD          float64 `json:"costUsd"`
+	UnpricedTokens   int64   `json:"unpricedTokens"`
+}
+
+// ProjectUsage summarizes usage for a single project.
+type ProjectUsage struct {
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	Agents           []string `json:"agents"`
+	InputTokens      int64    `json:"inputTokens"`
+	OutputTokens     int64    `json:"outputTokens"`
+	CacheReadTokens  int64    `json:"cacheReadTokens"`
+	CacheWriteTokens int64    `json:"cacheWriteTokens"`
+	TotalTokens      int64    `json:"totalTokens"`
+	CostUSD          float64  `json:"costUsd"`
 }
 
 // UsageAnalytics holds de-duplicated transcript cost and token analytics.
 type UsageAnalytics struct {
-	Today      UsageTotals    `json:"today"`
-	Last7Days  UsageTotals    `json:"last7Days"`
-	Last30Days UsageTotals    `json:"last30Days"`
-	AllTime    UsageTotals    `json:"allTime"`
-	Daily      []DailyUsage   `json:"daily"`
-	Models     []ModelUsage   `json:"models"`
-	Projects   []ProjectUsage `json:"projects"`
+	Agent           string         `json:"agent,omitempty"`
+	Agents          []AgentUsage   `json:"agents"`
+	PricesUpdatedAt string         `json:"pricesUpdatedAt,omitempty"`
+	Today           UsageTotals    `json:"today"`
+	Last7Days       UsageTotals    `json:"last7Days"`
+	Last30Days      UsageTotals    `json:"last30Days"`
+	AllTime         UsageTotals    `json:"allTime"`
+	Daily           []DailyUsage   `json:"daily"`
+	Models          []ModelUsage   `json:"models"`
+	Projects        []ProjectUsage `json:"projects"`
 }
 
 type modelPrice struct {
@@ -181,10 +198,18 @@ func PriceUsage(model, speed string, input, output, cacheRead, cache5m, cache1h 
 	return cost, true
 }
 
-// UsageAnalytics scans all transcript files (including subagent transcripts) under the library root,
-// de-duplicates repeated message/request entries, persists changed files to the store, and aggregates
-// token and cost analytics from the stored history.
+// UsageAnalytics scans transcripts for all configured agents and aggregates combined usage.
 func (library *Library) UsageAnalytics(now time.Time) (UsageAnalytics, error) {
+	return library.UsageAnalyticsFor(now, "")
+}
+
+// UsageAnalyticsFor scans transcripts for Claude, Codex, and Tether extraRoots, persists changed files
+// to the store, and aggregates analytics optionally filtered to a single agent ID ("" or "all" means all).
+func (library *Library) UsageAnalyticsFor(now time.Time, agentFilter string) (UsageAnalytics, error) {
+	filter := strings.TrimSpace(strings.ToLower(agentFilter))
+	if filter == "all" {
+		filter = ""
+	}
 	var collected []store.UsageEvent
 	projectCwds := map[string]string{}
 
@@ -223,10 +248,20 @@ func (library *Library) UsageAnalytics(now time.Time) (UsageAnalytics, error) {
 		return UsageAnalytics{}, err
 	}
 
+	if codexEvents, err := library.scanCodexUsage(projectCwds); err == nil {
+		collected = append(collected, codexEvents...)
+	}
+	if extraEvents, err := library.scanExtraRootUsage(projectCwds); err == nil {
+		collected = append(collected, extraEvents...)
+	}
+
 	deduped := dedupUsageEvents(collected)
 	if len(deduped) > 0 {
 		projectNames := map[string]string{}
 		for i := range deduped {
+			if deduped[i].ProjectName != "" {
+				continue
+			}
 			projectID := deduped[i].ProjectID
 			name, ok := projectNames[projectID]
 			if !ok {
@@ -242,6 +277,8 @@ func (library *Library) UsageAnalytics(now time.Time) (UsageAnalytics, error) {
 		}
 	}
 
+	var priceCache map[string]store.ModelPrice
+	var pricesUpdatedAt string
 	if library.store != nil {
 		if err := library.store.UpsertUsageEvents(deduped); err != nil {
 			return UsageAnalytics{}, err
@@ -250,9 +287,24 @@ func (library *Library) UsageAnalytics(now time.Time) (UsageAnalytics, error) {
 		if err != nil {
 			return UsageAnalytics{}, err
 		}
-		return buildUsageAnalytics(library.filterHiddenUsageEvents(stored, projectCwds), now), nil
+		if prices, err := library.store.ModelPrices(); err == nil && len(prices) > 0 {
+			priceCache = make(map[string]store.ModelPrice, len(prices))
+			var newest time.Time
+			for _, p := range prices {
+				priceCache[p.ModelKey] = p
+				if p.UpdatedAt.After(newest) {
+					newest = p.UpdatedAt
+				}
+			}
+			if !newest.IsZero() {
+				pricesUpdatedAt = newest.UTC().Format(time.RFC3339)
+			}
+		}
+		analytics := buildUsageAnalyticsFor(library.filterHiddenUsageEvents(stored, projectCwds), priceCache, now, filter)
+		analytics.PricesUpdatedAt = pricesUpdatedAt
+		return analytics, nil
 	}
-	return buildUsageAnalytics(library.filterHiddenUsageEvents(deduped, projectCwds), now), nil
+	return buildUsageAnalyticsFor(library.filterHiddenUsageEvents(deduped, projectCwds), nil, now, filter), nil
 }
 
 func (library *Library) filterHiddenUsageEvents(events []store.UsageEvent, projectCwds map[string]string) []store.UsageEvent {
@@ -315,6 +367,10 @@ func dedupUsageEvents(events []store.UsageEvent) []store.UsageEvent {
 }
 
 func buildUsageAnalytics(events []store.UsageEvent, now time.Time) UsageAnalytics {
+	return buildUsageAnalyticsFor(events, nil, now, "")
+}
+
+func buildUsageAnalyticsFor(events []store.UsageEvent, priceCache map[string]store.ModelPrice, now time.Time, agentFilter string) UsageAnalytics {
 	localNow := now.In(time.Local)
 	todayStart := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, localNow.Location())
 	last7Start := todayStart.AddDate(0, 0, -6)
@@ -329,16 +385,45 @@ func buildUsageAnalytics(events []store.UsageEvent, now time.Time) UsageAnalytic
 	}
 
 	analytics := UsageAnalytics{
+		Agent:    agentFilter,
+		Agents:   []AgentUsage{},
 		Daily:    daily,
 		Models:   []ModelUsage{},
 		Projects: []ProjectUsage{},
 	}
+	agentMap := map[string]*AgentUsage{}
 	modelMap := map[string]*ModelUsage{}
 	projectMap := map[string]*ProjectUsage{}
+	projectAgents := map[string]map[string]bool{}
 
 	for _, event := range events {
-		cost, priced := PriceUsage(event.Model, event.Speed, event.InputTokens, event.OutputTokens, event.CacheReadTokens, event.Cache5mTokens, event.Cache1hTokens)
+		agentID := event.Agent
+		if agentID == "" {
+			agentID = "claude"
+		}
+		cost, priced := priceWithCache(priceCache, event.Model, event.Speed, event.InputTokens, event.OutputTokens, event.CacheReadTokens, event.Cache5mTokens, event.Cache1hTokens)
 		tokens := event.TotalTokens()
+
+		// Always record every agent in the Agents summary list.
+		agentEntry, ok := agentMap[agentID]
+		if !ok {
+			agentEntry = &AgentUsage{Agent: agentID}
+			agentMap[agentID] = agentEntry
+		}
+		agentEntry.InputTokens += event.InputTokens
+		agentEntry.OutputTokens += event.OutputTokens
+		agentEntry.CacheReadTokens += event.CacheReadTokens
+		agentEntry.CacheWriteTokens += event.CacheWriteTokens
+		agentEntry.TotalTokens += tokens
+		agentEntry.CostUSD += cost
+		if !priced {
+			agentEntry.UnpricedTokens += tokens
+		}
+
+		if agentFilter != "" && agentID != agentFilter {
+			continue
+		}
+
 		localTime := event.Timestamp.In(localNow.Location())
 
 		addToTotals(&analytics.AllTime, event, cost, priced)
@@ -362,10 +447,11 @@ func buildUsageAnalytics(events []store.UsageEvent, now time.Time) UsageAnalytic
 			analytics.Daily[idx].CostUSD += cost
 		}
 
-		modelKey := normalizeModelID(event.Model)
+		modelName := normalizeModelID(event.Model)
+		modelKey := agentID + ":" + modelName
 		modelEntry, ok := modelMap[modelKey]
 		if !ok {
-			modelEntry = &ModelUsage{Model: modelKey, Priced: priced}
+			modelEntry = &ModelUsage{Agent: agentID, Model: modelName, Priced: priced}
 			modelMap[modelKey] = modelEntry
 		}
 		modelEntry.InputTokens += event.InputTokens
@@ -383,9 +469,11 @@ func buildUsageAnalytics(events []store.UsageEvent, now time.Time) UsageAnalytic
 			}
 			projEntry = &ProjectUsage{ID: event.ProjectID, Name: name}
 			projectMap[event.ProjectID] = projEntry
+			projectAgents[event.ProjectID] = map[string]bool{}
 		} else if projEntry.Name == projEntry.ID && event.ProjectName != "" && event.ProjectName != event.ProjectID {
 			projEntry.Name = event.ProjectName
 		}
+		projectAgents[event.ProjectID][agentID] = true
 		projEntry.InputTokens += event.InputTokens
 		projEntry.OutputTokens += event.OutputTokens
 		projEntry.CacheReadTokens += event.CacheReadTokens
@@ -393,6 +481,19 @@ func buildUsageAnalytics(events []store.UsageEvent, now time.Time) UsageAnalytic
 		projEntry.TotalTokens += tokens
 		projEntry.CostUSD += cost
 	}
+
+	for _, entry := range agentMap {
+		analytics.Agents = append(analytics.Agents, *entry)
+	}
+	sort.Slice(analytics.Agents, func(a, b int) bool {
+		if analytics.Agents[a].CostUSD != analytics.Agents[b].CostUSD {
+			return analytics.Agents[a].CostUSD > analytics.Agents[b].CostUSD
+		}
+		if analytics.Agents[a].TotalTokens != analytics.Agents[b].TotalTokens {
+			return analytics.Agents[a].TotalTokens > analytics.Agents[b].TotalTokens
+		}
+		return analytics.Agents[a].Agent < analytics.Agents[b].Agent
+	})
 
 	for _, entry := range modelMap {
 		analytics.Models = append(analytics.Models, *entry)
@@ -404,10 +505,19 @@ func buildUsageAnalytics(events []store.UsageEvent, now time.Time) UsageAnalytic
 		if analytics.Models[a].TotalTokens != analytics.Models[b].TotalTokens {
 			return analytics.Models[a].TotalTokens > analytics.Models[b].TotalTokens
 		}
-		return analytics.Models[a].Model < analytics.Models[b].Model
+		if analytics.Models[a].Model != analytics.Models[b].Model {
+			return analytics.Models[a].Model < analytics.Models[b].Model
+		}
+		return analytics.Models[a].Agent < analytics.Models[b].Agent
 	})
 
 	for _, entry := range projectMap {
+		agents := make([]string, 0, len(projectAgents[entry.ID]))
+		for id := range projectAgents[entry.ID] {
+			agents = append(agents, id)
+		}
+		sort.Strings(agents)
+		entry.Agents = agents
 		analytics.Projects = append(analytics.Projects, *entry)
 	}
 	sort.Slice(analytics.Projects, func(a, b int) bool {
@@ -503,6 +613,7 @@ func parseUsageFile(path, rel, projectID string, fallbackTime time.Time) cachedU
 							}
 							result.events = append(result.events, store.UsageEvent{
 								DedupKey:         dedupKey,
+								Agent:            "claude",
 								ProjectID:        projectID,
 								Timestamp:        ts,
 								Model:            model,

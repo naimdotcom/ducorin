@@ -460,7 +460,30 @@ func (chat *session) send(message agent.Message) error {
 		chat.finishTurn(err)
 		return agent.ErrStopped
 	}
-	go func() { chat.finishTurn(wait(chat.context, nil)) }()
+	go func() {
+		var result promptResult
+		err := wait(chat.context, &result)
+		if result.Usage != nil && (result.Usage.InputTokens > 0 || result.Usage.OutputTokens > 0 || result.Usage.CachedReadTokens > 0 || result.Usage.CachedWriteTokens > 0) {
+			chat.mutex.Lock()
+			model := chat.run.ActiveModel
+			if model == "" {
+				model = chat.run.Model
+			}
+			chat.mutex.Unlock()
+			chat.chat.Append(map[string]any{
+				"type":  "usage",
+				"agent": chat.driver.manifest.ID,
+				"model": model,
+				"usage": map[string]any{
+					"input_tokens":                result.Usage.InputTokens,
+					"output_tokens":               result.Usage.OutputTokens,
+					"cache_read_input_tokens":     result.Usage.CachedReadTokens,
+					"cache_creation_input_tokens": result.Usage.CachedWriteTokens,
+				},
+			})
+		}
+		chat.finishTurn(err)
+	}()
 	return nil
 }
 

@@ -1,0 +1,86 @@
+.artifact-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.artifact-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.artifact-head-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.artifact-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.artifact-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.artifact-scripts-btn {
+  flex-shrink: 0;
+}
+
+.artifact-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.artifact-body.is-html {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.artifact-pad {
+  padding: 20px 16px;
+}
+
+.artifact-markdown-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 18px 16px 32px;
+}
+
+.artifact-truncated {
+  margin: 0 0 12px;
+}
+
+.artifact-error-box {
+  margin: 20px 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--danger, var(--accent));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.artifact-iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}

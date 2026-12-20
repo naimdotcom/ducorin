@@ -100,6 +100,19 @@ var migrations = []string{
 		path     TEXT PRIMARY KEY,
 		added_at INTEGER NOT NULL
 	);`,
+	`ALTER TABLE usage_events ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude';
+	CREATE INDEX idx_usage_events_agent ON usage_events(agent);
+	CREATE TABLE model_prices (
+		model_key        TEXT PRIMARY KEY,
+		openrouter_id    TEXT NOT NULL DEFAULT '',
+		input_per_m      REAL NOT NULL,
+		output_per_m     REAL NOT NULL,
+		cache_read_per_m REAL NOT NULL DEFAULT 0,
+		cache_write_5m_m REAL NOT NULL DEFAULT 0,
+		cache_write_1h_m REAL NOT NULL DEFAULT 0,
+		source           TEXT NOT NULL DEFAULT 'openrouter',
+		updated_at       INTEGER NOT NULL
+	);`,
 }
 
 type Store struct {
@@ -348,6 +361,7 @@ func (store *Store) ActivePushSubscriptions(usedAfter time.Time) ([]PushSubscrip
 
 type UsageEvent struct {
 	DedupKey         string
+	Agent            string
 	ProjectID        string
 	ProjectName      string
 	Timestamp        time.Time
@@ -359,6 +373,18 @@ type UsageEvent struct {
 	Cache5mTokens    int64
 	Cache1hTokens    int64
 	CacheWriteTokens int64
+}
+
+type ModelPrice struct {
+	ModelKey       string
+	OpenRouterID   string
+	InputPerM      float64
+	OutputPerM     float64
+	CacheReadPerM  float64
+	CacheWrite5mM  float64
+	CacheWrite1hM  float64
+	Source         string
+	UpdatedAt      time.Time
 }
 
 func (event UsageEvent) TotalTokens() int64 {
@@ -376,10 +402,11 @@ func (store *Store) UpsertUsageEvents(events []UsageEvent) error {
 	}
 	statement, err := transaction.Prepare(`
 		INSERT INTO usage_events (
-			dedup_key, project_id, project_name, timestamp, model, speed,
+			dedup_key, agent, project_id, project_name, timestamp, model, speed,
 			input_tokens, output_tokens, cache_read_tokens, cache_5m_tokens, cache_1h_tokens, cache_write_tokens
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(dedup_key) DO UPDATE SET
+			agent = excluded.agent,
 			project_id = excluded.project_id,
 			project_name = excluded.project_name,
 			timestamp = excluded.timestamp,
@@ -399,8 +426,13 @@ func (store *Store) UpsertUsageEvents(events []UsageEvent) error {
 		return err
 	}
 	for _, event := range events {
+		agentID := event.Agent
+		if agentID == "" {
+			agentID = "claude"
+		}
 		if _, err := statement.Exec(
 			event.DedupKey,
+			agentID,
 			event.ProjectID,
 			event.ProjectName,
 			event.Timestamp.Unix(),
@@ -424,7 +456,7 @@ func (store *Store) UpsertUsageEvents(events []UsageEvent) error {
 
 func (store *Store) UsageEvents() ([]UsageEvent, error) {
 	rows, err := store.db.Query(`
-		SELECT dedup_key, project_id, project_name, timestamp, model, speed,
+		SELECT dedup_key, agent, project_id, project_name, timestamp, model, speed,
 			input_tokens, output_tokens, cache_read_tokens, cache_5m_tokens, cache_1h_tokens, cache_write_tokens
 		FROM usage_events
 	`)
@@ -438,6 +470,7 @@ func (store *Store) UsageEvents() ([]UsageEvent, error) {
 		var ts int64
 		if err := rows.Scan(
 			&event.DedupKey,
+			&event.Agent,
 			&event.ProjectID,
 			&event.ProjectName,
 			&ts,
@@ -452,8 +485,101 @@ func (store *Store) UsageEvents() ([]UsageEvent, error) {
 		); err != nil {
 			return nil, err
 		}
+		if event.Agent == "" {
+			event.Agent = "claude"
+		}
 		event.Timestamp = time.Unix(ts, 0)
 		events = append(events, event)
 	}
 	return events, rows.Err()
+}
+
+func (store *Store) UpsertModelPrices(prices []ModelPrice) error {
+	if len(prices) == 0 {
+		return nil
+	}
+	transaction, err := store.db.Begin()
+	if err != nil {
+		return err
+	}
+	statement, err := transaction.Prepare(`
+		INSERT INTO model_prices (
+			model_key, openrouter_id, input_per_m, output_per_m,
+			cache_read_per_m, cache_write_5m_m, cache_write_1h_m, source, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(model_key) DO UPDATE SET
+			openrouter_id = excluded.openrouter_id,
+			input_per_m = excluded.input_per_m,
+			output_per_m = excluded.output_per_m,
+			cache_read_per_m = excluded.cache_read_per_m,
+			cache_write_5m_m = excluded.cache_write_5m_m,
+			cache_write_1h_m = excluded.cache_write_1h_m,
+			source = excluded.source,
+			updated_at = excluded.updated_at
+		WHERE model_prices.source != 'manual' OR excluded.source = 'manual'
+	`)
+	if err != nil {
+		transaction.Rollback()
+		return err
+	}
+	for _, price := range prices {
+		source := price.Source
+		if source == "" {
+			source = "openrouter"
+		}
+		updatedAt := price.UpdatedAt
+		if updatedAt.IsZero() {
+			updatedAt = time.Now()
+		}
+		if _, err := statement.Exec(
+			price.ModelKey,
+			price.OpenRouterID,
+			price.InputPerM,
+			price.OutputPerM,
+			price.CacheReadPerM,
+			price.CacheWrite5mM,
+			price.CacheWrite1hM,
+			source,
+			updatedAt.Unix(),
+		); err != nil {
+			statement.Close()
+			transaction.Rollback()
+			return err
+		}
+	}
+	statement.Close()
+	return transaction.Commit()
+}
+
+func (store *Store) ModelPrices() ([]ModelPrice, error) {
+	rows, err := store.db.Query(`
+		SELECT model_key, openrouter_id, input_per_m, output_per_m,
+			cache_read_per_m, cache_write_5m_m, cache_write_1h_m, source, updated_at
+		FROM model_prices
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	prices := []ModelPrice{}
+	for rows.Next() {
+		var price ModelPrice
+		var ts int64
+		if err := rows.Scan(
+			&price.ModelKey,
+			&price.OpenRouterID,
+			&price.InputPerM,
+			&price.OutputPerM,
+			&price.CacheReadPerM,
+			&price.CacheWrite5mM,
+			&price.CacheWrite1hM,
+			&price.Source,
+			&ts,
+		); err != nil {
+			return nil, err
+		}
+		price.UpdatedAt = time.Unix(ts, 0)
+		prices = append(prices, price)
+	}
+	return prices, rows.Err()
 }

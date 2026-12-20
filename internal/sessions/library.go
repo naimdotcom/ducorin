@@ -28,12 +28,14 @@ type Library struct {
 	root string
 	// extraRoots hold the chats Tether records itself, in the same layout.
 	extraRoots    []string
+	codexRoot     string
 	store         *store.Store
 	hiddenFolders []string
 
-	mutex      sync.Mutex
-	summaries  map[string]cachedSummary // keyed by file path
-	usageCache map[string]cachedUsageFile
+	mutex       sync.Mutex
+	summaries   map[string]cachedSummary // keyed by file path
+	usageCache  map[string]cachedUsageFile
+	codexLimits *CodexRateLimits
 }
 
 type cachedSummary struct {
@@ -142,6 +144,20 @@ func isSafeName(name string) bool {
 // AddRoot adds a folder of transcripts next to Claude Code's; call it before serving.
 func (library *Library) AddRoot(root string) {
 	library.extraRoots = append(library.extraRoots, root)
+}
+
+// SetCodexRoot configures where Codex rollout JSONL files live (usually ~/.codex/sessions).
+func (library *Library) SetCodexRoot(root string) {
+	library.codexRoot = root
+}
+
+// DefaultCodexRoot returns ~/.codex/sessions on the current machine.
+func DefaultCodexRoot() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".codex", "sessions"), nil
 }
 
 func (library *Library) roots() []string {

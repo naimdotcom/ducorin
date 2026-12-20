@@ -102,6 +102,9 @@ func main() {
 		log.Fatalf("chats folder: %v", err)
 	}
 	library.AddRoot(chatsRoot)
+	if codexRoot, err := sessions.DefaultCodexRoot(); err == nil {
+		library.SetCodexRoot(codexRoot)
+	}
 	watcher.AddRoot(chatsRoot)
 	library.SetStore(database)
 	library.SetHiddenFolders(settings.HiddenFolders)

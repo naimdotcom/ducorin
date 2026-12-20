@@ -92,7 +92,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 	services.Auth.RegisterRoutes(mux)
 	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner}).register(mux)
 	(&hooksAPI{hub: services.Hub, auth: services.Auth, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
-	(&runnerAPI{runner: services.Runner}).register(mux)
+	(&runnerAPI{runner: services.Runner, store: services.Store, library: services.Library}).register(mux)
 	var installed func(agent.Manifest) bool
 	if services.AgentProgram != nil {
 		installed = func(manifest agent.Manifest) bool {
@@ -128,6 +128,11 @@ func New(ui fs.FS, port int, services Services) *Server {
 	if services.Speech != nil {
 		(&speechAPI{speech: services.Speech}).register(mux)
 	}
+	(&artifactsAPI{
+		store:        services.Store,
+		allowedRoots: services.AllowedRoots,
+		brainRoot:    defaultBrainRoot(),
+	}).register(mux)
 	mux.Handle("/", spaHandler(ui))
 	server.handler = server.requireKnownHost(services.Auth.Middleware(mux))
 	return server

@@ -3,8 +3,13 @@ package server
 import (
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"tether/internal/agent"
+	"tether/internal/sessions"
+	"tether/internal/store"
 )
 
 // A message can carry up to four phone photos as base64; the phone shrinks them first, so this is plenty.
@@ -12,8 +17,14 @@ const maxMessageBodyBytes = 32 << 20
 
 const maxSettingsBodyBytes = 4 << 10
 
+const artifactDirName = ".tether-artifacts"
+
+const artifactPromptHint = "\n\n(Note: If you create any .md plan/artifact or .html file, save it inside " + artifactDirName + "/ in this project folder so Tether can preview it on mobile without committing or pushing it to git.)"
+
 type runnerAPI struct {
-	runner agent.Agent
+	runner  agent.Agent
+	store   *store.Store
+	library *sessions.Library
 }
 
 func (api *runnerAPI) register(mux *http.ServeMux) {
@@ -40,12 +51,63 @@ func (api *runnerAPI) handleNewSession(writer http.ResponseWriter, request *http
 	if !readJSON(writer, request, &body, maxMessageBodyBytes) {
 		return
 	}
-	session, err := api.runner.NewSession(request.PathValue("project"), body.Settings, body.Message)
+	project := request.PathValue("project")
+	if api.artifactsEnabled() {
+		if api.library != nil {
+			if folder, err := api.library.ProjectPath(project); err == nil && folder != "" {
+				ensureGitInfoExclude(folder, artifactDirName+"/")
+			}
+		}
+		if strings.TrimSpace(body.Text) != "" && !strings.Contains(body.Text, artifactDirName) {
+			body.Text += artifactPromptHint
+		}
+	}
+	session, err := api.runner.NewSession(project, body.Settings, body.Message)
 	if err != nil {
 		api.reply(writer, request, err)
 		return
 	}
 	writeJSON(writer, request, map[string]string{"sessionId": session})
+}
+
+func (api *runnerAPI) artifactsEnabled() bool {
+	if api.store == nil {
+		return true
+	}
+	raw, ok, err := api.store.Setting(SettingArtifactsEnabled)
+	if err != nil || !ok {
+		return true
+	}
+	return raw != "false"
+}
+
+// ensureGitInfoExclude keeps .tether-artifacts/ untracked locally without modifying the repo's .gitignore.
+func ensureGitInfoExclude(projectFolder, pattern string) {
+	excludePath := filepath.Join(projectFolder, ".git", "info", "exclude")
+	existing, err := os.ReadFile(excludePath)
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(existing), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == pattern || trimmed == strings.TrimSuffix(pattern, "/") {
+			return
+		}
+	}
+	prefix := ""
+	if len(existing) > 0 && !bytesEndsWithNewline(existing) {
+		prefix = "\n"
+	}
+	file, err := os.OpenFile(excludePath, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	_, _ = file.WriteString(prefix + pattern + "\n")
+}
+
+func bytesEndsWithNewline(data []byte) bool {
+	return len(data) > 0 && data[len(data)-1] == '\n'
 }
 
 func (api *runnerAPI) handleSend(writer http.ResponseWriter, request *http.Request) {

@@ -194,6 +194,7 @@ export type DailyUsage = {
 }
 
 export type ModelUsage = {
+  agent?: string
   model: string
   priced: boolean
   inputTokens: number
@@ -204,9 +205,43 @@ export type ModelUsage = {
   costUsd: number
 }
 
+export type AgentUsage = {
+  agent: string
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  totalTokens: number
+  costUsd: number
+  unpricedTokens: number
+}
+
+export type CodexRateLimitWindow = {
+  usedPercent: number
+  windowMinutes: number
+  resetsAt?: string
+}
+
+export type CodexRateLimits = {
+  planType?: string
+  primary?: CodexRateLimitWindow
+  secondary?: CodexRateLimitWindow
+  updatedAt?: string
+}
+
+export type AgentPlanLimit = {
+  agent: string
+  name: string
+  available: boolean
+  planLimits?: PlanLimits
+  codexLimits?: CodexRateLimits
+  error?: string
+}
+
 export type ProjectUsage = {
   id: string
   name: string
+  agents?: string[]
   inputTokens: number
   outputTokens: number
   cacheReadTokens: number
@@ -216,9 +251,13 @@ export type ProjectUsage = {
 }
 
 export type UsageReport = {
+  agent?: string
+  agents?: AgentUsage[]
+  pricesUpdatedAt?: string
   planLimits?: PlanLimits
   limitsError?: string
   planMonthlyUsd?: number
+  agentLimits?: AgentPlanLimit[]
   today: UsageTotals
   last7Days: UsageTotals
   last30Days: UsageTotals

@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  FileText,
   Mic,
   Puzzle,
   QrCode,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'wouter'
 import { apiPost, useApi } from '../api'
+import type { ArtifactSettings } from '../chat/artifactHelpers'
 import { agentName, useAgents } from '../chat/useAgent'
 import IconLink from '../components/IconLink'
 import Appearance from '../settings/Appearance'
@@ -42,6 +44,7 @@ export default function Settings({ onSignedOut, theme }: SettingsProps) {
   const agents = useAgents().data
   const claudeConnection = useApi<ClaudeConnection>('/api/claude-connection')
   const commitMsgSettings = useApi<CommitMessageSettings>('/api/git/commit-message-settings')
+  const artifactSettings = useApi<ArtifactSettings>('/api/artifacts/settings')
   const sessions = useApi<LoginSession[]>('/api/auth/sessions')
 
   const notificationsSubtitle = (() => {
@@ -80,6 +83,13 @@ export default function Settings({ onSignedOut, theme }: SettingsProps) {
       : undefined
     const label = prefs.agent ? (chosen ? agentName(chosen) : prefs.agent) : 'Auto'
     return prefs.model ? `${label} · ${prefs.model}` : `${label} · default model`
+  })()
+
+  const artifactsSubtitle = (() => {
+    const prefs = artifactSettings.data
+    if (!prefs) return '.md & .html preview on phone'
+    if (!prefs.enabled) return 'Off'
+    return prefs.allowHtmlScripts ? '.md & .html · scripts allowed' : '.md & .html · static HTML'
   })()
 
   const securitySubtitle = (() => {
@@ -130,6 +140,16 @@ export default function Settings({ onSignedOut, theme }: SettingsProps) {
           <div className="ui-row-main">
             <div className="ui-row-title">Commit messages</div>
             <div className="ui-row-sub">{commitMsgSubtitle}</div>
+          </div>
+          <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
+        </Link>
+        <Link className="ui-row" href="/settings/artifacts">
+          <span className="ui-row-icon" aria-hidden="true">
+            <FileText size={20} strokeWidth={1.8} />
+          </span>
+          <div className="ui-row-main">
+            <div className="ui-row-title">Artifacts</div>
+            <div className="ui-row-sub">{artifactsSubtitle}</div>
           </div>
           <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
         </Link>

@@ -146,6 +146,16 @@ type promptParams struct {
 	Prompt    []contentBlock `json:"prompt"`
 }
 
+type promptResult struct {
+	StopReason string `json:"stopReason,omitempty"`
+	Usage      *struct {
+		InputTokens       int64 `json:"inputTokens"`
+		OutputTokens      int64 `json:"outputTokens"`
+		CachedReadTokens  int64 `json:"cachedReadTokens"`
+		CachedWriteTokens int64 `json:"cachedWriteTokens"`
+	} `json:"usage,omitempty"`
+}
+
 type updateParams struct {
 	SessionID string `json:"sessionId"`
 	Update    update `json:"update"`
