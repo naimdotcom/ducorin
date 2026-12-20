@@ -284,10 +284,11 @@ func (api *diagnosticsAPI) checkCertificate(tailscaleIP string) DiagnosticCheck 
 	if detail == "" {
 		detail = "No HTTPS certificate yet"
 	}
+	// Without a certificate the phone is refused, so this is a problem, not a warning.
 	return DiagnosticCheck{
 		ID:      "certificate",
 		Label:   "HTTPS certificate",
-		Status:  DiagnosticWarning,
+		Status:  DiagnosticProblem,
 		Detail:  detail,
 		FixHint: "Turn on HTTPS Certificates in the Tailscale admin console (DNS page). Tether checks again every minute.",
 	}

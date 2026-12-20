@@ -147,6 +147,8 @@ func main() {
 		ClaudeSettingsPath: claudeSettingsPath,
 		LogPath:            logPath,
 		AllowedRoots:       settings.AllowedRoots,
+		Quit:               tray.Quit,
+		PreviewPort:        settings.PreviewPort,
 	})
 
 	if err := appServer.Start(); err != nil {

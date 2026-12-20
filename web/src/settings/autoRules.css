@@ -1,0 +1,28 @@
+.auto-rules-intro {
+  margin: 0 0 12px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.auto-rules-pattern {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--code-background);
+  overflow-wrap: anywhere;
+}
+
+.auto-rules-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auto-rules-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}

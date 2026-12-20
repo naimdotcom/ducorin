@@ -15,6 +15,9 @@ const DefaultPort = 7878
 type Settings struct {
 	// Port is the TCP port Tether listens on for both localhost and Tailscale (default 7878).
 	Port int `json:"port"`
+	// PreviewPort is where the phone opens a dev server running on this computer, over Tailscale HTTPS
+	// only (default: Port + 1).
+	PreviewPort int `json:"previewPort"`
 	// AllowedRoots are the folders Tether may start Claude in, with everything below them.
 	AllowedRoots []string `json:"allowedRoots"`
 	// HiddenFolders lists folder paths or folder names to exclude from the project list and usage analytics.
@@ -27,6 +30,7 @@ var defaultAllowedRoots = []string{"~/Developer"}
 
 type rawSettings struct {
 	Port          *int     `json:"port"`
+	PreviewPort   *int     `json:"previewPort"`
 	AllowedRoots  []string `json:"allowedRoots"`
 	HiddenFolders []string `json:"hiddenFolders"`
 }
@@ -49,6 +53,13 @@ func Load(dir string) (Settings, error) {
 			return Settings{}, fmt.Errorf("invalid port %d: must be between 1 and 65535", *raw.Port)
 		}
 		port = *raw.Port
+	}
+	previewPort := port + 1
+	if raw.PreviewPort != nil {
+		if *raw.PreviewPort < 1 || *raw.PreviewPort > 65535 || *raw.PreviewPort == port {
+			return Settings{}, fmt.Errorf("invalid previewPort %d: must be between 1 and 65535 and differ from port", *raw.PreviewPort)
+		}
+		previewPort = *raw.PreviewPort
 	}
 	if raw.AllowedRoots == nil {
 		raw.AllowedRoots = defaultAllowedRoots
@@ -83,5 +94,5 @@ func Load(dir string) (Settings, error) {
 		}
 		hidden = append(hidden, entry)
 	}
-	return Settings{Port: port, AllowedRoots: roots, HiddenFolders: hidden}, nil
+	return Settings{Port: port, PreviewPort: previewPort, AllowedRoots: roots, HiddenFolders: hidden}, nil
 }

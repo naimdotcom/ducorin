@@ -1,18 +1,37 @@
 import { ChevronLeft } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { apiDelete, apiPost, errorMessage, useApi } from '../api'
+import { apiDelete, apiPost, apiPut, errorMessage, useApi } from '../api'
+import CodeBoxes from '../components/CodeBoxes'
 import IconLink from '../components/IconLink'
 import { formatAgo, formatDate, formatDuration } from '../format'
 import '../pages/settings.css'
+import { SwitchRow } from './Switch'
+
+type AuthStatus = {
+  loginFactors: 'both' | 'either'
+}
 
 type LoginSession = {
   id: number
   device: string
   ip: string
-  method: 'password' | 'totp' | 'local'
+  method: 'password' | 'totp' | 'password+totp' | 'local'
   createdAt: string
   lastSeenAt: string
   current: boolean
+}
+
+function sessionMethodLabel(method: LoginSession['method']): string {
+  switch (method) {
+    case 'password+totp':
+      return 'Password + code'
+    case 'totp':
+      return 'authenticator'
+    case 'local':
+      return 'this computer'
+    case 'password':
+      return 'password'
+  }
 }
 
 const minimumPasswordLength = 10
@@ -29,6 +48,9 @@ export default function Security({ local, onSignedOut }: { local: boolean; onSig
 
       <div className="settings-section-label">Logged-in devices</div>
       <Sessions onSignedOut={onSignedOut} />
+
+      <div className="settings-section-label">Login</div>
+      <LoginFactors local={local} />
 
       <div className="settings-section-label">Password</div>
       <ChangePassword local={local} />
@@ -85,7 +107,7 @@ function Sessions({ onSignedOut }: { onSignedOut: () => void }) {
               {session.current && <span className="health-pill health-pill-ok">This device</span>}
             </div>
             <div className="ui-row-sub settings-wrap-sub">
-              {session.ip} · {session.method === 'totp' ? 'authenticator' : session.method === 'local' ? 'this computer' : 'password'} · signed in{' '}
+              {session.ip} · {sessionMethodLabel(session.method)} · signed in{' '}
               {formatDate(session.createdAt)} · active {formatAgo(session.lastSeenAt)} · for{' '}
               {formatDuration(session.createdAt, session.lastSeenAt)}
             </div>
@@ -104,6 +126,111 @@ function Sessions({ onSignedOut }: { onSignedOut: () => void }) {
       )}
       {(error || sessions.error) && (
         <p className="form-error settings-row-message">{error ?? sessions.error?.message}</p>
+      )}
+    </section>
+  )
+}
+
+function LoginFactors({ local }: { local: boolean }) {
+  const status = useApi<AuthStatus>('/api/auth/status')
+  const [pendingFactors, setPendingFactors] = useState<'both' | 'either' | null>(null)
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
+
+  const currentFactors = status.data?.loginFactors
+  const checked = pendingFactors ? pendingFactors === 'both' : currentFactors === 'both'
+
+  const saveFactors = async (body: { factors: 'both' | 'either'; password?: string; code?: string }) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await apiPut('/api/auth/login-factors', body)
+      setPendingFactors(null)
+      setPassword('')
+      setCode('')
+      status.reload()
+    } catch (caught) {
+      setError(errorMessage(caught))
+      setCode('')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onToggle = (nextChecked: boolean) => {
+    if (!currentFactors) return
+    const next = nextChecked ? 'both' : 'either'
+    if (local) {
+      void saveFactors({ factors: next })
+      return
+    }
+    if (next === currentFactors) {
+      setPendingFactors(null)
+      setPassword('')
+      setCode('')
+      setError(undefined)
+      return
+    }
+    setPendingFactors(next)
+    setPassword('')
+    setCode('')
+    setError(undefined)
+  }
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!pendingFactors || !password || code.length !== 6 || busy) return
+    void saveFactors({ factors: pendingFactors, password, code })
+  }
+
+  return (
+    <section className="ui-group">
+      <SwitchRow
+        title="Require password and code"
+        subtitle="Off: the password or a code alone logs in"
+        checked={checked}
+        disabled={!currentFactors || busy}
+        onChange={onToggle}
+      />
+      {pendingFactors && (
+        <form className="settings-form settings-group-footer" onSubmit={onSubmit}>
+          <input
+            className="settings-input"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            disabled={busy}
+            autoFocus
+          />
+          <CodeBoxes value={code} onChange={setCode} length={6} disabled={busy} label="Authenticator code" />
+          <button
+            type="submit"
+            className="btn btn-primary btn-block"
+            disabled={busy || !password || code.length !== 6}
+          >
+            {busy ? 'Saving…' : 'Confirm'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            disabled={busy}
+            onClick={() => {
+              setPendingFactors(null)
+              setPassword('')
+              setCode('')
+              setError(undefined)
+            }}
+          >
+            Cancel
+          </button>
+        </form>
+      )}
+      {(error || status.error) && (
+        <p className="form-error settings-row-message">{error ?? status.error?.message}</p>
       )}
     </section>
   )

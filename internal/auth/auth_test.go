@@ -106,6 +106,10 @@ func (app *testApp) completeSetup() string {
 	}
 	// Move past the step used during setup, so tests start with a fresh code.
 	app.clock = app.clock.Add(time.Minute)
+	// Most tests check one factor at a time; the two-factor rule has its own tests (factors_test.go).
+	if err := app.auth.store.SetSettings(map[string]string{settingLoginFactors: string(LoginEither)}); err != nil {
+		app.t.Fatal(err)
+	}
 	return secret
 }
 

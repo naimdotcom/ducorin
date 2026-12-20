@@ -20,6 +20,7 @@ import (
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
+	"tether/internal/preview"
 	"tether/internal/sessions"
 	"tether/internal/speech"
 	"tether/internal/store"
@@ -28,6 +29,8 @@ import (
 // Server serves the same handler on localhost and, when connected, on the Tailscale address.
 type Server struct {
 	port         int
+	previewPort  int
+	preview      http.Handler
 	demo         bool
 	handler      http.Handler
 	auth         *auth.Auth
@@ -65,7 +68,11 @@ type Services struct {
 	Hub     *hooks.Hub
 	Runner  agent.Agent
 	// Capabilities tells the live stream when an agent's commands or models changed.
-	Capabilities       *agent.CapabilitiesCache
+	Capabilities *agent.CapabilitiesCache
+	// Quit ends Tether the same way its Quit menu item does; nil when it cannot (tests, demo).
+	Quit func()
+	// PreviewPort is where the phone opens dev servers on this computer; 0 turns preview off.
+	PreviewPort        int
 	Git                GitService
 	Notifier           *notify.Notifier
 	Certificates       *network.Certificates
@@ -84,13 +91,25 @@ func New(ui fs.FS, port int, services Services) *Server {
 	if services.Auth == nil {
 		panic("server.New requires non-nil Auth")
 	}
-	server := &Server{port: port, auth: services.Auth, certificates: services.Certificates, listeners: map[string]*http.Server{}}
+	server := &Server{port: port, previewPort: services.PreviewPort, auth: services.Auth, certificates: services.Certificates, listeners: map[string]*http.Server{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
+	if services.PreviewPort != 0 {
+		server.preview = server.requirePreviewHost(&preview.Proxy{
+			LoggedIn:       services.Auth.LoggedIn,
+			Refused:        []int{port, services.PreviewPort},
+			PrivateCookies: []string{auth.SessionCookieName},
+		})
+		(&previewAPI{server: server}).register(mux)
+	}
 	mux.HandleFunc("GET /api/connect", server.handleConnect)
 	mux.HandleFunc("GET /api/connect/qr.png", server.handleConnectQR)
 	services.Auth.RegisterRoutes(mux)
-	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner, capabilities: services.Capabilities}).register(mux)
+	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner, capabilities: services.Capabilities, buildID: buildID(ui)}).register(mux)
+	(&updateAPI{hub: services.Hub, quit: services.Quit}).register(mux)
+	if services.Store != nil {
+		(&rulesAPI{store: services.Store}).register(mux)
+	}
 	(&hooksAPI{hub: services.Hub, auth: services.Auth, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
 	(&runnerAPI{runner: services.Runner, store: services.Store, library: services.Library}).register(mux)
 	var installed func(agent.Manifest) bool
@@ -158,8 +177,13 @@ func (server *Server) requireKnownHost(next http.Handler) http.Handler {
 			http.Error(writer, "unknown host", http.StatusMisdirectedRequest)
 			return
 		}
-		// Once Tailscale has issued a certificate, the phone uses HTTPS only: notifications and secure cookies need it.
-		if onTailscale && request.TLS == nil && domain != "" {
+		// Off this computer only HTTPS is served: it carries the post-quantum key exchange, and secure
+		// cookies and notifications need it.
+		if onTailscale && request.TLS == nil {
+			if domain == "" {
+				http.Error(writer, httpsOffMessage, http.StatusForbidden)
+				return
+			}
 			target := fmt.Sprintf("https://%s:%d%s", domain, server.port, request.URL.RequestURI())
 			http.Redirect(writer, request, target, http.StatusPermanentRedirect)
 			return
@@ -190,23 +214,34 @@ func (server *Server) OneTimeURL(targetPath string) string {
 	return fmt.Sprintf("%s/api/auth/local?token=%s&next=%s", server.LocalURL(), token, url.QueryEscape(safeTarget))
 }
 
-// PhoneURL is the address a phone on the same tailnet opens, or "" when Tailscale is not connected.
-// It is the HTTPS *.ts.net name when Tailscale has issued a certificate, else the plain Tailscale IP.
+// PhoneURL is the HTTPS *.ts.net address a phone on the same tailnet opens, or "" when there is none
+// yet; PhoneProblem says why. Plain HTTP is never offered off this computer: no post-quantum TLS,
+// no secure cookie and no notifications.
 func (server *Server) PhoneURL() string {
-	if server.demo || server.certificates == nil {
+	if server.PhoneProblem() != "" {
 		return ""
 	}
-	domain := server.certificates.Domain()
-	server.mutex.Lock()
-	defer server.mutex.Unlock()
-	if server.tailscaleHost == "" {
-		return ""
-	}
-	if domain != "" {
-		return fmt.Sprintf("https://%s:%d", domain, server.port)
-	}
-	return fmt.Sprintf("http://%s:%d", server.tailscaleHost, server.port)
+	return fmt.Sprintf("https://%s:%d", server.certificates.Domain(), server.port)
 }
+
+// PhoneProblem explains, in words for the user, why the phone cannot connect; "" when it can.
+func (server *Server) PhoneProblem() string {
+	if server.demo || server.certificates == nil {
+		return "Phone access is off in this mode."
+	}
+	server.mutex.Lock()
+	tailscaleHost := server.tailscaleHost
+	server.mutex.Unlock()
+	if tailscaleHost == "" {
+		return "Tailscale is not connected on this computer. Install it from https://tailscale.com/download and sign in."
+	}
+	if server.certificates.Domain() == "" {
+		return httpsOffMessage
+	}
+	return ""
+}
+
+const httpsOffMessage = "Turn on HTTPS Certificates in the Tailscale admin console (DNS page), then wait a minute. Tether only lets your phone in over HTTPS."
 
 func (server *Server) Running() bool {
 	server.mutex.Lock()
@@ -273,9 +308,12 @@ func (server *Server) syncTailscaleLocked() {
 	}
 	if server.tailscaleHost != "" {
 		address := net.JoinHostPort(server.tailscaleHost, fmt.Sprint(server.port))
-		if httpServer, ok := server.listeners[address]; ok {
-			httpServer.Close()
-			delete(server.listeners, address)
+		previewAddress := net.JoinHostPort(server.tailscaleHost, fmt.Sprint(server.previewPort))
+		for _, each := range []string{address, previewAddress} {
+			if httpServer, ok := server.listeners[each]; ok {
+				httpServer.Close()
+				delete(server.listeners, each)
+			}
 		}
 		log.Printf("stopped listening on Tailscale %s", server.tailscaleHost)
 	}
@@ -288,6 +326,59 @@ func (server *Server) syncTailscaleLocked() {
 		return
 	}
 	server.tailscaleHost = current
+	if server.preview != nil {
+		// Preview is optional: Tether works without it if its port is taken.
+		if err := server.listenPreview(current); err != nil {
+			log.Printf("could not open preview on Tailscale %s: %v", current, err)
+		}
+	}
+}
+
+// listenPreview opens the preview door: HTTPS only, and HTTP/1.1 only, because dev servers' live
+// reload uses WebSocket upgrades, which HTTP/2 does not carry through the proxy.
+func (server *Server) listenPreview(host string) error {
+	address := net.JoinHostPort(host, fmt.Sprint(server.previewPort))
+	listener, err := net.Listen("tcp", address)
+	if err != nil {
+		return err
+	}
+	listener = tls.NewListener(listener, &tls.Config{
+		GetCertificate: server.certificates.GetCertificate,
+		MinVersion:     tls.VersionTLS12,
+		NextProtos:     []string{"http/1.1"},
+	})
+	httpServer := &http.Server{Handler: server.preview, ReadHeaderTimeout: 10 * time.Second}
+	server.listeners[address] = httpServer
+	go func() {
+		if err := httpServer.Serve(listener); err != nil && err != http.ErrServerClosed {
+			log.Printf("preview on %s stopped: %v", address, err)
+		}
+	}()
+	log.Printf("preview listening on https://%s", address)
+	return nil
+}
+
+// PreviewOrigin is the address the phone opens previews at, or "" when the phone cannot connect.
+func (server *Server) PreviewOrigin() string {
+	if server.preview == nil || server.PhoneProblem() != "" {
+		return ""
+	}
+	return fmt.Sprintf("https://%s:%d", server.certificates.Domain(), server.previewPort)
+}
+
+// requirePreviewHost answers only to the *.ts.net name, for the same DNS-rebinding reason as requireKnownHost.
+func (server *Server) requirePreviewHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		host, _, err := net.SplitHostPort(request.Host)
+		if err != nil {
+			host = request.Host
+		}
+		if server.certificates == nil || host == "" || host != server.certificates.Domain() {
+			http.Error(writer, "unknown host", http.StatusMisdirectedRequest)
+			return
+		}
+		next.ServeHTTP(writer, request)
+	})
 }
 
 func (server *Server) listen(host string, tailscale bool) error {
@@ -325,7 +416,7 @@ func (server *Server) handleConnect(writer http.ResponseWriter, request *http.Re
 		http.Error(writer, "only available on this computer", http.StatusForbidden)
 		return
 	}
-	writeJSON(writer, request, map[string]string{"phoneUrl": server.PhoneURL()})
+	writeJSON(writer, request, map[string]string{"phoneUrl": server.PhoneURL(), "problem": server.PhoneProblem()})
 }
 
 func (server *Server) handleConnectQR(writer http.ResponseWriter, request *http.Request) {

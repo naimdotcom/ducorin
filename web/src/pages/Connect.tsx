@@ -4,8 +4,25 @@ import { useApi } from '../api'
 import IconLink from '../components/IconLink'
 import './connect.css'
 
+function renderProblem(text: string) {
+  const match = text.match(/(https?:\/\/)?tailscale\.com\/download/)
+  if (!match || match.index === undefined) return text
+  const before = text.slice(0, match.index)
+  const matched = match[0]
+  const after = text.slice(match.index + matched.length)
+  return (
+    <>
+      {before}
+      <a href="https://tailscale.com/download" target="_blank" rel="noreferrer">
+        {matched}
+      </a>
+      {after}
+    </>
+  )
+}
+
 export default function Connect() {
-  const connect = useApi<{ phoneUrl: string }>('/api/connect')
+  const connect = useApi<{ phoneUrl: string; problem: string }>('/api/connect')
   const [copied, setCopied] = useState(false)
 
   const copyLink = async () => {
@@ -30,7 +47,7 @@ export default function Connect() {
           <p className="form-error">
             {connect.error
               ? 'Only available on the computer running Tether.'
-              : 'Tailscale is not connected on this computer.'}
+              : renderProblem(connect.data?.problem || 'Tailscale is not connected on this computer.')}
           </p>
         </div>
       )}

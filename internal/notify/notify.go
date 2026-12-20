@@ -33,7 +33,10 @@ type Message struct {
 	Tag string `json:"tag"`
 	// PermissionID, when set, gives the Mac notification Allow and Deny buttons for that held request.
 	PermissionID string `json:"permissionId,omitempty"`
-	ProjectID    string `json:"projectId,omitempty"`
+	// Answerable means the request is a plain yes or no, so the phone notification shows Allow and Deny
+	// too. Questions and plans need reading in the chat first.
+	Answerable bool   `json:"answerable,omitempty"`
+	ProjectID  string `json:"projectId,omitempty"`
 }
 
 // MacActions handle what is clicked on a Mac notification: Answer for Allow and Deny, Open for the

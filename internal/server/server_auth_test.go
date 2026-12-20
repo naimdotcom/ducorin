@@ -82,14 +82,17 @@ func TestNormalModeRequiresLoginAfterSetup(t *testing.T) {
 	if statusRec.Code != http.StatusOK {
 		t.Fatalf("GET /api/auth/status = %d, want 200", statusRec.Code)
 	}
-	var status map[string]bool
+	var status struct {
+		Authenticated bool `json:"authenticated"`
+		SetupComplete bool `json:"setupComplete"`
+	}
 	if err := json.Unmarshal(statusRec.Body.Bytes(), &status); err != nil {
 		t.Fatalf("decode status: %v", err)
 	}
-	if status["authenticated"] {
+	if status.Authenticated {
 		t.Fatal("normal mode must not be authenticated without a session")
 	}
-	if !status["setupComplete"] {
+	if !status.SetupComplete {
 		t.Fatal("expected setupComplete to be true")
 	}
 

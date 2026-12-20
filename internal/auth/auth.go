@@ -135,8 +135,10 @@ func (auth *Auth) SetupComplete() bool {
 var publicAPIPaths = map[string]bool{
 	"/api/health":      true,
 	"/api/auth/status": true,
-	"/api/auth/login":  true,
-	"/api/auth/local":  true,
+	// The installer calls it with curl; the handler itself refuses anything but this computer.
+	"/api/update/restart-when-idle": true,
+	"/api/auth/login":               true,
+	"/api/auth/local":               true,
 }
 
 func (auth *Auth) Middleware(next http.Handler) http.Handler {
@@ -177,6 +179,15 @@ func sameOriginOrSafe(request *http.Request) bool {
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
+}
+
+// SessionCookieName is the login cookie; the preview door keeps it from the dev servers it forwards to.
+const SessionCookieName = cookieName
+
+// LoggedIn says whether the request carries a valid login session.
+func (auth *Auth) LoggedIn(request *http.Request) bool {
+	_, ok := auth.currentSession(request)
+	return ok
 }
 
 func (auth *Auth) currentSession(request *http.Request) (store.LoginSession, bool) {

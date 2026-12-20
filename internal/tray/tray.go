@@ -28,6 +28,11 @@ func Run(appName string, appServer *server.Server, database *store.Store) {
 	systray.Run(func() { onReady(appName, appServer, database) }, appServer.Stop)
 }
 
+// Quit ends the menu bar loop, which stops the server; it is safe to call from any goroutine.
+func Quit() {
+	systray.Quit()
+}
+
 func onReady(appName string, appServer *server.Server, database *store.Store) {
 	systray.SetTemplateIcon(trayIcon, trayIcon)
 	systray.SetTooltip(appName)
@@ -72,7 +77,7 @@ func onReady(appName string, appServer *server.Server, database *store.Store) {
 			openPhoneItem.SetTooltip("Start the server first")
 		case appServer.PhoneURL() == "":
 			openPhoneItem.Disable()
-			openPhoneItem.SetTooltip("Tailscale is not connected on this computer")
+			openPhoneItem.SetTooltip(appServer.PhoneProblem())
 		default:
 			openPhoneItem.Enable()
 			openPhoneItem.SetTooltip(appServer.PhoneURL())

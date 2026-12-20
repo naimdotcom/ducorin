@@ -8,6 +8,7 @@ import {
   Puzzle,
   QrCode,
   Shield,
+  ShieldCheck,
   Sparkles,
   Wifi,
 } from 'lucide-react'
@@ -150,6 +151,16 @@ export default function Settings({ onSignedOut, theme }: SettingsProps) {
           <div className="ui-row-main">
             <div className="ui-row-title">Artifacts</div>
             <div className="ui-row-sub">{artifactsSubtitle}</div>
+          </div>
+          <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
+        </Link>
+        <Link className="ui-row" href="/settings/auto-rules">
+          <span className="ui-row-icon" aria-hidden="true">
+            <ShieldCheck size={20} strokeWidth={1.8} />
+          </span>
+          <div className="ui-row-main">
+            <div className="ui-row-title">Auto-rules</div>
+            <div className="ui-row-sub">Allow chosen requests without asking</div>
           </div>
           <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
         </Link>

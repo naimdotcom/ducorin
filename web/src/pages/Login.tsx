@@ -6,21 +6,46 @@ import './login.css'
 type Method = 'password' | 'totp'
 const codeLength = 6
 
-export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
+type LoginProps = {
+  factors: 'both' | 'either'
+  onLoggedIn: () => void
+}
+
+export default function Login({ factors, onLoggedIn }: LoginProps) {
   const [method, setMethod] = useState<Method>('password')
-  const [secret, setSecret] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
-  const logIn = async (value: string) => {
+  const showPassword = factors === 'both' || method === 'password'
+  const showCode = factors === 'both' || method === 'totp'
+  const canSubmit =
+    factors === 'both'
+      ? password.length > 0 && code.length === codeLength
+      : method === 'password'
+        ? password.length > 0
+        : code.length > 0
+
+  const logIn = async (nextPassword: string, nextCode: string) => {
     setBusy(true)
     setError(undefined)
+    const body =
+      factors === 'both'
+        ? { password: nextPassword, code: nextCode }
+        : method === 'password'
+          ? { password: nextPassword, code: '' }
+          : { password: '', code: nextCode }
     try {
-      await apiPost('/api/auth/login', { method, secret: value })
+      await apiPost('/api/auth/login', body)
       onLoggedIn()
     } catch (caught) {
       setError(errorMessage(caught))
-      setSecret('')
+      if (factors === 'both' || method === 'totp') {
+        setCode('')
+      } else {
+        setPassword('')
+      }
     } finally {
       setBusy(false)
     }
@@ -28,17 +53,20 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (secret) void logIn(secret)
+    if (canSubmit && !busy) void logIn(password, code)
   }
 
   const onCodeChange = (digits: string) => {
-    setSecret(digits)
-    if (digits.length === codeLength && !busy) void logIn(digits)
+    setCode(digits)
+    if (digits.length === codeLength && !busy && (factors === 'either' || password.length > 0)) {
+      void logIn(password, digits)
+    }
   }
 
   const switchMethod = () => {
     setMethod(method === 'password' ? 'totp' : 'password')
-    setSecret('')
+    setPassword('')
+    setCode('')
     setError(undefined)
   }
 
@@ -50,7 +78,7 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
           <h1 className="auth-large-title">Welcome back</h1>
           <p className="auth-subtitle">Sign in to Tether on this computer</p>
 
-          {method === 'password' ? (
+          {showPassword && (
             <label className="login-field">
               <span className="sr-only">Password</span>
               <input
@@ -58,32 +86,36 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
                 className="login-password-input"
                 autoComplete="current-password"
                 placeholder="Password"
-                value={secret}
-                onChange={(event) => setSecret(event.target.value)}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
                 autoFocus
                 disabled={busy}
               />
             </label>
-          ) : (
+          )}
+
+          {showCode && (
             <CodeBoxes
-              value={secret}
+              value={code}
               onChange={onCodeChange}
               length={codeLength}
               disabled={busy}
-              autoFocus
+              autoFocus={factors === 'either'}
               label="Authenticator code"
             />
           )}
 
           {error && <p className="login-error">{error}</p>}
 
-          <button type="button" className="login-switch" onClick={switchMethod} disabled={busy}>
-            {method === 'password' ? 'Use authenticator code instead' : 'Use password instead'}
-          </button>
+          {factors === 'either' && (
+            <button type="button" className="login-switch" onClick={switchMethod} disabled={busy}>
+              {method === 'password' ? 'Use authenticator code instead' : 'Use password instead'}
+            </button>
+          )}
         </div>
 
         <div className="auth-screen-footer">
-          <button className="btn btn-primary btn-block auth-submit-btn" type="submit" disabled={busy || !secret}>
+          <button className="btn btn-primary btn-block auth-submit-btn" type="submit" disabled={busy || !canSubmit}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
           <p className="login-footnote">Private. Runs on your computer, over Tailscale.</p>

@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Clock,
   Home,
+  MonitorSmartphone,
   Puzzle,
   QrCode,
   Search,
@@ -172,6 +173,16 @@ export default function You() {
           <div className="ui-row-main">
             <div className="ui-row-title">Diagnostics</div>
             <div className="ui-row-sub">{diagnosticsSubtitle}</div>
+          </div>
+          <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
+        </Link>
+        <Link className="ui-row" href="/preview">
+          <span className="ui-row-icon" aria-hidden="true">
+            <MonitorSmartphone size={20} strokeWidth={1.8} />
+          </span>
+          <div className="ui-row-main">
+            <div className="ui-row-title">Preview</div>
+            <div className="ui-row-sub">Open a local dev server</div>
           </div>
           <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
         </Link>

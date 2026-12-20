@@ -94,6 +94,8 @@ type Snapshot struct {
 	Runs map[string]Run `json:"runs"`
 	// Queues are the in-memory queued messages for sessions, keyed "project/session".
 	Queues map[string]QueueState `json:"queues"`
+	// UpdatePending means a new version is installed and Tether restarts once no chat it runs is busy.
+	UpdatePending bool `json:"updatePending"`
 }
 
 // Run is how Tether runs Claude for a session and what that process last reported.
@@ -138,8 +140,10 @@ type Hub struct {
 	problems    map[string]string
 	runs        map[string]Run
 	queues      map[string]QueueState
-	subscribers map[chan struct{}]struct{}
-	now         func() time.Time
+	// updatePending is shown to the page; the restart itself is decided by whoever set it.
+	updatePending bool
+	subscribers   map[chan struct{}]struct{}
+	now           func() time.Time
 }
 
 func NewHub(library *sessions.Library, notifier *notify.Notifier) *Hub {
@@ -235,22 +239,23 @@ func (hub *Hub) handleNotification(current session, input Input) {
 			return
 		}
 		hub.setActivity(current, StatusNeedsYou)
-		hub.notifyAttention(current, "Needs your permission", input.Message, "")
+		hub.notifyAttention(current, "Needs your permission", input.Message, "", false)
 	case "elicitation_dialog", "agent_needs_input":
 		hub.setActivity(current, StatusNeedsYou)
-		hub.notifyAttention(current, "Has a question for you", input.Message, "")
+		hub.notifyAttention(current, "Has a question for you", input.Message, "", false)
 	case "idle_prompt":
 		hub.setActivity(current, StatusIdle)
 	}
 }
 
-// notifyAttention notifies that a session waits; permissionID lets the Mac notification answer it.
-func (hub *Hub) notifyAttention(current session, headline, detail, permissionID string) {
+// notifyAttention notifies that a session waits; permissionID lets the Mac notification answer it, and
+// answerable lets the phone's notification answer it too.
+func (hub *Hub) notifyAttention(current session, headline, detail, permissionID string, answerable bool) {
 	body := headline
 	if detail != "" {
 		body += "\n" + detail
 	}
-	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: current.name, Body: body, URL: current.url(), Tag: "session-" + current.id, PermissionID: permissionID, ProjectID: current.project})
+	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: current.name, Body: body, URL: current.url(), Tag: "session-" + current.id, PermissionID: permissionID, Answerable: answerable, ProjectID: current.project})
 }
 
 // RequestPermission holds Claude Code's permission request until Tether answers, the request is
@@ -315,15 +320,21 @@ func (hub *Hub) hold(ctx context.Context, current session, input Input) (decisio
 	hub.mutex.Lock()
 	hub.permissions[permission.ID] = permission
 	hub.mutex.Unlock()
+	// A matching auto-rule answers before anyone is notified; resolve records it in the history.
+	if hub.autoAllowed(current, input.Cwd, input) {
+		if decision, err := permission.decide(Reply{Choice: ChoiceAllow}); err == nil && hub.resolve(permission.ID, &decision, "auto_allowed", "auto-rule") {
+			return decision, true
+		}
+	}
 	hub.broadcast()
 
 	notifyLater := time.AfterFunc(attentionDelay, func() {
 		if input.ToolName == "AskUserQuestion" {
 			// Questions need choosing on a screen, so the Mac notification has no buttons for them.
-			hub.notifyAttention(current, "Has a question for you", describeTool(input.ToolName, input.ToolInput), "")
+			hub.notifyAttention(current, "Has a question for you", describeTool(input.ToolName, input.ToolInput), "", false)
 			return
 		}
-		hub.notifyAttention(current, "Wants to use "+input.ToolName, describeTool(input.ToolName, input.ToolInput), permission.ID)
+		hub.notifyAttention(current, "Wants to use "+input.ToolName, describeTool(input.ToolName, input.ToolInput), permission.ID, isYesOrNo(input.ToolName))
 	})
 	defer notifyLater.Stop()
 
@@ -469,6 +480,11 @@ func (hub *Hub) resolveSession(current session, toolName, key string) {
 	}
 }
 
+// isYesOrNo is true for a held request that Allow or Deny answers fully, without reading anything first.
+func isYesOrNo(toolName string) bool {
+	return toolName != "ExitPlanMode" && toolName != "AskUserQuestion"
+}
+
 func matchByToolName(toolName string) bool {
 	return toolName == "ExitPlanMode" || toolName == "AskUserQuestion"
 }
@@ -589,6 +605,46 @@ func (hub *Hub) setActivity(current session, status Status) {
 	}
 }
 
+// SetUpdatePending records that a new version waits for the chats Tether runs to finish.
+func (hub *Hub) SetUpdatePending(pending bool) {
+	hub.mutex.Lock()
+	changed := hub.updatePending != pending
+	hub.updatePending = pending
+	hub.mutex.Unlock()
+	if changed {
+		hub.broadcast()
+	}
+}
+
+// BusyChats counts the chats Tether runs that quitting now would cut off: mid-turn, waiting for an
+// answer, or with messages queued to run next. Chats run elsewhere (a terminal, VS Code) don't count.
+func (hub *Hub) BusyChats() int {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	busy := map[string]bool{}
+	for _, permission := range hub.permissions {
+		busy[permission.Project+"/"+permission.Session] = true
+	}
+	for key, status := range hub.activity {
+		if status != StatusIdle {
+			busy[key] = true
+		}
+	}
+	for key, queue := range hub.queues {
+		// A paused queue waits for the user, not for a turn; it would not run before the restart either.
+		if !queue.Paused && len(queue.Items) > 0 {
+			busy[key] = true
+		}
+	}
+	count := 0
+	for key := range busy {
+		if hub.tether[key] {
+			count++
+		}
+	}
+	return count
+}
+
 // Snapshot lists held requests (oldest first) and each session's status; a held request makes its
 // session "needs you" whatever else happened.
 func (hub *Hub) Snapshot() Snapshot {
@@ -596,13 +652,14 @@ func (hub *Hub) Snapshot() Snapshot {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
 	snapshot := Snapshot{
-		Permissions: []Permission{},
-		Sessions:    map[string]Status{},
-		Tether:      map[string]bool{},
-		Elsewhere:   map[string]time.Time{},
-		Problems:    map[string]string{},
-		Runs:        map[string]Run{},
-		Queues:      map[string]QueueState{},
+		Permissions:   []Permission{},
+		Sessions:      map[string]Status{},
+		Tether:        map[string]bool{},
+		Elsewhere:     map[string]time.Time{},
+		Problems:      map[string]string{},
+		Runs:          map[string]Run{},
+		Queues:        map[string]QueueState{},
+		UpdatePending: hub.updatePending,
 	}
 	held := map[string]bool{}
 	for _, permission := range hub.permissions {

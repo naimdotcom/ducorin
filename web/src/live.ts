@@ -15,6 +15,9 @@ const listeners = new Set<Listener>()
 let source: EventSource | null = null
 let lastActivityAt = 0
 let livenessTimer: number | null = null
+// The build this page runs, named by the first hello; a different one later means Tether was updated.
+let loadedBuild: string | null = null
+let reloadWaiting = false
 
 function emit(event: LiveEvent) {
   listeners.forEach((listener) => listener(event))
@@ -53,9 +56,36 @@ function connect() {
     emit({ kind: 'capabilities' })
   })
   source.addEventListener('ping', noteActivity)
+  source.addEventListener('hello', (event) => {
+    noteActivity()
+    const build = (JSON.parse(event.data) as { build?: string }).build ?? ''
+    if (!build) return
+    if (loadedBuild === null) loadedBuild = build
+    else if (build !== loadedBuild) reloadWhenNotTyping()
+  })
   if (livenessTimer === null) {
     livenessTimer = window.setInterval(checkLiveness, livenessCheckMs)
   }
+}
+
+function isTyping() {
+  const focused = document.activeElement
+  return focused instanceof HTMLTextAreaElement || (focused instanceof HTMLInputElement && focused.type !== 'checkbox' && focused.type !== 'radio') || (focused instanceof HTMLElement && focused.isContentEditable)
+}
+
+// A new version must not wipe what is being typed, so the reload waits until the field loses focus.
+function reloadWhenNotTyping() {
+  if (!isTyping()) {
+    window.location.reload()
+    return
+  }
+  if (reloadWaiting) return
+  reloadWaiting = true
+  document.addEventListener('focusout', function reloadAfterTyping() {
+    if (isTyping()) return
+    document.removeEventListener('focusout', reloadAfterTyping)
+    window.location.reload()
+  })
 }
 
 function disconnect() {

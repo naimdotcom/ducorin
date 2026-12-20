@@ -22,6 +22,7 @@ import AgentBadge from './AgentBadge'
 import AgentFilterChips from './AgentFilterChips'
 import AppMark from './AppMark'
 import StatusDot from './StatusDot'
+import UpdateBanner from './UpdateBanner'
 import './shell.css'
 
 const desktopQuery = '(min-width: 1024px)'
@@ -92,6 +93,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const attention = useAttention()
   const waitingCount = attention.data?.permissions.length ?? 0
   const workingIds = workingAgentIds(attention.data)
+  const updatePending = attention.data?.updatePending === true
 
   const rememberedChangesProject = readLastChangesProject()
   const validRememberedProject =
@@ -127,11 +129,17 @@ export default function Shell({ children }: { children: ReactNode }) {
           attentionSessions={attention.data?.sessions}
         />
       )}
-      <div className="app-content">{children}</div>
+      <div className="app-content">
+        {updatePending && <UpdateBanner />}
+        {children}
+      </div>
     </div>
   ) : (
     <div className="mobile-shell">
-      <div className="mobile-content">{children}</div>
+      <div className="mobile-content">
+        {updatePending && <UpdateBanner />}
+        {children}
+      </div>
       {!isChat && (
         <BottomTabBar
           location={location}

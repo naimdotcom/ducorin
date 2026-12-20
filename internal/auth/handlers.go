@@ -3,7 +3,6 @@ package auth
 import (
 	"encoding/json"
 	"log"
-	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -18,6 +17,7 @@ const maxRequestBodyBytes = 64 * 1024
 func (auth *Auth) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/status", auth.handleStatus)
 	mux.HandleFunc("POST /api/auth/login", auth.handleLogin)
+	mux.HandleFunc("PUT /api/auth/login-factors", auth.handleSetLoginFactors)
 	mux.HandleFunc("GET /api/auth/local", localOnly(auth.handleOneTimeLogin))
 	mux.HandleFunc("POST /api/auth/logout", auth.handleLogout)
 	mux.HandleFunc("GET /api/totp/pending.png", localOnly(auth.handlePendingTOTPImage))
@@ -46,16 +46,20 @@ func (auth *Auth) handleStatus(writer http.ResponseWriter, request *http.Request
 	if setupComplete {
 		_, authenticated = auth.currentSession(request)
 	}
-	writeJSON(writer, http.StatusOK, map[string]bool{
+	writeJSON(writer, http.StatusOK, map[string]any{
 		"authenticated": authenticated,
 		"local":         local,
 		"setupComplete": setupComplete,
+		"loginFactors":  auth.loginFactors(),
 	})
 }
 
 type loginRequest struct {
-	Method string `json:"method"`
-	Secret string `json:"secret"`
+	Password string `json:"password"`
+	Code     string `json:"code"`
+	// Method and Secret are the one-factor body a page from before the login setting still sends.
+	Method string `json:"method,omitempty"`
+	Secret string `json:"secret,omitempty"`
 }
 
 func (auth *Auth) handleLogin(writer http.ResponseWriter, request *http.Request) {
@@ -68,17 +72,25 @@ func (auth *Auth) handleLogin(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 
+	switch body.Method {
+	case "password":
+		body.Password = body.Secret
+	case "totp":
+		body.Code = body.Secret
+	}
+
 	auth.loginMutex.Lock()
 	defer auth.loginMutex.Unlock()
-	if !auth.verifySecret(writer, request, body.Method, body.Secret) {
+	if !auth.verifyLogin(writer, request, body.Password, body.Code) {
 		return
 	}
-	if err := auth.startSession(writer, request, body.Method); err != nil {
+	method := loginMethod(body.Password, body.Code)
+	if err := auth.startSession(writer, request, method); err != nil {
 		log.Printf("start login session: %v", err)
 		writeError(writer, http.StatusInternalServerError, "could not log in")
 		return
 	}
-	log.Printf("login by %s from %s", body.Method, clientIP(request))
+	log.Printf("login by %s from %s", method, clientIP(request))
 	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -86,11 +98,7 @@ func (auth *Auth) handleLogin(writer http.ResponseWriter, request *http.Request)
 // response itself when it fails. Login and password change both use it, so neither can be brute-forced.
 // The caller holds loginMutex.
 func (auth *Auth) verifySecret(writer http.ResponseWriter, request *http.Request, method, secret string) bool {
-	now := auth.now()
-	if now.Before(auth.lockedUntil) {
-		retryAfterSeconds := int(math.Ceil(auth.lockedUntil.Sub(now).Seconds()))
-		writer.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
-		writeError(writer, http.StatusTooManyRequests, "Too many failed attempts. Try again later.")
+	if auth.lockedOut(writer) {
 		return false
 	}
 

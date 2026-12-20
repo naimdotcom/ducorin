@@ -11,6 +11,7 @@ import Connect from './pages/Connect'
 import Diagnostics from './pages/Diagnostics'
 import History from './pages/History'
 import Login from './pages/Login'
+import Preview from './pages/Preview'
 import Projects from './pages/Projects'
 import Search from './pages/Search'
 import Sessions from './pages/Sessions'
@@ -21,6 +22,7 @@ import Waiting from './pages/Waiting'
 import You from './pages/You'
 import Addons from './settings/Addons'
 import Artifacts from './settings/Artifacts'
+import AutoRules from './settings/AutoRules'
 import CommitMessages from './settings/CommitMessages'
 import Notifications from './settings/Notifications'
 import Security from './settings/Security'
@@ -32,7 +34,12 @@ import { useTheme } from './theme'
 const Chat = lazy(() => import('./pages/Chat'))
 const NewChat = lazy(() => import('./pages/NewChat'))
 
-type AuthStatus = { authenticated: boolean; local: boolean; setupComplete: boolean }
+type AuthStatus = {
+  authenticated: boolean
+  local: boolean
+  setupComplete: boolean
+  loginFactors: 'both' | 'either'
+}
 
 export default function App() {
   const status = useApi<AuthStatus>('/api/auth/status')
@@ -79,7 +86,7 @@ export default function App() {
       </main>
     )
   }
-  if (!authenticated) return <Login onLoggedIn={status.reload} />
+  if (!authenticated) return <Login factors={status.data.loginFactors} onLoggedIn={status.reload} />
 
   return (
     <AgentsProvider>
@@ -92,9 +99,11 @@ export default function App() {
             <Route path="/search">{() => <Search />}</Route>
             <Route path="/usage">{() => <Usage />}</Route>
             <Route path="/changes">{() => <Changes />}</Route>
+            <Route path="/preview">{() => <Preview />}</Route>
             <Route path="/p/:project">{(params) => <Sessions projectId={params.project} />}</Route>
             <Route path="/p/:project/search">{(params) => <Search projectId={params.project} />}</Route>
             <Route path="/p/:project/changes">{(params) => <Changes projectId={params.project} />}</Route>
+            <Route path="/p/:project/preview">{(params) => <Preview projectId={params.project} />}</Route>
             <Route path="/p/:project/new">
               {(params) => (
                 <Suspense fallback={<main className="page"><ChatSkeleton /></main>}>
@@ -114,6 +123,7 @@ export default function App() {
             <Route path="/settings/voice">{() => <VoiceInput />}</Route>
             <Route path="/settings/commit-messages">{() => <CommitMessages />}</Route>
             <Route path="/settings/artifacts">{() => <Artifacts />}</Route>
+            <Route path="/settings/auto-rules">{() => <AutoRules />}</Route>
             <Route path="/settings/agents">{() => <Addons local={local} />}</Route>
             <Route path="/settings/security">{() => <Security local={local} onSignedOut={status.reload} />}</Route>
             <Route path="/history">{() => <History />}</Route>

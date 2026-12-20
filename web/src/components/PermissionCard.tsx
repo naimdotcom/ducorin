@@ -320,9 +320,34 @@ function ToolChoices({
 }) {
   const detail = describe(request)
   const [step, setStep] = useState<ToolStep>({ kind: 'choosing', planChanges: '' })
-  const sending = state.kind === 'sending'
+  const [ruleState, setRuleState] = useState<SendState>({ kind: 'ready' })
+  const sending = state.kind === 'sending' || ruleState.kind === 'sending'
   const suggestions = request.suggestions ?? []
   const planChanges = step.kind === 'explaining' ? '' : step.planChanges
+  const bashCommand = request.toolName === 'Bash' ? text(request.toolInput?.command) : ''
+  const canAlwaysAllowBash = request.toolName === 'Bash' && bashCommand.trim() !== ''
+  const errorText =
+    state.kind === 'failed'
+      ? state.message
+      : ruleState.kind === 'failed'
+        ? ruleState.message
+        : undefined
+
+  const allowAlwaysWithRule = async () => {
+    setRuleState({ kind: 'sending' })
+    try {
+      await apiPost('/api/permission-rules', {
+        project: request.project,
+        tool: 'Bash',
+        pattern: bashCommand,
+      })
+    } catch (caught) {
+      setRuleState({ kind: 'failed', message: errorMessage(caught) })
+      return
+    }
+    setRuleState({ kind: 'ready' })
+    await send({ choice: 'allow' })
+  }
 
   const showSummary =
     variant === 'waiting'
@@ -348,14 +373,14 @@ function ToolChoices({
           open={step.kind === 'reading_plan'}
           onOpenChange={(open) => setStep({ kind: open ? 'reading_plan' : 'choosing', planChanges })}
           sending={sending}
-          error={state.kind === 'failed' ? state.message : undefined}
+          error={errorText}
           onApprove={() => send({ choice: 'allow' })}
           onSendChanges={() => send({ choice: 'deny', message: `I want changes to the plan: ${planChanges.trim()}` })}
         />
       ) : (
         detail.body && <pre className="permission-body">{detail.body}</pre>
       )}
-      {state.kind === 'failed' && <p className="form-error">{state.message}</p>}
+      {errorText && <p className="form-error">{errorText}</p>}
       {step.kind === 'explaining' ? (
         <form
           className="answer-explain"
@@ -396,8 +421,18 @@ function ToolChoices({
               <span>Allow</span>
             </button>
           </div>
-          {(suggestions.length > 0 || canExplain) && (
+          {(canAlwaysAllowBash || suggestions.length > 0 || canExplain) && (
             <div className="permission-secondary-actions">
+              {canAlwaysAllowBash && (
+                <button
+                  type="button"
+                  className="permission-always-btn"
+                  disabled={sending}
+                  onClick={() => void allowAlwaysWithRule()}
+                >
+                  Always allow this in this project
+                </button>
+              )}
               {suggestions.map((suggestion, index) => (
                 <button
                   key={index}

@@ -57,6 +57,16 @@ func spaHandler(ui fs.FS) http.Handler {
 	})
 }
 
+// buildID names this build of the UI: index.html lists the hashed asset names, so it changes with every build.
+func buildID(ui fs.FS) string {
+	content, err := fs.ReadFile(ui, "index.html")
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:8])
+}
+
 func serveStatic(writer http.ResponseWriter, request *http.Request, ui fs.FS, name string, file staticFile) {
 	header := writer.Header()
 	if strings.HasPrefix(name, hashedAssetsFolder) {

@@ -30,7 +30,9 @@ type sessionsAPI struct {
 	runner   agent.Agent
 	// capabilities is optional; without it the stream never sends capabilities events.
 	capabilities *agent.CapabilitiesCache
-	heartbeat    time.Duration
+	// buildID is sent first on the live stream so the page can tell it runs an older build.
+	buildID   string
+	heartbeat time.Duration
 }
 
 func (api *sessionsAPI) register(mux *http.ServeMux) {
@@ -144,6 +146,9 @@ func (api *sessionsAPI) handleEvents(writer http.ResponseWriter, request *http.R
 	writer.Header().Set("Content-Type", "text/event-stream")
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.WriteHeader(http.StatusOK)
+	// The page compares this with the build it runs, so after an update it knows to reload.
+	hello, _ := json.Marshal(map[string]string{"build": api.buildID})
+	fmt.Fprintf(writer, "event: hello\ndata: %s\n\n", hello)
 	flusher.Flush()
 
 	changes, stop := api.watcher.Subscribe()

@@ -5,6 +5,7 @@ import {
   Ellipsis,
   GitBranch,
   MessageSquarePlus,
+  MonitorSmartphone,
   Pin,
   Plus,
   Search,
@@ -190,6 +191,9 @@ export default function Sessions({ projectId }: { projectId: string }) {
           <h1 className="truncate">{project?.name ?? 'Chats'}</h1>
           {project?.path && <div className="sessions-header-sub">{project.path}</div>}
         </div>
+        <IconLink href={`/p/${encodedProject}/preview`} label="Preview">
+          <MonitorSmartphone size={20} strokeWidth={1.85} aria-hidden="true" />
+        </IconLink>
         <Link
           className="icon-button sessions-branch-button"
           href={`/p/${encodedProject}/changes`}

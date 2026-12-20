@@ -120,6 +120,13 @@ var migrations = []string{
 		fetched_at   INTEGER NOT NULL,
 		PRIMARY KEY (agent_id, folder)
 	);`,
+	`CREATE TABLE permission_rules (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		project    TEXT NOT NULL DEFAULT '',
+		tool       TEXT NOT NULL,
+		pattern    TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL
+	);`,
 }
 
 type Store struct {

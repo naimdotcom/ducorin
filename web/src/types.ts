@@ -98,6 +98,7 @@ export type Attention = {
   problems: Record<string, string> // why Tether's Claude process stopped
   runs: Record<string, Run>
   queues?: Record<string, QueueState>
+  updatePending?: boolean // a new version restarts Tether once no chat it runs is busy
 }
 
 // How Tether runs a session; '' means Claude Code's own default (internal/runner/settings.go).
