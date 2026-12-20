@@ -44,7 +44,7 @@ export async function turnOnPush(publicKey: string): Promise<void> {
   await subscription.unsubscribe()
   subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
   const retry = await apiPost<SubscribeResult>('/api/push/subscribe', subscription.toJSON())
-  if (retry.expired) throw new Error('Push subscription could not be renewed.')
+  if (retry.expired) throw new Error('Notifications stopped working on this device. Turn them off and on again in Settings → Notifications.')
 }
 
 export async function turnOffPush(): Promise<void> {

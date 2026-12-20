@@ -1,18 +1,25 @@
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
-import { apiPost, errorMessage, useApi } from '../api'
+import { useState, type FormEvent } from 'react'
+import { apiPost, apiPut, errorMessage, useApi } from '../api'
 import { useAgentName, useAgents } from '../chat/useAgent'
 import AgentBadge from '../components/AgentBadge'
 import IconLink from '../components/IconLink'
 import ReloadButton from '../components/ReloadButton'
 import { UsageSkeleton } from '../components/Skeleton'
 import UsageBar from '../components/UsageBar'
+import { formatAgo } from '../format'
 import { useLiveChanges } from '../live'
 import type { AgentPlanLimit, CodexRateLimitWindow, UsageReport } from '../types'
 import { formatCompactTokens, formatResetTime, formatUSD } from '../usageFormat'
 import './usage.css'
 
 type Period = 'today' | '7d' | '30d'
+
+type LimitStatus =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved' }
+  | { kind: 'error'; message: string }
 
 const weekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' })
 const closeLimitThreshold = 70
@@ -108,9 +115,12 @@ export default function Usage() {
   const [refreshingPrices, setRefreshingPrices] = useState(false)
   const [priceNotice, setPriceNotice] = useState<string>()
   const [priceError, setPriceError] = useState<string>()
+  const [limitDraft, setLimitDraft] = useState<string | null>(null)
+  const [limitStatus, setLimitStatus] = useState<LimitStatus>({ kind: 'idle' })
 
-  const agentQuery = selectedAgent === 'all' ? '' : `?agent=${encodeURIComponent(selectedAgent)}`
-  const usage = useApi<UsageReport>(`/api/usage${agentQuery}`)
+  const query = new URLSearchParams({ period })
+  if (selectedAgent !== 'all') query.set('agent', selectedAgent)
+  const usage = useApi<UsageReport>(`/api/usage?${query}`)
   useLiveChanges(usage.reload)
   const { data: configuredAgents } = useAgents()
   const getAgentName = useAgentName()
@@ -170,6 +180,27 @@ export default function Usage() {
   const visibleLimits = showAll
     ? allAgentLimits
     : allAgentLimits.filter((entry) => entry.agent === selectedAgent)
+
+  const savedDailyLimit = data?.dailyLimitUsd ?? 0
+  const limitInputValue = limitDraft ?? String(savedDailyLimit)
+
+  const saveDailyLimit = async (event: FormEvent) => {
+    event.preventDefault()
+    const parsed = limitInputValue.trim() === '' ? 0 : Number(limitInputValue)
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setLimitStatus({ kind: 'error', message: 'Enter a dollar amount of 0 or more.' })
+      return
+    }
+    setLimitStatus({ kind: 'saving' })
+    try {
+      await apiPut<{ dailyLimitUsd: number }>('/api/usage/daily-limit', { limitUsd: parsed })
+      setLimitDraft(null)
+      setLimitStatus({ kind: 'saved' })
+      usage.reload()
+    } catch (caught) {
+      setLimitStatus({ kind: 'error', message: errorMessage(caught) })
+    }
+  }
 
   return (
     <main className="page usage-page">
@@ -251,8 +282,8 @@ export default function Usage() {
             <div className="usage-hero-value">{formatUSD(periodTotals.costUsd)}</div>
             <div className="usage-hero-sub">
               {period === 'today'
-                ? `${formatUSD(data.last7Days.costUsd)} this week · ${formatUSD(data.last30Days.costUsd)} this month`
-                : `${formatUSD(data.today.costUsd)} today · ${formatUSD(data.last30Days.costUsd)} this month`}
+                ? `${formatUSD(data.last7Days.costUsd)} in 7 days · ${formatUSD(data.last30Days.costUsd)} in 30 days`
+                : `${formatUSD(data.today.costUsd)} today · ${formatUSD(data.last30Days.costUsd)} in 30 days`}
             </div>
 
             {period === '30d' ? (
@@ -303,16 +334,61 @@ export default function Usage() {
                 {multiple.toFixed(1)}× the ${planMonthlyUsd}/mo {data.planLimits?.subscription_type} plan (30d)
               </div>
             )}
-            {data.allTime.unpricedTokens > 0 && (
+            {periodTotals.unpricedTokens > 0 && (
               <div className="usage-hero-note">
-                {formatCompactTokens(data.allTime.unpricedTokens)} unpriced tokens excluded from USD totals.
+                {formatCompactTokens(periodTotals.unpricedTokens)} tokens have no known price, so they aren&apos;t in this total.
               </div>
             )}
+            <div className="usage-hero-note">
+              Estimated at public API prices, not your subscription bill
+              {data.pricesUpdatedAt ? ` · prices updated ${formatAgo(data.pricesUpdatedAt)}` : ''}.
+            </div>
+          </section>
+
+          <div className="section-label usage-section-label">Daily limit</div>
+          <section className="ui-group" aria-label="Daily limit">
+            <form className="usage-daily-limit" onSubmit={(event) => void saveDailyLimit(event)}>
+              <div className="usage-daily-limit-row">
+                <label className="usage-daily-limit-field" aria-label="Daily limit in USD">
+                  <span className="usage-daily-limit-prefix" aria-hidden="true">$</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    inputMode="decimal"
+                    className="usage-daily-limit-input"
+                    value={limitInputValue}
+                    disabled={limitStatus.kind === 'saving'}
+                    onChange={(event) => {
+                      setLimitDraft(event.target.value)
+                      if (limitStatus.kind !== 'idle') setLimitStatus({ kind: 'idle' })
+                    }}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={limitStatus.kind === 'saving'}
+                >
+                  {limitStatus.kind === 'saving' ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+              <p className="ui-row-sub usage-daily-limit-sub">
+                Warns you at 80% and 100% of today&apos;s estimate. At 100%, scheduled runs pause until midnight. Your own chats never stop.
+              </p>
+              {savedDailyLimit > 0 && period === 'today' && (
+                <p className="usage-daily-limit-progress">
+                  {formatUSD(data.today.costUsd)} of {formatUSD(savedDailyLimit)} today
+                </p>
+              )}
+              {limitStatus.kind === 'error' && <p className="form-error">{limitStatus.message}</p>}
+              {limitStatus.kind === 'saved' && <p className="form-success">Saved.</p>}
+            </form>
           </section>
 
           {showAll && (data.agents?.length ?? 0) > 0 && (
             <>
-              <div className="section-label usage-section-label">By agent</div>
+              <div className="section-label usage-section-label">By agent · {periodLabel}</div>
               <section className="ui-group" aria-label="Usage by agent">
                 {(data.agents ?? []).map((item) => {
                   const onlyUnpriced = item.costUsd === 0 && item.unpricedTokens > 0
@@ -329,13 +405,13 @@ export default function Usage() {
                         <div className="ui-row-sub">
                           {formatCompactTokens(item.totalTokens)} tokens
                           {item.unpricedTokens > 0 && !onlyUnpriced
-                            ? ` · ${formatCompactTokens(item.unpricedTokens)} unpriced`
+                            ? ` · ${formatCompactTokens(item.unpricedTokens)} without a known price`
                             : ''}
                         </div>
                       </div>
                       <b className="usage-row-value">
                         {onlyUnpriced ? (
-                          <span className="source-badge">Unpriced</span>
+                          <span className="source-badge">Price unknown</span>
                         ) : (
                           formatUSD(item.costUsd)
                         )}
@@ -394,7 +470,7 @@ export default function Usage() {
           </section>
 
           <div className="section-label usage-section-label usage-section-head">
-            <span>By model</span>
+            <span>By model · {periodLabel}</span>
             <button
               type="button"
               className="section-label-action usage-refresh-prices-btn"
@@ -428,7 +504,7 @@ export default function Usage() {
                       </div>
                     </div>
                     <b className="usage-row-value">
-                      {item.priced ? formatUSD(item.costUsd) : <span className="source-badge">Unpriced</span>}
+                      {item.priced ? formatUSD(item.costUsd) : <span className="source-badge">Price unknown</span>}
                     </b>
                   </div>
                 )
@@ -436,7 +512,7 @@ export default function Usage() {
             )}
           </section>
 
-          <div className="section-label usage-section-label">By project</div>
+          <div className="section-label usage-section-label">By project · {periodLabel}</div>
           <section className="ui-group" aria-label="Usage by project">
             {data.projects.length === 0 ? (
               <div className="usage-empty-note">No project usage recorded yet.</div>

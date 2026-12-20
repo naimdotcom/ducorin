@@ -96,6 +96,8 @@ type Snapshot struct {
 	Queues map[string]QueueState `json:"queues"`
 	// UpdatePending means a new version is installed and Tether restarts once no chat it runs is busy.
 	UpdatePending bool `json:"updatePending"`
+	// PhoneSetup is how far this computer is from letting a phone in; nil until Tether has checked.
+	PhoneSetup *PhoneSetup `json:"phoneSetup,omitempty"`
 }
 
 // Run is how Tether runs Claude for a session and what that process last reported.
@@ -143,6 +145,7 @@ type Hub struct {
 	agentNames  func(agentID string) string
 	// updatePending is shown to the page; the restart itself is decided by whoever set it.
 	updatePending bool
+	phoneSetup    *PhoneSetup
 	subscribers   map[chan struct{}]struct{}
 	now           func() time.Time
 }
@@ -618,11 +621,47 @@ func (hub *Hub) SetUpdatePending(pending bool) {
 	}
 }
 
+// PhoneSetup is the next step to reach Tether from a phone, worded for the person setting it up.
+type PhoneSetup struct {
+	State         string `json:"state"`
+	Problem       string `json:"problem,omitempty"`
+	PhoneURL      string `json:"phoneUrl,omitempty"`
+	PhoneSignedIn bool   `json:"phoneSignedIn"`
+}
+
+// SetPhoneSetup records the phone setup state; the page shows the change live.
+func (hub *Hub) SetPhoneSetup(setup PhoneSetup) {
+	hub.mutex.Lock()
+	changed := hub.phoneSetup == nil || *hub.phoneSetup != setup
+	hub.phoneSetup = &setup
+	hub.mutex.Unlock()
+	if changed {
+		hub.broadcast()
+	}
+}
+
 // BusyChats counts the chats Tether runs that quitting now would cut off: mid-turn, waiting for an
 // answer, or with messages queued to run next. Chats run elsewhere (a terminal, VS Code) don't count.
 func (hub *Hub) BusyChats() int {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
+	count := 0
+	for key := range hub.busyKeysLocked() {
+		if hub.tether[key] {
+			count++
+		}
+	}
+	return count
+}
+
+// ChatBusy reports whether a chat is mid-turn, waiting for an answer, or has queued messages.
+func (hub *Hub) ChatBusy(project, id string) bool {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	return hub.busyKeysLocked()[session{project: project, id: id}.key()]
+}
+
+func (hub *Hub) busyKeysLocked() map[string]bool {
 	busy := map[string]bool{}
 	for _, permission := range hub.permissions {
 		busy[permission.Project+"/"+permission.Session] = true
@@ -638,13 +677,7 @@ func (hub *Hub) BusyChats() int {
 			busy[key] = true
 		}
 	}
-	count := 0
-	for key := range busy {
-		if hub.tether[key] {
-			count++
-		}
-	}
-	return count
+	return busy
 }
 
 // Snapshot lists held requests (oldest first) and each session's status; a held request makes its
@@ -662,6 +695,7 @@ func (hub *Hub) Snapshot() Snapshot {
 		Runs:          map[string]Run{},
 		Queues:        map[string]QueueState{},
 		UpdatePending: hub.updatePending,
+		PhoneSetup:    hub.phoneSetup,
 	}
 	held := map[string]bool{}
 	for _, permission := range hub.permissions {

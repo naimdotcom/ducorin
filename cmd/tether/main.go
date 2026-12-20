@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"io"
 	"io/fs"
@@ -22,6 +23,7 @@ import (
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
+	"tether/internal/schedule"
 	"tether/internal/secrets"
 	"tether/internal/server"
 	"tether/internal/sessions"
@@ -135,6 +137,24 @@ func main() {
 		}
 		return ""
 	})
+	budget := schedule.NewBudget(database, func() (float64, error) {
+		usage, err := library.UsageAnalyticsFor(time.Now(), "", sessions.UsageToday)
+		return usage.Today.CostUSD, err
+	}, func(title, body string) {
+		notifier.Send(notify.Message{Kind: notify.KindAttention, Title: title, Body: body, URL: "/usage", Tag: "daily-cost-limit"})
+	})
+	scheduler := schedule.New(database, agents.router)
+	scheduler.ChatBusy = hub.ChatBusy
+	scheduler.Budget = budget
+	scheduler.ProjectFolder = library.ProjectPath
+	scheduler.Projects = func() ([]string, error) {
+		projects, err := library.ListProjects()
+		ids := make([]string, 0, len(projects))
+		for _, project := range projects {
+			ids = append(ids, project.ID)
+		}
+		return ids, err
+	}
 	gitService := git.New(library, settings.AllowedRoots)
 	gitService.SetMessageGenerator(git.NewAgentMessageGenerator(agents, storeCommitMessageSettings{store: database}))
 	appServer := server.New(ui, settings.Port, server.Services{
@@ -157,6 +177,8 @@ func main() {
 		AllowedRoots:       settings.AllowedRoots,
 		Quit:               tray.Quit,
 		PreviewPort:        settings.PreviewPort,
+		Scheduler:          scheduler,
+		Budget:             budget,
 	})
 
 	if err := appServer.Start(); err != nil {
@@ -169,6 +191,7 @@ func main() {
 	}
 	log.Printf("%s running at %s", AppName, appServer.LocalURL())
 	go warmCaches(library, agents.router)
+	scheduler.Start(context.Background())
 	notify.HandleMacActions(notify.MacActions{
 		Answer: func(permissionID string, allow bool) error {
 			choice := hooks.ChoiceDeny

@@ -231,12 +231,18 @@ func (api *diagnosticsAPI) checkTailscale() (DiagnosticCheck, string) {
 	}
 	ip := ipFn()
 	if ip == "" {
+		fixHint := "Start Tailscale on this computer to reach Tether from your phone."
+		if api.server != nil {
+			if problem := api.server.PhoneProblem(); problem != "" {
+				fixHint = problem
+			}
+		}
 		return DiagnosticCheck{
 			ID:      "tailscale",
 			Label:   "Tailscale address",
 			Status:  DiagnosticWarning,
 			Detail:  "Not connected",
-			FixHint: "Start Tailscale on this computer to reach Tether from your phone.",
+			FixHint: fixHint,
 		}, ""
 	}
 	detail := ip

@@ -21,6 +21,7 @@ import (
 	"tether/internal/network"
 	"tether/internal/notify"
 	"tether/internal/preview"
+	"tether/internal/schedule"
 	"tether/internal/sessions"
 	"tether/internal/speech"
 	"tether/internal/store"
@@ -35,11 +36,14 @@ type Server struct {
 	handler      http.Handler
 	auth         *auth.Auth
 	certificates *network.Certificates
+	hub          *hooks.Hub
+	store        *store.Store
 
-	mutex         sync.Mutex
-	running       bool
-	listeners     map[string]*http.Server // keyed by listen address
-	tailscaleHost string
+	mutex          sync.Mutex
+	running        bool
+	listeners      map[string]*http.Server // keyed by listen address
+	tailscaleHost  string
+	tailscaleState network.TailscaleState
 }
 
 // GitService is the subset of git.Service exposed over HTTP.
@@ -85,13 +89,16 @@ type Services struct {
 	AgentsChanged func()
 	// AllowedRoots are the folders a project may be added from.
 	AllowedRoots []string
+	// Scheduler runs schedules; Budget holds the daily cost limit. Both nil in demo mode.
+	Scheduler *schedule.Scheduler
+	Budget    *schedule.Budget
 }
 
 func New(ui fs.FS, port int, services Services) *Server {
 	if services.Auth == nil {
 		panic("server.New requires non-nil Auth")
 	}
-	server := &Server{port: port, previewPort: services.PreviewPort, auth: services.Auth, certificates: services.Certificates, listeners: map[string]*http.Server{}}
+	server := &Server{port: port, previewPort: services.PreviewPort, auth: services.Auth, certificates: services.Certificates, hub: services.Hub, store: services.Store, listeners: map[string]*http.Server{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	if services.PreviewPort != 0 {
@@ -104,6 +111,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 	}
 	mux.HandleFunc("GET /api/connect", server.handleConnect)
 	mux.HandleFunc("GET /api/connect/qr.png", server.handleConnectQR)
+	mux.HandleFunc("GET /api/connect/tailscale-qr.png", handleTailscaleQR)
 	services.Auth.RegisterRoutes(mux)
 	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner, capabilities: services.Capabilities, buildID: buildID(ui)}).register(mux)
 	(&updateAPI{hub: services.Hub, quit: services.Quit}).register(mux)
@@ -127,7 +135,10 @@ func New(ui fs.FS, port int, services Services) *Server {
 	(&historyAPI{store: services.Store, library: services.Library}).register(mux)
 	(&stopAllAPI{auth: services.Auth, hub: services.Hub, runner: services.Runner}).register(mux)
 	(&notifyAPI{notifier: services.Notifier, auth: services.Auth, certificates: services.Certificates}).register(mux)
-	(&usageAPI{library: services.Library, runner: services.Runner}).register(mux)
+	(&usageAPI{library: services.Library, runner: services.Runner, budget: services.Budget}).register(mux)
+	if services.Store != nil && services.Scheduler != nil {
+		(&schedulesAPI{store: services.Store, scheduler: services.Scheduler}).register(mux)
+	}
 	(&organizeAPI{library: services.Library}).register(mux)
 	if services.Store != nil {
 		(&promptsAPI{store: services.Store}).register(mux)
@@ -229,19 +240,88 @@ const unknownHostMessage = "Open Tether with the address shown on its Connect pa
 
 // PhoneProblem explains, in words for the user, why the phone cannot connect; "" when it can.
 func (server *Server) PhoneProblem() string {
+	return phoneProblems[server.PhoneState()]
+}
+
+// Phone setup states beyond Tailscale's own: Tether waiting for its certificate, or phone access off.
+const (
+	phoneCertificatePending network.TailscaleState = "certificatePending"
+	phoneOff                network.TailscaleState = "off"
+)
+
+var phoneProblems = map[network.TailscaleState]string{
+	phoneOff:                      "Phone access is off in this mode.",
+	network.TailscaleNotInstalled: "Tailscale isn't installed on this computer. Install it from https://tailscale.com/download, then sign in.",
+	network.TailscaleStopped:      "Tailscale isn't running on this computer. Open the Tailscale app and connect.",
+	network.TailscaleNeedsLogin:   "Tailscale on this computer is signed out. Open Tailscale and sign in.",
+	network.TailscaleNoHTTPS:      httpsOffMessage,
+	phoneCertificatePending:       "Getting the HTTPS certificate from Tailscale. This takes up to a minute.",
+	network.TailscaleReady:        "",
+}
+
+// PhoneState is the next phone setup step, from the last Tailscale check and Tether's own listeners.
+func (server *Server) PhoneState() network.TailscaleState {
 	if server.demo || server.certificates == nil {
-		return "Phone access is off in this mode."
+		return phoneOff
 	}
 	server.mutex.Lock()
-	tailscaleHost := server.tailscaleHost
+	state, tailscaleHost := server.tailscaleState, server.tailscaleHost
 	server.mutex.Unlock()
-	if tailscaleHost == "" {
-		return "Tailscale is not connected on this computer. Install it from https://tailscale.com/download and sign in."
+	switch {
+	case state != "" && state != network.TailscaleReady:
+		return state
+	case tailscaleHost == "":
+		return network.TailscaleStopped
+	case server.certificates.Domain() != "":
+		return network.TailscaleReady
+	case state == network.TailscaleReady:
+		return phoneCertificatePending
 	}
-	if server.certificates.Domain() == "" {
-		return httpsOffMessage
+	// Not checked with Tailscale yet: without a certificate, HTTPS being off is the usual reason.
+	return network.TailscaleNoHTTPS
+}
+
+// checkTailscale asks Tailscale for its state and tells open pages when the phone setup step changes.
+func (server *Server) checkTailscale() {
+	if server.demo {
+		return
 	}
-	return ""
+	state := network.CheckTailscale(context.Background())
+	server.mutex.Lock()
+	server.tailscaleState = state
+	server.mutex.Unlock()
+	server.reportPhoneSetup()
+}
+
+func (server *Server) reportPhoneSetup() {
+	if server.hub == nil {
+		return
+	}
+	state := server.PhoneState()
+	server.hub.SetPhoneSetup(hooks.PhoneSetup{
+		State:         string(state),
+		Problem:       phoneProblems[state],
+		PhoneURL:      server.PhoneURL(),
+		PhoneSignedIn: server.phoneHasSignedIn(),
+	})
+}
+
+// phoneHasSignedIn reports whether a device other than this computer has an active login, which
+// means the phone setup was finished at least once.
+func (server *Server) phoneHasSignedIn() bool {
+	if server.store == nil {
+		return false
+	}
+	logins, err := server.store.ActiveLoginSessions(server.auth.ValidLoginsUsedAfter())
+	if err != nil {
+		return false
+	}
+	for _, login := range logins {
+		if ip := net.ParseIP(login.IP); ip != nil && !ip.IsLoopback() {
+			return true
+		}
+	}
+	return false
 }
 
 const httpsOffMessage = "Turn on HTTPS Certificates in the Tailscale admin console (DNS page), then wait a minute. Tether only lets your phone in over HTTPS."
@@ -268,6 +348,7 @@ func (server *Server) Start() error {
 		if server.certificates != nil {
 			go server.certificates.Refresh()
 		}
+		go server.checkTailscale()
 	}
 	return nil
 }
@@ -298,10 +379,11 @@ func (server *Server) SyncTailscale() {
 		go server.certificates.Refresh()
 	}
 	server.mutex.Lock()
-	defer server.mutex.Unlock()
 	if server.running {
 		server.syncTailscaleLocked()
 	}
+	server.mutex.Unlock()
+	server.checkTailscale()
 }
 
 func (server *Server) syncTailscaleLocked() {
@@ -429,10 +511,22 @@ func (server *Server) handleConnectQR(writer http.ResponseWriter, request *http.
 	}
 	phoneURL := server.PhoneURL()
 	if phoneURL == "" {
-		http.Error(writer, "Tailscale is not connected", http.StatusServiceUnavailable)
+		http.Error(writer, server.PhoneProblem(), http.StatusServiceUnavailable)
 		return
 	}
-	image, err := qrcode.Encode(phoneURL, qrcode.Medium, 512)
+	writeQR(writer, phoneURL)
+}
+
+// tailscaleDownloadURL picks the App Store or Play Store page for the phone that opens it.
+const tailscaleDownloadURL = "https://tailscale.com/download"
+
+// handleTailscaleQR shows the phone where to get Tailscale; the link is public, so any device may ask.
+func handleTailscaleQR(writer http.ResponseWriter, _ *http.Request) {
+	writeQR(writer, tailscaleDownloadURL)
+}
+
+func writeQR(writer http.ResponseWriter, text string) {
+	image, err := qrcode.Encode(text, qrcode.Medium, 512)
 	if err != nil {
 		http.Error(writer, err.Error(), http.StatusInternalServerError)
 		return

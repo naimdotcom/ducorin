@@ -13,6 +13,7 @@ import History from './pages/History'
 import Login from './pages/Login'
 import Preview from './pages/Preview'
 import Projects from './pages/Projects'
+import Schedules from './pages/Schedules'
 import Search from './pages/Search'
 import Sessions from './pages/Sessions'
 import Settings from './pages/Settings'
@@ -39,6 +40,7 @@ type AuthStatus = {
   local: boolean
   setupComplete: boolean
   loginFactors: 'both' | 'either'
+  passkeys?: boolean
 }
 
 export default function App() {
@@ -86,7 +88,7 @@ export default function App() {
       </main>
     )
   }
-  if (!authenticated) return <Login factors={status.data.loginFactors} onLoggedIn={status.reload} />
+  if (!authenticated) return <Login factors={status.data.loginFactors} passkeys={status.data.passkeys ?? false} onLoggedIn={status.reload} />
 
   return (
     <AgentsProvider>
@@ -104,6 +106,7 @@ export default function App() {
             <Route path="/p/:project/search">{(params) => <Search projectId={params.project} />}</Route>
             <Route path="/p/:project/changes">{(params) => <Changes projectId={params.project} />}</Route>
             <Route path="/p/:project/preview">{(params) => <Preview projectId={params.project} />}</Route>
+            <Route path="/p/:project/schedules">{(params) => <Schedules projectId={params.project} />}</Route>
             <Route path="/p/:project/new">
               {(params) => (
                 <Suspense fallback={<main className="page"><ChatSkeleton /></main>}>

@@ -127,6 +127,35 @@ var migrations = []string{
 		pattern    TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL
 	);`,
+	`CREATE TABLE schedules (
+		id                INTEGER PRIMARY KEY AUTOINCREMENT,
+		project           TEXT NOT NULL,
+		name              TEXT NOT NULL,
+		description       TEXT NOT NULL DEFAULT '',
+		cron              TEXT NOT NULL,
+		agent             TEXT NOT NULL DEFAULT '',
+		model             TEXT NOT NULL DEFAULT '',
+		mode              TEXT NOT NULL DEFAULT '',
+		prompt            TEXT NOT NULL,
+		new_chat_each_run INTEGER NOT NULL DEFAULT 0,
+		chat_id           TEXT NOT NULL DEFAULT '',
+		source            TEXT NOT NULL DEFAULT 'app',
+		file_hash         TEXT NOT NULL DEFAULT '',
+		approved          INTEGER NOT NULL DEFAULT 1,
+		enabled           INTEGER NOT NULL DEFAULT 1,
+		last_run_at       INTEGER NOT NULL DEFAULT 0,
+		last_result       TEXT NOT NULL DEFAULT '',
+		created_at        INTEGER NOT NULL
+	);
+	CREATE INDEX idx_schedules_project ON schedules(project);`,
+	`CREATE TABLE passkeys (
+		id            INTEGER PRIMARY KEY AUTOINCREMENT,
+		credential_id TEXT NOT NULL UNIQUE,
+		credential    TEXT NOT NULL,
+		name          TEXT NOT NULL,
+		created_at    INTEGER NOT NULL,
+		last_used_at  INTEGER NOT NULL DEFAULT 0
+	);`,
 }
 
 type Store struct {

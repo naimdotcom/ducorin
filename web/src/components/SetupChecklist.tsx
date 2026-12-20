@@ -142,7 +142,7 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
       done: tailscaleOk,
       fix: (
         <>
-          <span>Start Tailscale on this computer and sign in.</span>
+          <span>Install Tailscale on this computer and sign in, then follow Connect your phone on Home.</span>
           <a className="setup-checklist-link" href="https://tailscale.com/download" target="_blank" rel="noreferrer">
             Get Tailscale
           </a>

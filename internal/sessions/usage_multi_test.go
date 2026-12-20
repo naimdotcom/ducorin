@@ -130,7 +130,7 @@ func TestMultiAgentUsageFilteringAndOpenRouterCache(t *testing.T) {
 		{DedupKey: "a1", Agent: "antigravity", ProjectID: "p2", ProjectName: "Docs", Timestamp: now, Model: "mystery-internal-model", InputTokens: 500_000, OutputTokens: 100_000},
 	}
 
-	all := buildUsageAnalyticsFor(events, priceMap, now, "")
+	all := buildUsageAnalyticsFor(events, priceMap, now, "", UsageAllTime)
 	if len(all.Agents) != 3 {
 		t.Fatalf("got %d agents, want 3", len(all.Agents))
 	}
@@ -145,7 +145,7 @@ func TestMultiAgentUsageFilteringAndOpenRouterCache(t *testing.T) {
 		t.Fatalf("expected Tether project to list 2 agents, got %v", all.Projects[0].Agents)
 	}
 
-	codexOnly := buildUsageAnalyticsFor(events, priceMap, now, "codex")
+	codexOnly := buildUsageAnalyticsFor(events, priceMap, now, "codex", UsageAllTime)
 	if !almostEqual(codexOnly.AllTime.CostUSD, 12.0) {
 		t.Fatalf("codex cost = %f, want 12.0", codexOnly.AllTime.CostUSD)
 	}
@@ -154,5 +154,54 @@ func TestMultiAgentUsageFilteringAndOpenRouterCache(t *testing.T) {
 	}
 	if len(codexOnly.Models) != 1 || codexOnly.Models[0].Agent != "codex" {
 		t.Fatalf("unexpected codex models: %+v", codexOnly.Models)
+	}
+}
+
+func TestAgentListAddsUpToThePeriodTotal(t *testing.T) {
+	now := time.Date(2026, 12, 21, 15, 0, 0, 0, time.Local)
+	events := []store.UsageEvent{
+		{DedupKey: "today", Agent: "claude", ProjectID: "p1", Timestamp: now.Add(-time.Hour), Model: "claude-sonnet-4-6", InputTokens: 1_000_000},
+		{DedupKey: "week", Agent: "codex", ProjectID: "p1", Timestamp: now.AddDate(0, 0, -3), Model: "claude-sonnet-4-6", InputTokens: 1_000_000},
+		{DedupKey: "month", Agent: "claude", ProjectID: "p2", Timestamp: now.AddDate(0, 0, -20), Model: "claude-sonnet-4-6", InputTokens: 1_000_000},
+		{DedupKey: "old", Agent: "claude", ProjectID: "p3", Timestamp: now.AddDate(0, 0, -60), Model: "claude-sonnet-4-6", InputTokens: 1_000_000},
+	}
+	periods := map[UsagePeriod]float64{UsageToday: 3, UsageLast7Days: 6, UsageLast30Days: 9, UsageAllTime: 12}
+	for period, want := range periods {
+		analytics := buildUsageAnalyticsFor(events, nil, now, "", period)
+		var agents, models, projects float64
+		for _, each := range analytics.Agents {
+			agents += each.CostUSD
+		}
+		for _, each := range analytics.Models {
+			models += each.CostUSD
+		}
+		for _, each := range analytics.Projects {
+			projects += each.CostUSD
+		}
+		if !almostEqual(agents, want) || !almostEqual(models, want) || !almostEqual(projects, want) {
+			t.Errorf("%s: agents %.2f, models %.2f, projects %.2f, want %.2f each", period, agents, models, projects, want)
+		}
+	}
+	if month := buildUsageAnalyticsFor(events, nil, now, "", UsageLast30Days); !almostEqual(month.Last30Days.CostUSD, 9) || !almostEqual(month.AllTime.CostUSD, 12) {
+		t.Errorf("period totals changed: 30 days %.2f, all time %.2f", month.Last30Days.CostUSD, month.AllTime.CostUSD)
+	}
+}
+
+func TestDisplayNamesMatchPublicPrices(t *testing.T) {
+	if got := canonicalPriceKey("Gemini Helium"); got != canonicalPriceKey("google/gemini-helium") {
+		t.Errorf("Gemini Helium became %q, which doesn't match google/gemini-helium", got)
+	}
+	if got := guessOpenRouterIDs("antigravity", canonicalPriceKey("Gemini Helium")); len(got) == 0 || got[0] != "google/gemini-helium" {
+		t.Errorf("guessed %v, want google/gemini-helium first", got)
+	}
+}
+
+func TestPublicPriceComesFirst(t *testing.T) {
+	cached := map[string]store.ModelPrice{"claude-sonnet-4-6": {InputPerM: 1, OutputPerM: 1}}
+	if cost, _ := priceWithCache(cached, "claude-sonnet-4-6", "", 1_000_000, 0, 0, 0, 0); !almostEqual(cost, 1) {
+		t.Errorf("cost = %.2f, want the fetched $1, not the built-in $3", cost)
+	}
+	if cost, _ := priceWithCache(nil, "claude-sonnet-4-6", "", 1_000_000, 0, 0, 0, 0); !almostEqual(cost, 3) {
+		t.Errorf("offline cost = %.2f, want the built-in $3", cost)
 	}
 }

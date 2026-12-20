@@ -86,7 +86,7 @@ type ModelUsage struct {
 	CostUSD          float64 `json:"costUsd"`
 }
 
-// AgentUsage summarizes usage for a single agent across all history windows.
+// AgentUsage summarizes usage for a single agent in the chosen period.
 type AgentUsage struct {
 	Agent            string  `json:"agent"`
 	InputTokens      int64   `json:"inputTokens"`
@@ -111,9 +111,29 @@ type ProjectUsage struct {
 	CostUSD          float64  `json:"costUsd"`
 }
 
+// UsagePeriod is the time span the Agents, Models and Projects lists count.
+type UsagePeriod string
+
+const (
+	UsageToday      UsagePeriod = "today"
+	UsageLast7Days  UsagePeriod = "7d"
+	UsageLast30Days UsagePeriod = "30d"
+	UsageAllTime    UsagePeriod = "all"
+)
+
+// ParseUsagePeriod reads a period from a request; anything unknown means all time.
+func ParseUsagePeriod(text string) UsagePeriod {
+	switch period := UsagePeriod(strings.TrimSpace(strings.ToLower(text))); period {
+	case UsageToday, UsageLast7Days, UsageLast30Days:
+		return period
+	}
+	return UsageAllTime
+}
+
 // UsageAnalytics holds de-duplicated transcript cost and token analytics.
 type UsageAnalytics struct {
 	Agent           string         `json:"agent,omitempty"`
+	Period          UsagePeriod    `json:"period"`
 	Agents          []AgentUsage   `json:"agents"`
 	PricesUpdatedAt string         `json:"pricesUpdatedAt,omitempty"`
 	Today           UsageTotals    `json:"today"`
@@ -200,12 +220,13 @@ func PriceUsage(model, speed string, input, output, cacheRead, cache5m, cache1h 
 
 // UsageAnalytics scans transcripts for all configured agents and aggregates combined usage.
 func (library *Library) UsageAnalytics(now time.Time) (UsageAnalytics, error) {
-	return library.UsageAnalyticsFor(now, "")
+	return library.UsageAnalyticsFor(now, "", UsageAllTime)
 }
 
 // UsageAnalyticsFor scans transcripts for Claude, Codex, and Tether extraRoots, persists changed files
 // to the store, and aggregates analytics optionally filtered to a single agent ID ("" or "all" means all).
-func (library *Library) UsageAnalyticsFor(now time.Time, agentFilter string) (UsageAnalytics, error) {
+// The Agents, Models and Projects lists count only period, so they add up to that period's total.
+func (library *Library) UsageAnalyticsFor(now time.Time, agentFilter string, period UsagePeriod) (UsageAnalytics, error) {
 	filter := strings.TrimSpace(strings.ToLower(agentFilter))
 	if filter == "all" {
 		filter = ""
@@ -300,11 +321,11 @@ func (library *Library) UsageAnalyticsFor(now time.Time, agentFilter string) (Us
 				pricesUpdatedAt = newest.UTC().Format(time.RFC3339)
 			}
 		}
-		analytics := buildUsageAnalyticsFor(library.filterHiddenUsageEvents(stored, projectCwds), priceCache, now, filter)
+		analytics := buildUsageAnalyticsFor(library.filterHiddenUsageEvents(stored, projectCwds), priceCache, now, filter, period)
 		analytics.PricesUpdatedAt = pricesUpdatedAt
 		return analytics, nil
 	}
-	return buildUsageAnalyticsFor(library.filterHiddenUsageEvents(deduped, projectCwds), nil, now, filter), nil
+	return buildUsageAnalyticsFor(library.filterHiddenUsageEvents(deduped, projectCwds), nil, now, filter, period), nil
 }
 
 func (library *Library) filterHiddenUsageEvents(events []store.UsageEvent, projectCwds map[string]string) []store.UsageEvent {
@@ -367,14 +388,15 @@ func dedupUsageEvents(events []store.UsageEvent) []store.UsageEvent {
 }
 
 func buildUsageAnalytics(events []store.UsageEvent, now time.Time) UsageAnalytics {
-	return buildUsageAnalyticsFor(events, nil, now, "")
+	return buildUsageAnalyticsFor(events, nil, now, "", UsageAllTime)
 }
 
-func buildUsageAnalyticsFor(events []store.UsageEvent, priceCache map[string]store.ModelPrice, now time.Time, agentFilter string) UsageAnalytics {
+func buildUsageAnalyticsFor(events []store.UsageEvent, priceCache map[string]store.ModelPrice, now time.Time, agentFilter string, period UsagePeriod) UsageAnalytics {
 	localNow := now.In(time.Local)
 	todayStart := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, localNow.Location())
 	last7Start := todayStart.AddDate(0, 0, -6)
 	last30Start := todayStart.AddDate(0, 0, -29)
+	periodStart := map[UsagePeriod]time.Time{UsageToday: todayStart, UsageLast7Days: last7Start, UsageLast30Days: last30Start}[period]
 
 	daily := make([]DailyUsage, 30)
 	dailyIndex := make(map[string]int, 30)
@@ -386,6 +408,7 @@ func buildUsageAnalyticsFor(events []store.UsageEvent, priceCache map[string]sto
 
 	analytics := UsageAnalytics{
 		Agent:    agentFilter,
+		Period:   period,
 		Agents:   []AgentUsage{},
 		Daily:    daily,
 		Models:   []ModelUsage{},
@@ -403,28 +426,17 @@ func buildUsageAnalyticsFor(events []store.UsageEvent, priceCache map[string]sto
 		}
 		cost, priced := priceWithCache(priceCache, event.Model, event.Speed, event.InputTokens, event.OutputTokens, event.CacheReadTokens, event.Cache5mTokens, event.Cache1hTokens)
 		tokens := event.TotalTokens()
+		localTime := event.Timestamp.In(localNow.Location())
+		inPeriod := !localTime.Before(periodStart)
 
-		// Always record every agent in the Agents summary list.
-		agentEntry, ok := agentMap[agentID]
-		if !ok {
-			agentEntry = &AgentUsage{Agent: agentID}
-			agentMap[agentID] = agentEntry
-		}
-		agentEntry.InputTokens += event.InputTokens
-		agentEntry.OutputTokens += event.OutputTokens
-		agentEntry.CacheReadTokens += event.CacheReadTokens
-		agentEntry.CacheWriteTokens += event.CacheWriteTokens
-		agentEntry.TotalTokens += tokens
-		agentEntry.CostUSD += cost
-		if !priced {
-			agentEntry.UnpricedTokens += tokens
+		// Every agent stays in the Agents list whichever agent is selected, so the page can switch between them.
+		if inPeriod {
+			addToAgent(agentMap, agentID, event, cost, priced)
 		}
 
 		if agentFilter != "" && agentID != agentFilter {
 			continue
 		}
-
-		localTime := event.Timestamp.In(localNow.Location())
 
 		addToTotals(&analytics.AllTime, event, cost, priced)
 		if !localTime.Before(last30Start) {
@@ -445,6 +457,10 @@ func buildUsageAnalyticsFor(events []store.UsageEvent, priceCache map[string]sto
 			analytics.Daily[idx].CacheWriteTokens += event.CacheWriteTokens
 			analytics.Daily[idx].TotalTokens += tokens
 			analytics.Daily[idx].CostUSD += cost
+		}
+
+		if !inPeriod {
+			continue
 		}
 
 		modelName := normalizeModelID(event.Model)
@@ -531,6 +547,24 @@ func buildUsageAnalyticsFor(events []store.UsageEvent, priceCache map[string]sto
 	})
 
 	return analytics
+}
+
+func addToAgent(agentMap map[string]*AgentUsage, agentID string, event store.UsageEvent, cost float64, priced bool) {
+	entry, ok := agentMap[agentID]
+	if !ok {
+		entry = &AgentUsage{Agent: agentID}
+		agentMap[agentID] = entry
+	}
+	tokens := event.TotalTokens()
+	entry.InputTokens += event.InputTokens
+	entry.OutputTokens += event.OutputTokens
+	entry.CacheReadTokens += event.CacheReadTokens
+	entry.CacheWriteTokens += event.CacheWriteTokens
+	entry.TotalTokens += tokens
+	entry.CostUSD += cost
+	if !priced {
+		entry.UnpricedTokens += tokens
+	}
 }
 
 func addToTotals(totals *UsageTotals, event store.UsageEvent, cost float64, priced bool) {

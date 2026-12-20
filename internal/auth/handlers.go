@@ -27,6 +27,12 @@ func (auth *Auth) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/sessions/revoke-others", auth.handleRevokeOtherSessions)
 	mux.HandleFunc("POST /api/auth/password", auth.handleChangePassword)
 	mux.HandleFunc("POST /api/auth/totp", localOnly(auth.handleResetTOTP))
+	mux.HandleFunc("GET /api/auth/passkeys", auth.handleListPasskeys)
+	mux.HandleFunc("DELETE /api/auth/passkeys/{id}", auth.handleDeletePasskey)
+	mux.HandleFunc("POST /api/auth/passkeys/add/begin", auth.handleAddPasskeyBegin)
+	mux.HandleFunc("POST /api/auth/passkeys/add/finish", auth.handleAddPasskeyFinish)
+	mux.HandleFunc("POST /api/auth/passkeys/login/begin", auth.handlePasskeyLoginBegin)
+	mux.HandleFunc("POST /api/auth/passkeys/login/finish", auth.handlePasskeyLoginFinish)
 }
 
 func localOnly(handler http.HandlerFunc) http.HandlerFunc {
@@ -51,6 +57,7 @@ func (auth *Auth) handleStatus(writer http.ResponseWriter, request *http.Request
 		"local":         local,
 		"setupComplete": setupComplete,
 		"loginFactors":  auth.loginFactors(),
+		"passkeys":      setupComplete && auth.hasPasskeys(),
 	})
 }
 

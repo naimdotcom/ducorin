@@ -43,6 +43,8 @@ type Auth struct {
 	secretMutex sync.RWMutex
 	totpSecret  string
 
+	ceremonies ceremonies
+
 	// loginMutex serializes logins and setup so lockout counting and TOTP replay checks can't race.
 	loginMutex       sync.Mutex
 	failedLogins     int
@@ -136,9 +138,11 @@ var publicAPIPaths = map[string]bool{
 	"/api/health":      true,
 	"/api/auth/status": true,
 	// The installer calls it with curl; the handler itself refuses anything but this computer.
-	"/api/update/restart-when-idle": true,
-	"/api/auth/login":               true,
-	"/api/auth/local":               true,
+	"/api/update/restart-when-idle":   true,
+	"/api/auth/login":                 true,
+	"/api/auth/local":                 true,
+	"/api/auth/passkeys/login/begin":  true,
+	"/api/auth/passkeys/login/finish": true,
 }
 
 func (auth *Auth) Middleware(next http.Handler) http.Handler {

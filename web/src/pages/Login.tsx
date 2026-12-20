@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { apiPost, errorMessage } from '../api'
 import CodeBoxes from '../components/CodeBoxes'
+import { passkeysSupported, signInWithPasskey } from '../passkeys'
 import './login.css'
 
 type Method = 'password' | 'totp'
@@ -8,10 +9,12 @@ const codeLength = 6
 
 type LoginProps = {
   factors: 'both' | 'either'
+  // passkeys is true when at least one passkey is set up on this computer's Tether.
+  passkeys: boolean
   onLoggedIn: () => void
 }
 
-export default function Login({ factors, onLoggedIn }: LoginProps) {
+export default function Login({ factors, passkeys, onLoggedIn }: LoginProps) {
   const [method, setMethod] = useState<Method>('password')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -60,6 +63,21 @@ export default function Login({ factors, onLoggedIn }: LoginProps) {
     setCode(digits)
     if (digits.length === codeLength && !busy && (factors === 'either' || password.length > 0)) {
       void logIn(password, digits)
+    }
+  }
+
+  const showPasskey = passkeys && passkeysSupported()
+
+  const logInWithPasskey = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await signInWithPasskey()
+      onLoggedIn()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -115,6 +133,16 @@ export default function Login({ factors, onLoggedIn }: LoginProps) {
         </div>
 
         <div className="auth-screen-footer">
+          {showPasskey && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-block auth-submit-btn"
+              disabled={busy}
+              onClick={() => void logInWithPasskey()}
+            >
+              Sign in with passkey
+            </button>
+          )}
           <button className="btn btn-primary btn-block auth-submit-btn" type="submit" disabled={busy || !canSubmit}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>

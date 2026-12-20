@@ -9,11 +9,8 @@ export type ApiState<T> = {
 
 // apiGet is the one GET primitive; components use it through useApi or useTranscript, never directly.
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, { signal })
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}))
-    throw new ApiError(response.status, body.error ?? `${response.status} ${response.statusText}`)
-  }
+  const response = await reach(path, { signal })
+  if (!response.ok) throw await failure(response)
   return (await response.json()) as T
 }
 
@@ -59,18 +56,50 @@ export class ApiError extends Error {
   }
 }
 
+// Status 0 means the request never reached the computer running Tether.
+const unreachableMessage = "Can't reach your computer. Check that it's awake and Tailscale is connected."
+
+async function reach(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, init)
+  } catch (caught) {
+    if (caught instanceof DOMException && caught.name === 'AbortError') throw caught
+    throw new ApiError(0, unreachableMessage)
+  }
+}
+
+// failure reads the server's own sentence (JSON {error} or plain text) and words the rest for people.
+async function failure(response: Response): Promise<ApiError> {
+  const text = (await response.text().catch(() => '')).trim()
+  let message = ''
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (parsed && typeof parsed === 'object' && 'error' in parsed && typeof parsed.error === 'string') message = parsed.error
+  } catch {
+    if (text && text.length <= 300 && !text.startsWith('<')) message = text
+  }
+  return new ApiError(response.status, message || fallbackMessage(response.status))
+}
+
+function fallbackMessage(status: number): string {
+  if (status === 401) return 'Please sign in again.'
+  if (status === 403) return "You don't have access to this."
+  if (status === 404) return 'This no longer exists. It may have been deleted or renamed.'
+  if (status === 413) return 'That is too large to send.'
+  if (status === 429) return 'Too many tries. Wait a moment and try again.'
+  if (status >= 500) return 'Something went wrong on your computer. Try again, and open Diagnostics if it keeps happening.'
+  return "Tether couldn't do that. Reload the page and try again."
+}
+
 // The one way components send changes to the Go side. Throws ApiError with the server's message.
 async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, {
+  const response = await reach(path, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
-  const responseBody = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    throw new ApiError(response.status, responseBody.error ?? `${response.status} ${response.statusText}`)
-  }
-  return responseBody as T
+  if (!response.ok) throw await failure(response)
+  return (await response.json().catch(() => ({}))) as T
 }
 
 export function apiPost<T = unknown>(path: string, body: unknown): Promise<T> {

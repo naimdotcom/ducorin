@@ -89,6 +89,13 @@ export type QueueState = {
   items: QueueItem[]
 }
 
+export type PhoneSetup = {
+  state: 'notInstalled' | 'stopped' | 'needsLogin' | 'noHttps' | 'certificatePending' | 'ready' | 'off'
+  problem?: string // one sentence for the current step, already worded for people
+  phoneUrl?: string // https address the phone opens, present once ready
+  phoneSignedIn: boolean // true once any phone/other device has an active login
+}
+
 // Every map is keyed "project/session" (internal/hooks/hub.go Snapshot).
 export type Attention = {
   permissions: PermissionRequest[]
@@ -99,6 +106,7 @@ export type Attention = {
   runs: Record<string, Run>
   queues?: Record<string, QueueState>
   updatePending?: boolean // a new version restarts Tether once no chat it runs is busy
+  phoneSetup?: PhoneSetup // Tailscale and HTTPS readiness for connecting a phone
 }
 
 // How Tether runs a session; '' means Claude Code's own default (internal/runner/settings.go).
@@ -258,6 +266,7 @@ export type UsageReport = {
   planLimits?: PlanLimits
   limitsError?: string
   planMonthlyUsd?: number
+  dailyLimitUsd?: number
   agentLimits?: AgentPlanLimit[]
   today: UsageTotals
   last7Days: UsageTotals
@@ -385,4 +394,37 @@ export type GitCommitDetail = {
   date: string
   parents: string[]
   files: GitCommitFile[]
+}
+
+export type Schedule = {
+  id: number
+  project: string
+  name: string
+  description: string
+  cron: string
+  agent: string
+  model: string
+  mode: string
+  prompt: string
+  newChatEachRun: boolean
+  chatId: string
+  source: 'app' | 'file'
+  approved: boolean
+  enabled: boolean
+  lastRunAt?: string
+  lastResult: string
+  createdAt: string
+  nextRunAt?: string
+}
+
+export type ScheduleInput = {
+  name: string
+  description: string
+  cron: string
+  agent: string
+  model: string
+  mode: string
+  prompt: string
+  newChatEachRun: boolean
+  enabled?: boolean
 }

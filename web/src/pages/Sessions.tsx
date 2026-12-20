@@ -364,6 +364,14 @@ export default function Sessions({ projectId }: { projectId: string }) {
       {menuOpen && (
         <Sheet title={project?.name ?? 'Project'} onClose={() => setMenuOpen(false)}>
           <SheetOption
+            label="Schedules"
+            description="Run an agent here on a timetable."
+            onClick={() => {
+              setMenuOpen(false)
+              navigate(`/p/${encodedProject}/schedules`)
+            }}
+          />
+          <SheetOption
             label={muted ? 'Unmute notifications' : 'Mute notifications'}
             description={
               muted

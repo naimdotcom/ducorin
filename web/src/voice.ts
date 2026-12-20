@@ -221,7 +221,7 @@ function ensureWorker(): Worker {
         job.resolve(Boolean(data.ok))
       }
     } else if (data.type === 'error') {
-      const message = data.message || 'Transcription failed.'
+      const message = data.message || "Couldn't turn your speech into text. Try again."
       if (typeof data.id === 'number') {
         const job = pendingCacheJobs.get(data.id)
         if (job) {
@@ -242,13 +242,13 @@ function ensureWorker(): Worker {
     } else if (data.type === 'stream-error' && typeof data.streamId === 'number') {
       const listener = streamListeners.get(data.streamId)
       streamListeners.delete(data.streamId)
-      listener?.onError(data.message || 'Transcription failed.')
+      listener?.onError(data.message || "Couldn't turn your speech into text. Try again.")
     } else if (data.type === 'engine-aborted') {
       resetWorker(data.message || 'Voice model ran out of memory.')
     }
   }
   instance.onerror = (event) => {
-    resetWorker(event.message || 'Speech worker failed.')
+    resetWorker(event.message || 'Voice input stopped. Reload the page to use it again.')
   }
   worker = instance
   return instance

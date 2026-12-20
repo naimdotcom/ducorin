@@ -32,7 +32,8 @@ type openRouterPricing struct {
 }
 
 // canonicalPriceKey normalizes a model identifier for matching across local logs and OpenRouter IDs.
-// It strips vendor prefixes (e.g. "anthropic/"), trailing -YYYYMMDD date suffixes, and converts dots to hyphens.
+// It strips vendor prefixes (e.g. "anthropic/"), trailing -YYYYMMDD date suffixes, and converts dots and spaces
+// to hyphens: Antigravity records display names such as "Gemini Helium" for google/gemini-helium.
 func canonicalPriceKey(model string) string {
 	key := strings.TrimSpace(strings.ToLower(model))
 	if _, after, ok := strings.Cut(key, "/"); ok {
@@ -42,7 +43,7 @@ func canonicalPriceKey(model string) string {
 		key = key[:idx]
 	}
 	key = normalizeModelID(key)
-	key = strings.ReplaceAll(key, ".", "-")
+	key = strings.Join(strings.Fields(strings.NewReplacer(".", "-", "_", "-").Replace(key)), "-")
 	return key
 }
 
@@ -226,7 +227,7 @@ func (library *Library) SyncModelPrices(ctx context.Context, force bool) (int, e
 		if event.Model == "" || event.Model == "<synthetic>" {
 			continue
 		}
-		if _, builtIn := baseModelPrices[normalizeModelID(event.Model)]; builtIn || normalizeModelID(event.Model) == "claude-haiku-5-5" {
+		if hasSpecialPricing(event.Model) {
 			continue
 		}
 		key := canonicalPriceKey(event.Model)
@@ -286,16 +287,23 @@ func (library *Library) syncWantedPrices(ctx context.Context, baseURL string, wa
 	return len(toSave), nil
 }
 
+// hasSpecialPricing marks models whose price depends on more than the model name (Haiku 5.5's two
+// tiers by prompt size), which a single public price can't express, so the built-in table prices them.
+func hasSpecialPricing(model string) bool {
+	return normalizeModelID(model) == "claude-haiku-5-5"
+}
+
+// priceWithCache prices an event at the public price fetched from OpenRouter, falling back to the
+// built-in table when offline. Fast mode and specially priced models always use the built-in rules.
 func priceWithCache(cached map[string]store.ModelPrice, model, speed string, input, output, cacheRead, cache5m, cache1h int64) (float64, bool) {
-	if cost, ok := PriceUsage(model, speed, input, output, cacheRead, cache5m, cache1h); ok {
-		return cost, true
+	if speed == "fast" || hasSpecialPricing(model) {
+		if cost, ok := PriceUsage(model, speed, input, output, cacheRead, cache5m, cache1h); ok {
+			return cost, true
+		}
 	}
-	if len(cached) == 0 {
-		return 0, false
-	}
-	p, ok := cached[canonicalPriceKey(model)]
-	if !ok {
-		return 0, false
+	p, fetched := cached[canonicalPriceKey(model)]
+	if !fetched {
+		return PriceUsage(model, speed, input, output, cacheRead, cache5m, cache1h)
 	}
 	cw5 := p.CacheWrite5mM
 	if cw5 == 0 && cache5m > 0 {

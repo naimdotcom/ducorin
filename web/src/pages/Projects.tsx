@@ -10,6 +10,7 @@ import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import NoAgent from '../components/NoAgent'
 import OfflineBanner from '../components/OfflineBanner'
+import PhoneSetupGuide from '../components/PhoneSetupGuide'
 import { HomeSkeleton } from '../components/Skeleton'
 import StatusDot from '../components/StatusDot'
 import UsageBar from '../components/UsageBar'
@@ -77,6 +78,10 @@ export default function Projects({ local = true }: { local?: boolean }) {
         <div className="home-offline-banner">
           <OfflineBanner />
         </div>
+      )}
+
+      {local && attention.data?.phoneSetup && (
+        <PhoneSetupGuide setup={attention.data.phoneSetup} />
       )}
 
       {projects.loading && !projects.data && !noAgentReady && <HomeSkeleton />}

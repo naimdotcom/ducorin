@@ -6,6 +6,7 @@ import IconLink from '../components/IconLink'
 import { formatAgo, formatDate, formatDuration } from '../format'
 import '../pages/settings.css'
 import { SwitchRow } from './Switch'
+import Passkeys from './Passkeys'
 
 type AuthStatus = {
   loginFactors: 'both' | 'either'
@@ -51,6 +52,9 @@ export default function Security({ local, onSignedOut }: { local: boolean; onSig
 
       <div className="settings-section-label">Login</div>
       <LoginFactors local={local} />
+
+      <div className="settings-section-label">Passkeys</div>
+      <Passkeys />
 
       <div className="settings-section-label">Password</div>
       <ChangePassword local={local} />
