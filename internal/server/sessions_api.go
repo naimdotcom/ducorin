@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"tether/internal/agent"
+	"tether/internal/auth"
 	"time"
 
 	"tether/internal/hooks"
@@ -224,7 +225,7 @@ func writeAPIError(writer http.ResponseWriter, err error) {
 func readJSON(writer http.ResponseWriter, request *http.Request, target any, limit int64) bool {
 	request.Body = http.MaxBytesReader(writer, request.Body, limit)
 	if err := json.NewDecoder(request.Body).Decode(target); err != nil {
-		writeMessage(writer, http.StatusBadRequest, "invalid request body")
+		writeMessage(writer, http.StatusBadRequest, auth.BadRequestMessage)
 		return false
 	}
 	return true

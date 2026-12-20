@@ -140,6 +140,7 @@ type Hub struct {
 	problems    map[string]string
 	runs        map[string]Run
 	queues      map[string]QueueState
+	agentNames  func(agentID string) string
 	// updatePending is shown to the page; the restart itself is decided by whoever set it.
 	updatePending bool
 	subscribers   map[chan struct{}]struct{}
@@ -210,7 +211,7 @@ func (hub *Hub) Handle(input Input) {
 		hub.setActivity(current, StatusIdle)
 		hub.notifier.Send(notify.Message{
 			Kind:      notify.KindFinished,
-			Title:     current.name,
+			Title:     hub.notificationTitle(current),
 			Body:      finishedBody(input.LastAssistantMessage),
 			URL:       current.url(),
 			Tag:       "session-" + current.id,
@@ -255,7 +256,7 @@ func (hub *Hub) notifyAttention(current session, headline, detail, permissionID 
 	if detail != "" {
 		body += "\n" + detail
 	}
-	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: current.name, Body: body, URL: current.url(), Tag: "session-" + current.id, PermissionID: permissionID, Answerable: answerable, ProjectID: current.project})
+	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: hub.notificationTitle(current), Body: body, URL: current.url(), Tag: "session-" + current.id, PermissionID: permissionID, Answerable: answerable, ProjectID: current.project})
 }
 
 // RequestPermission holds Claude Code's permission request until Tether answers, the request is
@@ -334,7 +335,8 @@ func (hub *Hub) hold(ctx context.Context, current session, input Input) (decisio
 			hub.notifyAttention(current, "Has a question for you", describeTool(input.ToolName, input.ToolInput), "", false)
 			return
 		}
-		hub.notifyAttention(current, "Wants to use "+input.ToolName, describeTool(input.ToolName, input.ToolInput), permission.ID, isYesOrNo(input.ToolName))
+		headline, detail := attentionHeadline(input.ToolName, input.ToolInput)
+		hub.notifyAttention(current, headline, detail, permission.ID, isYesOrNo(input.ToolName))
 	})
 	defer notifyLater.Stop()
 
@@ -782,9 +784,9 @@ func truncateRunes(text string, limit int) string {
 func finishedBody(lastMessage string) string {
 	text := strings.Join(strings.Fields(lastMessage), " ")
 	if text == "" {
-		return "Finished"
+		return "Done"
 	}
-	return "Finished: " + text
+	return "Done: " + text
 }
 
 func randomID() string {

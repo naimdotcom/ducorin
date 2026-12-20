@@ -52,7 +52,12 @@ func (auth *Auth) lockedOut(writer http.ResponseWriter) bool {
 	}
 	retryAfterSeconds := int(math.Ceil(auth.lockedUntil.Sub(now).Seconds()))
 	writer.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
-	writeError(writer, http.StatusTooManyRequests, "Too many failed attempts. Try again later.")
+	minutes := int(math.Ceil(auth.lockedUntil.Sub(now).Minutes()))
+	wait := "1 minute"
+	if minutes > 1 {
+		wait = strconv.Itoa(minutes) + " minutes"
+	}
+	writeError(writer, http.StatusTooManyRequests, "Too many wrong tries. Try again in "+wait+".")
 	return true
 }
 

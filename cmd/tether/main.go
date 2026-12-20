@@ -127,6 +127,14 @@ func main() {
 		Library: library, Attention: hub, Store: database, ChatsRoot: chatsRoot, AllowedRoots: settings.AllowedRoots,
 		Capabilities: capabilities,
 	})
+	hub.SetAgentNames(func(agentID string) string {
+		for _, each := range agents.router.Agents() {
+			if manifest := each.Manifest(); manifest.ID == agentID {
+				return manifest.Name
+			}
+		}
+		return ""
+	})
 	gitService := git.New(library, settings.AllowedRoots)
 	gitService.SetMessageGenerator(git.NewAgentMessageGenerator(agents, storeCommitMessageSettings{store: database}))
 	appServer := server.New(ui, settings.Port, server.Services{

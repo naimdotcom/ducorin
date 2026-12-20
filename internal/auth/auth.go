@@ -144,7 +144,7 @@ var publicAPIPaths = map[string]bool{
 func (auth *Auth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !sameOriginOrSafe(request) {
-			writeError(writer, http.StatusForbidden, "cross-site request refused")
+			writeError(writer, http.StatusForbidden, "This request came from another website, so Tether refused it.")
 			return
 		}
 		isHook := request.Method == http.MethodPost && request.URL.Path == "/api/hook"
@@ -154,7 +154,7 @@ func (auth *Auth) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if _, ok := auth.currentSession(request); !ok {
-			writeError(writer, http.StatusUnauthorized, "login required")
+			writeError(writer, http.StatusUnauthorized, "Please sign in again.")
 			return
 		}
 		next.ServeHTTP(writer, request)
@@ -183,6 +183,12 @@ func hashToken(token string) string {
 
 // SessionCookieName is the login cookie; the preview door keeps it from the dev servers it forwards to.
 const SessionCookieName = cookieName
+
+// Messages people may see in the app, shared so the same problem is worded the same everywhere.
+const (
+	LocalOnlyMessage  = "This can only be done on the computer running Tether."
+	BadRequestMessage = "Tether couldn't read that request. Reload the page and try again."
+)
 
 // LoggedIn says whether the request carries a valid login session.
 func (auth *Auth) LoggedIn(request *http.Request) bool {

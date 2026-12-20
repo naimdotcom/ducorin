@@ -32,7 +32,7 @@ func (auth *Auth) RegisterRoutes(mux *http.ServeMux) {
 func localOnly(handler http.HandlerFunc) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		if !IsDirectLocal(request) {
-			writeError(writer, http.StatusForbidden, "only available on the computer running Tether")
+			writeError(writer, http.StatusForbidden, LocalOnlyMessage)
 			return
 		}
 		handler(writer, request)
@@ -264,7 +264,7 @@ func ComputerName() string {
 func readJSON(writer http.ResponseWriter, request *http.Request, target any) bool {
 	request.Body = http.MaxBytesReader(writer, request.Body, maxRequestBodyBytes)
 	if err := json.NewDecoder(request.Body).Decode(target); err != nil {
-		writeError(writer, http.StatusBadRequest, "invalid request body")
+		writeError(writer, http.StatusBadRequest, BadRequestMessage)
 		return false
 	}
 	return true

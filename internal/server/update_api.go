@@ -25,7 +25,7 @@ func (api *updateAPI) register(mux *http.ServeMux) {
 
 func (api *updateAPI) handleRestartWhenIdle(writer http.ResponseWriter, request *http.Request) {
 	if !auth.IsDirectLocal(request) {
-		http.Error(writer, "only available on this computer", http.StatusForbidden)
+		http.Error(writer, auth.LocalOnlyMessage, http.StatusForbidden)
 		return
 	}
 	if api.quit == nil {

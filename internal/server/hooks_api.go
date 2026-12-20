@@ -148,7 +148,7 @@ func (api *hooksAPI) handleDisconnect(writer http.ResponseWriter, request *http.
 
 func (api *hooksAPI) changeConnection(writer http.ResponseWriter, request *http.Request, change func(settingsPath, hookURL string) error) {
 	if !auth.IsDirectLocal(request) {
-		writeMessage(writer, http.StatusForbidden, "only available on this computer")
+		writeMessage(writer, http.StatusForbidden, auth.LocalOnlyMessage)
 		return
 	}
 	if err := change(api.settingsPath, api.hookURL); err != nil {

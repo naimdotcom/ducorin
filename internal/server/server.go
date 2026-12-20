@@ -174,7 +174,7 @@ func (server *Server) requireKnownHost(next http.Handler) http.Handler {
 		server.mutex.Unlock()
 		onTailscale := !server.demo && tailscaleHost != "" && (host == tailscaleHost || (domain != "" && host == domain))
 		if host != "127.0.0.1" && host != "localhost" && !onTailscale {
-			http.Error(writer, "unknown host", http.StatusMisdirectedRequest)
+			http.Error(writer, unknownHostMessage, http.StatusMisdirectedRequest)
 			return
 		}
 		// Off this computer only HTTPS is served: it carries the post-quantum key exchange, and secure
@@ -223,6 +223,9 @@ func (server *Server) PhoneURL() string {
 	}
 	return fmt.Sprintf("https://%s:%d", server.certificates.Domain(), server.port)
 }
+
+// unknownHostMessage answers a request for a name Tether doesn't serve, such as a renamed computer.
+const unknownHostMessage = "Open Tether with the address shown on its Connect page."
 
 // PhoneProblem explains, in words for the user, why the phone cannot connect; "" when it can.
 func (server *Server) PhoneProblem() string {
@@ -374,7 +377,7 @@ func (server *Server) requirePreviewHost(next http.Handler) http.Handler {
 			host = request.Host
 		}
 		if server.certificates == nil || host == "" || host != server.certificates.Domain() {
-			http.Error(writer, "unknown host", http.StatusMisdirectedRequest)
+			http.Error(writer, unknownHostMessage, http.StatusMisdirectedRequest)
 			return
 		}
 		next.ServeHTTP(writer, request)
@@ -413,7 +416,7 @@ func handleHealth(writer http.ResponseWriter, request *http.Request) {
 // The phone QR page is for the Mac's own screen; other devices have no use for it.
 func (server *Server) handleConnect(writer http.ResponseWriter, request *http.Request) {
 	if !auth.IsDirectLocal(request) {
-		http.Error(writer, "only available on this computer", http.StatusForbidden)
+		http.Error(writer, auth.LocalOnlyMessage, http.StatusForbidden)
 		return
 	}
 	writeJSON(writer, request, map[string]string{"phoneUrl": server.PhoneURL(), "problem": server.PhoneProblem()})
@@ -421,7 +424,7 @@ func (server *Server) handleConnect(writer http.ResponseWriter, request *http.Re
 
 func (server *Server) handleConnectQR(writer http.ResponseWriter, request *http.Request) {
 	if !auth.IsDirectLocal(request) {
-		http.Error(writer, "only available on this computer", http.StatusForbidden)
+		http.Error(writer, auth.LocalOnlyMessage, http.StatusForbidden)
 		return
 	}
 	phoneURL := server.PhoneURL()
