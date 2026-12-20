@@ -27,6 +27,8 @@ type Host struct {
 	// ChatsRoot is where chats are saved, one folder per project as under ~/.claude/projects.
 	ChatsRoot    string
 	AllowedRoots []string
+	// Capabilities keeps what agents offer per folder; drivers make a memory-only one when it is nil.
+	Capabilities *agent.CapabilitiesCache
 }
 
 // Attention is what a driver needs from hooks.Hub.

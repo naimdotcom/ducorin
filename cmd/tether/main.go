@@ -121,8 +121,11 @@ func main() {
 	// Claude processes end with Tether: their input closes when it exits, and Claude Code then exits too.
 	claudeRunner := claude.New(library, hub, settings.AllowedRoots, "")
 	claudeRunner.SetStore(database)
+	capabilities := agent.NewCapabilitiesCache(database)
+	claudeRunner.SetCapabilitiesCache(capabilities)
 	agents := newAgentSet(agent.NewCatalog(database), claudeRunner, shared.Host{
 		Library: library, Attention: hub, Store: database, ChatsRoot: chatsRoot, AllowedRoots: settings.AllowedRoots,
+		Capabilities: capabilities,
 	})
 	gitService := git.New(library, settings.AllowedRoots)
 	gitService.SetMessageGenerator(git.NewAgentMessageGenerator(agents, storeCommitMessageSettings{store: database}))
@@ -133,6 +136,7 @@ func main() {
 		Watcher:            watcher,
 		Hub:                hub,
 		Runner:             agents.router,
+		Capabilities:       capabilities,
 		Addons:             agents.catalog,
 		AgentProgram:       agents.program,
 		AgentsChanged:      agents.refresh,
@@ -154,6 +158,7 @@ func main() {
 		log.Fatalf("cannot start: %v", err)
 	}
 	log.Printf("%s running at %s", AppName, appServer.LocalURL())
+	go warmCaches(library, agents.router)
 	notify.HandleMacActions(notify.MacActions{
 		Answer: func(permissionID string, allow bool) error {
 			choice := hooks.ChoiceDeny
@@ -174,6 +179,20 @@ func main() {
 	}
 
 	tray.Run(AppName, appServer, database)
+}
+
+// warmCaches reads every transcript once at launch (about a second for a few hundred MB), so the first
+// page after a restart finds the project list, usage and plan limits ready instead of waiting for them.
+func warmCaches(library *sessions.Library, runner agent.Agent) {
+	started := time.Now()
+	if _, err := library.ListProjects(); err != nil {
+		log.Printf("warm project list: %v", err)
+	}
+	if _, err := library.UsageAnalytics(time.Now()); err != nil {
+		log.Printf("warm usage: %v", err)
+	}
+	runner.UsageLimits()
+	log.Printf("caches warmed in %s", time.Since(started).Round(time.Millisecond))
 }
 
 func anotherCopyRunning(localURL string) bool {

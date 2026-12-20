@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -31,15 +32,10 @@ var hiddenCommands = func() map[string]bool {
 	return hidden
 }()
 
-type cachedCapabilities struct {
-	capabilities agent.Capabilities
-	at           time.Time
-}
-
 var errNoCapabilities = errors.New("Claude Code did not list its commands and models")
 
-// Capabilities asks Claude Code what it offers in a project's folder, from a short-lived process that
-// makes no API call and saves no session.
+// Capabilities is what Claude Code offers in a project's folder: the saved list, or asked from a
+// short-lived process that makes no API call and saves no session.
 func (runner *Runner) Capabilities(project string) (agent.Capabilities, error) {
 	if err := runner.setup(); err != nil {
 		return agent.Capabilities{}, err
@@ -48,17 +44,9 @@ func (runner *Runner) Capabilities(project string) (agent.Capabilities, error) {
 	if err != nil {
 		return agent.Capabilities{}, err
 	}
-	runner.capabilitiesMutex.Lock()
-	defer runner.capabilitiesMutex.Unlock()
-	if cached, ok := runner.capabilities[folder]; ok && time.Since(cached.at) < capabilitiesLifetime {
-		return cached.capabilities, nil
-	}
-	capabilities, err := runner.askCapabilities(folder)
-	if err != nil {
-		return agent.Capabilities{}, err
-	}
-	runner.capabilities[folder] = cachedCapabilities{capabilities: capabilities, at: time.Now()}
-	return capabilities, nil
+	return runner.capabilities.Get(claudeManifest.ID, folder, capabilitiesLifetime, func() (agent.Capabilities, error) {
+		return runner.askCapabilities(folder)
+	})
 }
 
 func (runner *Runner) askCapabilities(folder string) (agent.Capabilities, error) {
@@ -78,17 +66,50 @@ type cachedUsage struct {
 	at     time.Time
 }
 
-// UsageLimits asks Claude Code for the current subscription rate limits, cached briefly and with
-// hooks disabled so the probe never triggers notifications.
+// UsageLimits returns the last subscription rate limits Claude Code reported. When they are older than
+// usageLifetime they are asked for again in the background; only the very first call waits for claude.
 func (runner *Runner) UsageLimits() (agent.PlanLimits, error) {
 	if err := runner.setup(); err != nil {
 		return agent.PlanLimits{}, err
 	}
 	runner.usageMutex.Lock()
-	defer runner.usageMutex.Unlock()
-	if runner.usageCache != nil && time.Since(runner.usageCache.at) < usageLifetime {
-		return runner.usageCache.limits, nil
+	cached := runner.usageCache
+	if cached != nil {
+		if time.Since(cached.at) >= usageLifetime && !runner.usageRefreshing {
+			runner.usageRefreshing = true
+			go runner.refreshUsageLimits()
+		}
+		runner.usageMutex.Unlock()
+		return cached.limits, nil
 	}
+	runner.usageMutex.Unlock()
+	return runner.refreshUsageLimits()
+}
+
+func (runner *Runner) refreshUsageLimits() (agent.PlanLimits, error) {
+	runner.usageAskMutex.Lock()
+	defer runner.usageAskMutex.Unlock()
+	runner.usageMutex.Lock()
+	cached := runner.usageCache
+	runner.usageMutex.Unlock()
+	if cached != nil && time.Since(cached.at) < usageLifetime {
+		return cached.limits, nil
+	}
+	limits, err := runner.askUsageLimits()
+	runner.usageMutex.Lock()
+	runner.usageRefreshing = false
+	if err == nil {
+		runner.usageCache = &cachedUsage{limits: limits, at: time.Now()}
+	}
+	runner.usageMutex.Unlock()
+	if err != nil {
+		log.Printf("ask Claude Code for plan limits: %v", err)
+	}
+	return limits, err
+}
+
+// askUsageLimits runs claude with hooks disabled, so the probe never triggers notifications.
+func (runner *Runner) askUsageLimits() (agent.PlanLimits, error) {
 	folder, err := os.UserHomeDir()
 	if err != nil || folder == "" {
 		folder = "."
@@ -105,7 +126,6 @@ func (runner *Runner) UsageLimits() (agent.PlanLimits, error) {
 	if err := json.Unmarshal(raw, &limits); err != nil {
 		return agent.PlanLimits{}, err
 	}
-	runner.usageCache = &cachedUsage{limits: limits, at: time.Now()}
 	return limits, nil
 }
 

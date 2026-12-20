@@ -33,8 +33,8 @@ import { agentName, claudeAgentId, offers, useAgents } from '../chat/useAgent'
 import AgentBadge from '../components/AgentBadge'
 import IconLink from '../components/IconLink'
 import NoAgent from '../components/NoAgent'
-import { useAttention } from '../live'
-import type { Agent, Capabilities, OutgoingMessage, Project, RunSettings } from '../types'
+import { useAttention, useCapabilities } from '../live'
+import type { Agent, OutgoingMessage, Project, RunSettings } from '../types'
 import './newChat.css'
 
 type PickerPanel = 'none' | 'project' | 'model' | 'effort' | 'mode' | 'prompts' | 'new_prompt'
@@ -78,7 +78,7 @@ export default function NewChat({ projectId }: { projectId: string }) {
   const agent = readyAgents.find((each) => each.id === wanted) ?? readyAgents.find((each) => each.default) ?? readyAgents[0]
   const [edited, setEdited] = useState<Record<string, RunSettings>>({})
   const settings = agent ? (edited[agent.id] ?? loadNewChatSettings(agent.id)) : defaultSettings
-  const capabilities = useApi<Capabilities>(
+  const capabilities = useCapabilities(
     agent ? `/api/projects/${encodedProject}/capabilities?agent=${encodeURIComponent(agent.id)}` : null,
   )
   const [panel, setPanel] = useState<PickerPanel>('none')

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiGet, errorMessage, useApi } from './api'
-import type { Attention, SessionChange, TranscriptItem, TranscriptPage } from './types'
+import type { Attention, Capabilities, SessionChange, TranscriptItem, TranscriptPage } from './types'
 
 // resync means events may have been missed (the stream was closed or dropped): re-read everything shown.
-type LiveEvent = { kind: 'change'; change: SessionChange } | { kind: 'attention' } | { kind: 'resync' }
+type LiveEvent = { kind: 'change'; change: SessionChange } | { kind: 'attention' } | { kind: 'capabilities' } | { kind: 'resync' }
 type Listener = (event: LiveEvent) => void
 
 // Server sends a ping event every 25s; if nothing arrives for 40s, assume the stream died silently.
@@ -47,6 +47,10 @@ function connect() {
   source.addEventListener('attention', () => {
     noteActivity()
     emit({ kind: 'attention' })
+  })
+  source.addEventListener('capabilities', () => {
+    noteActivity()
+    emit({ kind: 'capabilities' })
   })
   source.addEventListener('ping', noteActivity)
   if (livenessTimer === null) {
@@ -106,6 +110,15 @@ export function useAttention() {
     if (event.kind === 'attention' || event.kind === 'resync') attention.reload()
   })
   return attention
+}
+
+// useCapabilities is an agent's commands, models and modes in a project; it reloads when the computer saved a newer list.
+export function useCapabilities(path: string | null) {
+  const capabilities = useApi<Capabilities>(path)
+  useLiveEvents((event) => {
+    if (event.kind === 'capabilities') capabilities.reload()
+  })
+  return capabilities
 }
 
 type TranscriptState = { key: string; items: TranscriptItem[]; complete: boolean; error?: string }

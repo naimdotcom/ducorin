@@ -9,8 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"path"
-	"strings"
 	"sync"
 	"time"
 
@@ -60,12 +58,14 @@ type GitService interface {
 
 // Services are the parts of the app the HTTP API exposes.
 type Services struct {
-	Auth               *auth.Auth
-	Store              *store.Store
-	Library            *sessions.Library
-	Watcher            *sessions.Watcher
-	Hub                *hooks.Hub
-	Runner             agent.Agent
+	Auth    *auth.Auth
+	Store   *store.Store
+	Library *sessions.Library
+	Watcher *sessions.Watcher
+	Hub     *hooks.Hub
+	Runner  agent.Agent
+	// Capabilities tells the live stream when an agent's commands or models changed.
+	Capabilities       *agent.CapabilitiesCache
 	Git                GitService
 	Notifier           *notify.Notifier
 	Certificates       *network.Certificates
@@ -90,7 +90,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 	mux.HandleFunc("GET /api/connect", server.handleConnect)
 	mux.HandleFunc("GET /api/connect/qr.png", server.handleConnectQR)
 	services.Auth.RegisterRoutes(mux)
-	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner}).register(mux)
+	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner, capabilities: services.Capabilities}).register(mux)
 	(&hooksAPI{hub: services.Hub, auth: services.Auth, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
 	(&runnerAPI{runner: services.Runner, store: services.Store, library: services.Library}).register(mux)
 	var installed func(agent.Manifest) bool
@@ -134,7 +134,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 		brainRoot:    defaultBrainRoot(),
 	}).register(mux)
 	mux.Handle("/", spaHandler(ui))
-	server.handler = server.requireKnownHost(services.Auth.Middleware(mux))
+	server.handler = logSlowRequests(server.requireKnownHost(services.Auth.Middleware(mux)))
 	return server
 }
 
@@ -300,7 +300,7 @@ func (server *Server) listen(host string, tailscale bool) error {
 		tlsConfig := &tls.Config{
 			GetCertificate: server.certificates.GetCertificate,
 			MinVersion:     tls.VersionTLS12,
-			NextProtos:     []string{"http/1.1"},
+			NextProtos:     []string{"h2", "http/1.1"},
 		}
 		listener = newDualListener(listener, tlsConfig, func() bool { return server.certificates.Domain() != "" })
 	}
@@ -346,20 +346,4 @@ func (server *Server) handleConnectQR(writer http.ResponseWriter, request *http.
 	writer.Header().Set("Content-Type", "image/png")
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Write(image)
-}
-
-// spaHandler serves real files as-is and falls back to index.html so client-side routes load.
-func spaHandler(ui fs.FS) http.Handler {
-	fileServer := http.FileServerFS(ui)
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		name := strings.TrimPrefix(path.Clean(request.URL.Path), "/")
-		if name == "" {
-			name = "index.html"
-		}
-		if _, err := fs.Stat(ui, name); err != nil {
-			http.ServeFileFS(writer, request, ui, "index.html")
-			return
-		}
-		fileServer.ServeHTTP(writer, request)
-	})
 }

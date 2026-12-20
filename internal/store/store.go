@@ -113,6 +113,13 @@ var migrations = []string{
 		source           TEXT NOT NULL DEFAULT 'openrouter',
 		updated_at       INTEGER NOT NULL
 	);`,
+	`CREATE TABLE agent_capabilities (
+		agent_id     TEXT NOT NULL,
+		folder       TEXT NOT NULL,
+		capabilities TEXT NOT NULL,
+		fetched_at   INTEGER NOT NULL,
+		PRIMARY KEY (agent_id, folder)
+	);`,
 }
 
 type Store struct {

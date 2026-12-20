@@ -1,6 +1,7 @@
-import { useId } from 'react'
-import Markdown from '../chat/Markdown'
+import { lazy, Suspense, useId } from 'react'
 import Sheet from '../chat/Sheet'
+
+const Markdown = lazy(() => import('../chat/Markdown'))
 
 type PlanViewProps = {
   plan: string
@@ -74,7 +75,9 @@ export default function PlanView({
   return (
     <>
       <div className="plan-preview">
-        <Markdown text={plan} />
+        <Suspense fallback={<div className="plan-text-fallback">{plan}</div>}>
+          <Markdown text={plan} />
+        </Suspense>
         <div className="plan-preview-fade" aria-hidden="true" />
       </div>
       <button type="button" className="secondary-button plan-read-button" onClick={() => onOpenChange(true)}>
@@ -85,7 +88,9 @@ export default function PlanView({
         <Sheet title="Plan" tall onClose={() => onOpenChange(false)}>
           <div className="plan-full">
             <div className="plan-full-markdown">
-              <Markdown text={plan} />
+              <Suspense fallback={<div className="plan-text-fallback">{plan}</div>}>
+                <Markdown text={plan} />
+              </Suspense>
             </div>
             <PlanChangesForm
               changes={changes}

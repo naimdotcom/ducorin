@@ -31,7 +31,7 @@ func TestMain(m *testing.M) {
 
 // fakeClaude answers each user message with an init and a result. "tool" first asks to run Bash,
 // "slow" waits for an interrupt, "crash" fails, "stream" streams a reply. It answers initialize and
-// appends every other control request's subtype to the log's ".controls" file.
+// get_usage, and appends every other control request's subtype to the log's ".controls" file.
 func fakeClaude(logPath string) {
 	folder, _ := os.Getwd()
 	os.WriteFile(logPath, []byte(folder+"\n"+strings.Join(os.Args[1:], " ")), 0o600)
@@ -56,6 +56,12 @@ func fakeClaude(logPath string) {
 						"models":   []any{map[string]any{"value": "opus", "displayName": "Opus", "supportsAutoMode": true}},
 						"account":  map[string]any{"email": "someone@example.com"},
 					}}})
+				continue
+			}
+			if request["subtype"] == "get_usage" {
+				output.Encode(map[string]any{"type": "control_response", "response": map[string]any{
+					"subtype": "success", "request_id": message["request_id"], "response": map[string]any{"subscription_type": "max"},
+				}})
 				continue
 			}
 			controls, _ := os.OpenFile(logPath+".controls", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)

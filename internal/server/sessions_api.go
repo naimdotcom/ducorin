@@ -23,12 +23,14 @@ import (
 const eventsHeartbeat = 25 * time.Second
 
 type sessionsAPI struct {
-	library   *sessions.Library
-	watcher   *sessions.Watcher
-	hub       *hooks.Hub
-	notifier  *notify.Notifier
-	runner    agent.Agent
-	heartbeat time.Duration
+	library  *sessions.Library
+	watcher  *sessions.Watcher
+	hub      *hooks.Hub
+	notifier *notify.Notifier
+	runner   agent.Agent
+	// capabilities is optional; without it the stream never sends capabilities events.
+	capabilities *agent.CapabilitiesCache
+	heartbeat    time.Duration
 }
 
 func (api *sessionsAPI) register(mux *http.ServeMux) {
@@ -148,6 +150,12 @@ func (api *sessionsAPI) handleEvents(writer http.ResponseWriter, request *http.R
 	defer stop()
 	attention, stopAttention := api.hub.Subscribe()
 	defer stopAttention()
+	var capabilitiesChanged <-chan struct{}
+	if api.capabilities != nil {
+		changed, stopCapabilities := api.capabilities.Subscribe()
+		defer stopCapabilities()
+		capabilitiesChanged = changed
+	}
 	interval := api.heartbeat
 	if interval <= 0 {
 		interval = eventsHeartbeat
@@ -166,6 +174,8 @@ func (api *sessionsAPI) handleEvents(writer http.ResponseWriter, request *http.R
 		case <-attention:
 			// Only a signal: the page fetches /api/attention itself, so it always reads the latest state.
 			fmt.Fprint(writer, "event: attention\ndata: {}\n\n")
+		case <-capabilitiesChanged:
+			fmt.Fprint(writer, "event: capabilities\ndata: {}\n\n")
 		}
 		flusher.Flush()
 	}

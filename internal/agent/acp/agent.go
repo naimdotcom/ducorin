@@ -55,20 +55,15 @@ type Agent struct {
 	listedAt  time.Time
 	// importMutex keeps two copies of one chat from being written at once.
 	importMutex sync.Mutex
-
-	capabilitiesMutex sync.Mutex
-	capabilities      map[string]cachedCapabilities // keyed by folder
-}
-
-type cachedCapabilities struct {
-	capabilities agent.Capabilities
-	at           time.Time
 }
 
 var _ agent.Agent = (*Agent)(nil)
 
 func New(manifest agent.Manifest, host shared.Host) *Agent {
-	return &Agent{manifest: manifest, host: host, sessions: map[string]*session{}, capabilities: map[string]cachedCapabilities{}}
+	if host.Capabilities == nil {
+		host.Capabilities = agent.NewCapabilitiesCache(nil)
+	}
+	return &Agent{manifest: manifest, host: host, sessions: map[string]*session{}}
 }
 
 func (driver *Agent) Manifest() agent.Manifest { return driver.manifest }
@@ -828,17 +823,18 @@ func (driver *Agent) Configure(project, id string, settings agent.Settings) erro
 	return nil
 }
 
-// Capabilities asks the agent what it offers in a folder, from a process that sends no prompt.
+// Capabilities is what the agent offers in a folder: the saved list, or asked from a process that sends no prompt.
 func (driver *Agent) Capabilities(project string) (agent.Capabilities, error) {
 	folder, err := driver.host.ProjectFolder(project)
 	if err != nil {
 		return agent.Capabilities{}, err
 	}
-	driver.capabilitiesMutex.Lock()
-	defer driver.capabilitiesMutex.Unlock()
-	if cached, ok := driver.capabilities[folder]; ok && time.Since(cached.at) < capabilitiesLifetime {
-		return cached.capabilities, nil
-	}
+	return driver.host.Capabilities.Get(driver.manifest.ID, folder, capabilitiesLifetime, func() (agent.Capabilities, error) {
+		return driver.askCapabilities(folder)
+	})
+}
+
+func (driver *Agent) askCapabilities(folder string) (agent.Capabilities, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
 	defer cancel()
 	probe := &probe{commands: make(chan []agent.Command, 1)}
@@ -856,9 +852,7 @@ func (driver *Agent) Capabilities(project string) (agent.Capabilities, error) {
 	case commands = <-probe.commands:
 	case <-time.After(commandsWait):
 	}
-	capabilities := setup.choices().capabilities(driver.neverOffer(), commands)
-	driver.capabilities[folder] = cachedCapabilities{capabilities: capabilities, at: time.Now()}
-	return capabilities, nil
+	return setup.choices().capabilities(driver.neverOffer(), commands), nil
 }
 
 // probe listens only for the command list.

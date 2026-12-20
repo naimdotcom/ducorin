@@ -65,11 +65,13 @@ type Runner struct {
 	adopted       map[string]adoptedFile
 	queues        map[string]*sessionQueue // in-memory message queues, keyed "project/session"
 
-	capabilitiesMutex sync.Mutex
-	capabilities      map[string]cachedCapabilities // keyed by folder
+	capabilities *agent.CapabilitiesCache
 
-	usageMutex sync.Mutex
-	usageCache *cachedUsage
+	usageMutex      sync.Mutex
+	usageCache      *cachedUsage
+	usageRefreshing bool
+	// usageAskMutex lets only one claude process ask for the limits at a time.
+	usageAskMutex sync.Mutex
 
 	filesMutex sync.Mutex
 	files      map[string]cachedFiles // keyed by folder
@@ -92,9 +94,14 @@ func New(library *sessions.Library, attention Attention, allowedRoots []string, 
 		savedSettings: map[string]time.Time{},
 		adopted:       map[string]adoptedFile{},
 		queues:        map[string]*sessionQueue{},
-		capabilities:  map[string]cachedCapabilities{},
+		capabilities:  agent.NewCapabilitiesCache(nil),
 		files:         map[string]cachedFiles{},
 	}
+}
+
+// SetCapabilitiesCache shares one saved list of commands and models with the rest of Tether.
+func (runner *Runner) SetCapabilitiesCache(cache *agent.CapabilitiesCache) {
+	runner.capabilities = cache
 }
 
 // SetStore attaches the database and loads any persisted per-chat settings into memory and the hub.

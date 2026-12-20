@@ -15,7 +15,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { errorMessage, useApi } from '../api'
-import type { Agent, Capabilities, OutgoingMessage, RunSettings, SessionStatus, SlashCommand } from '../types'
+import { useCapabilities } from '../live'
+import type { Agent, OutgoingMessage, RunSettings, SessionStatus, SlashCommand } from '../types'
 import { preloadWhistleIfCached, resolveVoiceEngine, useDictation, type SpeechStatus } from '../voice'
 import { maxImages, prepareImage, type PendingImage } from './images'
 import './micRing.css'
@@ -127,7 +128,7 @@ export default function Composer(props: Props) {
   // An agent that reports its own modes has to be asked before the mode in use can be named.
   const needed = capabilitiesWanted || agent.features.modes?.from === 'agent'
   const agentQuery = `?agent=${encodeURIComponent(agent.id)}`
-  const capabilities = useApi<Capabilities>(needed ? `${projectPath}/capabilities${agentQuery}` : null)
+  const capabilities = useCapabilities(needed ? `${projectPath}/capabilities${agentQuery}` : null)
   const savedPrompts = useApi<SavedPrompt[]>(panel === 'add' ? '/api/prompts' : null)
   const models = capabilities.data?.models
   const modeChoices = capabilities.data?.modes ?? agent.features.modes?.choices ?? []

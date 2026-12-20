@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { apiPut, errorMessage, useApi } from '../api'
 import { agentName, useAgents } from '../chat/useAgent'
 import IconLink from '../components/IconLink'
-import type { Capabilities, CommitMessageSettings, Project } from '../types'
+import { useCapabilities } from '../live'
+import type { CommitMessageSettings, Project } from '../types'
 import '../pages/settings.css'
 import './voiceInput.css'
 
@@ -39,7 +40,7 @@ export default function CommitMessages() {
     firstProjectId && effectiveAgent?.state === 'ready'
       ? `/api/projects/${encodeURIComponent(firstProjectId)}/capabilities?agent=${encodeURIComponent(effectiveAgent.id)}`
       : null
-  const capabilities = useApi<Capabilities>(capabilitiesPath)
+  const capabilities = useCapabilities(capabilitiesPath)
   const models = capabilities.data?.models ?? []
 
   const save = async (next: CommitMessageSettings, notice?: string) => {
