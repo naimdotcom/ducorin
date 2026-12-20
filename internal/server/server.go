@@ -123,7 +123,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 		logPath:            services.LogPath,
 	}).register(mux)
 	if services.Git != nil {
-		(&gitAPI{git: services.Git}).register(mux)
+		(&gitAPI{git: services.Git, store: services.Store}).register(mux)
 	}
 	if services.Speech != nil {
 		(&speechAPI{speech: services.Speech}).register(mux)

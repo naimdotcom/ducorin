@@ -47,6 +47,7 @@
     },
     "permissions": {
       "alwaysAllow": false
-    }
+    },
+    "commitMessages": true
   }
 }

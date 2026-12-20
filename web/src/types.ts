@@ -135,6 +135,7 @@ export type AgentFeatures = {
   effort?: ChoiceFeature
   modes?: ChoiceFeature
   commands?: ChoiceFeature
+  commitMessages?: boolean
 }
 
 export type Agent = {
@@ -270,6 +271,11 @@ export type GitOutputResult = {
 
 export type GitMessageResult = {
   message: string
+}
+
+export type CommitMessageSettings = {
+  agent: string
+  model: string
 }
 
 export type GitBranch = {

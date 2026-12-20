@@ -20,8 +20,9 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { apiPost, errorMessage, useApi } from '../api'
 import Sheet from '../chat/Sheet'
-import { claudeAgentId, useAgent } from '../chat/useAgent'
+import { useAgents } from '../chat/useAgent'
 import type {
+  CommitMessageSettings,
   GitFileDiff,
   GitFileStatus,
   GitMessageResult,
@@ -107,7 +108,17 @@ export default function RepoCard({
   onOpenRepoPicker,
   onRefresh,
 }: Props) {
-  const claudeReady = useAgent(claudeAgentId).kind === 'ready'
+  const agents = useAgents().data
+  const commitMsgSettings = useApi<CommitMessageSettings>('/api/git/commit-message-settings')
+  const configuredAgentId = commitMsgSettings.data?.agent ?? ''
+  const readyCommitAgents = (agents ?? []).filter(
+    (agent) =>
+      agent.state === 'ready' &&
+      (agent.features.commitMessages || agent.protocol === 'claude' || agent.protocol === 'acp'),
+  )
+  const canWriteMessage = configuredAgentId
+    ? readyCommitAgents.some((agent) => agent.id === configuredAgentId)
+    : readyCommitAgents.length > 0
   const encodedProject = encodeURIComponent(projectId)
   const files = repo.files
   const isClean = files.length === 0
@@ -280,7 +291,12 @@ export default function RepoCard({
   }
 
   const suggestMessage = () => {
-    const messageFiles = selectedFiles.length > 0 ? selectedFiles : files.map((file) => file.path)
+    const messageFiles =
+      selectedFiles.length > 0
+        ? selectedFiles
+        : stagedFiles.length > 0
+          ? stagedFiles.map((file) => file.path)
+          : files.map((file) => file.path)
     void runAction('message', async () => {
       const result = await apiPost<GitMessageResult>(`/api/projects/${encodedProject}/git/message`, {
         repo: repo.name,
@@ -600,7 +616,7 @@ export default function RepoCard({
             />
 
             <div className="changes-commit-meta-actions">
-              {claudeReady && (
+              {canWriteMessage && (
                 <button
                   type="button"
                   className="btn btn-secondary changes-commit-meta-btn"

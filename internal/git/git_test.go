@@ -444,7 +444,7 @@ func TestProjectInsideBiggerRepoAndNoRepo(t *testing.T) {
 }
 
 func TestClaudeMessageArgsAndCleaning(t *testing.T) {
-	args := claudeMessageArgs()
+	args := ClaudeMessageArgs("")
 	requiredPairs := [][2]string{
 		{"--model", "haiku"},
 		{"--effort", "medium"},
@@ -522,5 +522,42 @@ func TestSuggestMessageInputFilteringAndTruncation(t *testing.T) {
 	}
 	if !strings.Contains(fake.gotInput, "[diff truncated at 30 KB") {
 		t.Fatalf("expected truncation note in input, len=%d", len(fake.gotInput))
+	}
+}
+
+func TestSuggestMessagePrefersStagedChanges(t *testing.T) {
+	svc, _, repo := newTestRepo(t)
+	fake := &fakeMessageGenerator{reply: "Stage only staged edit"}
+	svc.SetMessageGenerator(fake)
+
+	// Unstaged edit only: should be included when nothing is staged.
+	if err := os.WriteFile(filepath.Join(repo, "a.txt"), []byte("unstaged line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SuggestMessage(context.Background(), testProject, ".", nil); err != nil {
+		t.Fatalf("SuggestMessage unstaged failed: %v", err)
+	}
+	if !strings.Contains(fake.gotInput, "unstaged line") {
+		t.Fatalf("expected unstaged change when nothing is staged:\n%s", fake.gotInput)
+	}
+
+	// Stage one change, then add an unstaged change to the same file: should only include the staged change.
+	if err := os.WriteFile(filepath.Join(repo, "a.txt"), []byte("staged line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", repo, "add", "a.txt").CombinedOutput(); err != nil {
+		t.Fatalf("git add failed: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "a.txt"), []byte("staged line\nunstaged extra\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SuggestMessage(context.Background(), testProject, ".", nil); err != nil {
+		t.Fatalf("SuggestMessage staged failed: %v", err)
+	}
+	if !strings.Contains(fake.gotInput, "staged line") {
+		t.Fatalf("expected staged change in input:\n%s", fake.gotInput)
+	}
+	if strings.Contains(fake.gotInput, "unstaged extra") {
+		t.Fatalf("expected unstaged extra to be excluded when staged changes exist:\n%s", fake.gotInput)
 	}
 }

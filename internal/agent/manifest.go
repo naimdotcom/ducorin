@@ -390,8 +390,8 @@ func validateFeatures(protocol string, features Features) error {
 		if features.OutsideSessions {
 			return fmt.Errorf("features.outsideSessions: only supported for protocol \"claude\"")
 		}
-		if features.CommitMessages {
-			return fmt.Errorf("features.commitMessages: only supported for protocol \"claude\"")
+		if features.CommitMessages && protocol != "acp" {
+			return fmt.Errorf("features.commitMessages: only supported for protocol \"claude\" or \"acp\"")
 		}
 	}
 	return nil

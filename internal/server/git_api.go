@@ -4,17 +4,22 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"tether/internal/git"
+	"tether/internal/store"
 )
 
 const maxCommitBodyBytes = 1 << 20
 
 type gitAPI struct {
-	git GitService
+	git   GitService
+	store *store.Store
 }
 
 func (api *gitAPI) register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/git/commit-message-settings", api.handleGetCommitMessageSettings)
+	mux.HandleFunc("PUT /api/git/commit-message-settings", api.handlePutCommitMessageSettings)
 	mux.HandleFunc("GET /api/projects/{project}/git/status", api.handleStatus)
 	mux.HandleFunc("GET /api/projects/{project}/git/diff", api.handleDiff)
 	mux.HandleFunc("POST /api/projects/{project}/git/commit", api.handleCommit)
@@ -28,6 +33,40 @@ func (api *gitAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects/{project}/git/unstage", api.handleUnstage)
 	mux.HandleFunc("POST /api/projects/{project}/git/discard", api.handleDiscard)
 	mux.HandleFunc("POST /api/projects/{project}/git/stash", api.handleStash)
+}
+
+func (api *gitAPI) handleGetCommitMessageSettings(writer http.ResponseWriter, request *http.Request) {
+	var out git.CommitMessageSettings
+	if api.store != nil {
+		out.Agent, _, _ = api.store.Setting(git.SettingCommitMsgAgent)
+		out.Model, _, _ = api.store.Setting(git.SettingCommitMsgModel)
+	}
+	writeJSON(writer, request, out)
+}
+
+func (api *gitAPI) handlePutCommitMessageSettings(writer http.ResponseWriter, request *http.Request) {
+	if api.store == nil {
+		writeMessage(writer, http.StatusNotImplemented, "settings storage is unavailable")
+		return
+	}
+	var body git.CommitMessageSettings
+	if !readJSON(writer, request, &body, 4<<10) {
+		return
+	}
+	body.Agent = strings.TrimSpace(body.Agent)
+	body.Model = strings.TrimSpace(body.Model)
+	if len(body.Agent) > 128 || len(body.Model) > 128 {
+		writeMessage(writer, http.StatusBadRequest, "agent or model name is too long")
+		return
+	}
+	if err := api.store.SetSettings(map[string]string{
+		git.SettingCommitMsgAgent: body.Agent,
+		git.SettingCommitMsgModel: body.Model,
+	}); err != nil {
+		writeAPIError(writer, err)
+		return
+	}
+	writeJSON(writer, request, body)
 }
 
 func (api *gitAPI) handleStatus(writer http.ResponseWriter, request *http.Request) {

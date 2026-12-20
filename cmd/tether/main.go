@@ -122,7 +122,7 @@ func main() {
 		Library: library, Attention: hub, Store: database, ChatsRoot: chatsRoot, AllowedRoots: settings.AllowedRoots,
 	})
 	gitService := git.New(library, settings.AllowedRoots)
-	gitService.SetMessageGenerator(git.NewClaudeMessageGenerator(agents))
+	gitService.SetMessageGenerator(git.NewAgentMessageGenerator(agents, storeCommitMessageSettings{store: database}))
 	appServer := server.New(ui, settings.Port, server.Services{
 		Auth:               authenticator,
 		Store:              database,
@@ -196,4 +196,14 @@ func setupLogging() string {
 	}
 	log.SetOutput(io.MultiWriter(os.Stderr, logFile))
 	return logPath
+}
+
+type storeCommitMessageSettings struct {
+	store *store.Store
+}
+
+func (s storeCommitMessageSettings) CommitMessageSettings() git.CommitMessageSettings {
+	agentID, _, _ := s.store.Setting(git.SettingCommitMsgAgent)
+	model, _, _ := s.store.Setting(git.SettingCommitMsgModel)
+	return git.CommitMessageSettings{Agent: agentID, Model: model}
 }

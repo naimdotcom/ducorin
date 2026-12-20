@@ -399,15 +399,42 @@ func (service *Service) SuggestMessage(ctx context.Context, project, repoName st
 	if err != nil {
 		return CommitMessage{}, err
 	}
-	unique := uniqueNonEmpty(files)
-	if len(unique) == 0 {
-		return CommitMessage{}, ErrNoFiles
-	}
 	status, err := statusInFolder(folder)
 	if err != nil {
 		return CommitMessage{}, err
 	}
-	diffInput, err := buildCommitMessageInput(folder, status, unique)
+	unique := uniqueNonEmpty(files)
+	stagedOnly := false
+	if len(unique) == 0 {
+		var staged []string
+		var all []string
+		for _, entry := range status.Files {
+			all = append(all, entry.Path)
+			if entry.Staged {
+				staged = append(staged, entry.Path)
+			}
+		}
+		if len(staged) > 0 {
+			unique = staged
+			stagedOnly = true
+		} else {
+			unique = all
+		}
+		if len(unique) == 0 {
+			return CommitMessage{}, ErrNoFiles
+		}
+	} else {
+		allStaged := true
+		for _, file := range unique {
+			entry, ok := findFile(status.Files, file)
+			if !ok || !entry.Staged {
+				allStaged = false
+				break
+			}
+		}
+		stagedOnly = allStaged
+	}
+	diffInput, err := buildCommitMessageInput(folder, status, unique, stagedOnly)
 	if err != nil {
 		return CommitMessage{}, err
 	}

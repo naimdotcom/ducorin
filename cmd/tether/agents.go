@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"sync"
 
@@ -9,6 +10,7 @@ import (
 	"tether/internal/agent/claude"
 	"tether/internal/agent/command"
 	"tether/internal/agent/shared"
+	"tether/internal/git"
 )
 
 // agentSet keeps the router in step with the add-ons that are turned on.
@@ -91,4 +93,57 @@ func (set *agentSet) ClaudeCommand() (string, []string, error) {
 		}
 	}
 	return "", nil, agent.ErrAgentOff
+}
+
+// AskCommitMessage runs a one-off prompt using the chosen agent (or Claude / first ACP agent by default)
+// in an isolated temp folder with no project access or session persistence.
+func (set *agentSet) AskCommitMessage(ctx context.Context, agentID, model, prompt string) (string, error) {
+	agents := set.router.Agents()
+	if len(agents) == 0 {
+		return "", agent.ErrNoAgent
+	}
+	var chosen agent.Agent
+	if agentID == "" {
+		// Default to Claude Code if turned on, otherwise the first ACP agent.
+		for _, each := range agents {
+			if each.Manifest().Protocol == "claude" {
+				chosen = each
+				break
+			}
+		}
+		if chosen == nil {
+			for _, each := range agents {
+				if each.Manifest().Protocol == "acp" {
+					chosen = each
+					break
+				}
+			}
+		}
+	} else {
+		for _, each := range agents {
+			if each.Manifest().ID == agentID {
+				chosen = each
+				break
+			}
+		}
+	}
+	if chosen == nil {
+		return "", agent.ErrAgentOff
+	}
+	switch chosen.Manifest().Protocol {
+	case "claude":
+		claudePath, env, err := set.claude.ClaudeCommand()
+		if err != nil {
+			return "", err
+		}
+		return git.RunClaudeMessagePrompt(ctx, claudePath, env, model, prompt)
+	case "acp":
+		driver, ok := chosen.(*acp.Agent)
+		if !ok {
+			return "", agent.Refusal(chosen.Manifest().Name + " cannot write commit messages")
+		}
+		return driver.Ask(ctx, prompt, model)
+	default:
+		return "", agent.Refusal(chosen.Manifest().Name + " cannot write commit messages")
+	}
 }

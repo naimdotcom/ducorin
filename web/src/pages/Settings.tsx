@@ -7,14 +7,16 @@ import {
   Puzzle,
   QrCode,
   Shield,
+  Sparkles,
   Wifi,
 } from 'lucide-react'
 import { Link } from 'wouter'
 import { apiPost, useApi } from '../api'
-import { useAgents } from '../chat/useAgent'
+import { agentName, useAgents } from '../chat/useAgent'
 import IconLink from '../components/IconLink'
 import Appearance from '../settings/Appearance'
 import type { ThemeChoice } from '../theme'
+import type { CommitMessageSettings } from '../types'
 import { getStoredVoiceEngine, resolveVoiceEngine, type SpeechStatus } from '../voice'
 import './settings.css'
 
@@ -39,6 +41,7 @@ export default function Settings({ onSignedOut, theme }: SettingsProps) {
   const speech = useApi<SpeechStatus>('/api/speech')
   const agents = useAgents().data
   const claudeConnection = useApi<ClaudeConnection>('/api/claude-connection')
+  const commitMsgSettings = useApi<CommitMessageSettings>('/api/git/commit-message-settings')
   const sessions = useApi<LoginSession[]>('/api/auth/sessions')
 
   const notificationsSubtitle = (() => {
@@ -67,6 +70,16 @@ export default function Settings({ onSignedOut, theme }: SettingsProps) {
       parts.push(claudeConnection.data.connected ? 'hooks connected' : 'hooks off')
     }
     return parts.length > 0 ? parts.join(' · ') : 'Manage agents and hooks'
+  })()
+
+  const commitMsgSubtitle = (() => {
+    const prefs = commitMsgSettings.data
+    if (!prefs) return 'Agent and model for drafting'
+    const chosen = prefs.agent
+      ? agents?.find((agent) => agent.id === prefs.agent)
+      : undefined
+    const label = prefs.agent ? (chosen ? agentName(chosen) : prefs.agent) : 'Auto'
+    return prefs.model ? `${label} · ${prefs.model}` : `${label} · default model`
   })()
 
   const securitySubtitle = (() => {
@@ -107,6 +120,16 @@ export default function Settings({ onSignedOut, theme }: SettingsProps) {
           <div className="ui-row-main">
             <div className="ui-row-title">Voice</div>
             <div className="ui-row-sub">{voiceSubtitle}</div>
+          </div>
+          <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
+        </Link>
+        <Link className="ui-row" href="/settings/commit-messages">
+          <span className="ui-row-icon" aria-hidden="true">
+            <Sparkles size={20} strokeWidth={1.8} />
+          </span>
+          <div className="ui-row-main">
+            <div className="ui-row-title">Commit messages</div>
+            <div className="ui-row-sub">{commitMsgSubtitle}</div>
           </div>
           <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
         </Link>
