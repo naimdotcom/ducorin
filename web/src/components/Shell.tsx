@@ -24,6 +24,7 @@ import { useAttention, useLiveChanges } from '../live'
 import { projectStatus } from '../status'
 import type { Project, SessionStatus, SessionSummary, UsageReport } from '../types'
 import AppMark from './AppMark'
+import AgentBadge from './AgentBadge'
 import { DrawerContext } from './drawerContext'
 import './drawer.css'
 import './shell.css'
@@ -278,7 +279,10 @@ function DesktopProjectPanel({
               <NavStatusDot status={status} />
               <div className="desktop-session-main">
                 <div className="desktop-session-title">{session.title}</div>
-                <div className="desktop-session-meta">{meta}</div>
+                <div className="desktop-session-meta">
+                  <AgentBadge agent={session.agent} />
+                  {meta}
+                </div>
               </div>
               {status === 'needs_you' ? (
                 <span className="desktop-session-pill is-needs-you">Needs you</span>
@@ -603,6 +607,7 @@ function ProjectGroupSessions({
                 <NavStatusDot status={attentionSessions?.[`${projectId}/${session.id}`]} />
                 {session.pinned && <Pin size={12} strokeWidth={2} className="sidebar-pin-icon" aria-label="Pinned" />}
                 <span className="truncate">{session.title}</span>
+                <AgentBadge agent={session.agent} />
               </Link>
             </li>
           )

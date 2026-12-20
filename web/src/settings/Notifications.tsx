@@ -132,7 +132,7 @@ export default function Notifications({ local }: { local: boolean }) {
 
       <SwitchRow
         title="Push on finish"
-        subtitle="Notify when Claude finishes, not only when it needs you"
+        subtitle="Notify when an agent finishes, not only when it needs you"
         checked={preferences.finished}
         onChange={(checked) => setPreference({ finished: checked })}
       />
@@ -185,7 +185,7 @@ export default function Notifications({ local }: { local: boolean }) {
               checked={preferences.quietHoursAllowNeedsYou}
               onChange={(event) => setPreference({ quietHoursAllowNeedsYou: event.target.checked })}
             />
-            Still notify when Claude needs you
+            Still notify when an agent needs you
           </label>
         </div>
       )}

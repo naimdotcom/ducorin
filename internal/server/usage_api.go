@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -50,7 +51,9 @@ func (api *usageAPI) handleUsage(writer http.ResponseWriter, request *http.Reque
 		return
 	}
 	response := usageResponse{UsageAnalytics: analytics}
-	if limitsErr != nil {
+	if errors.Is(limitsErr, agent.ErrAgentOff) {
+		// Plan limits are Claude Code's; with it off there is nothing to show or report.
+	} else if limitsErr != nil {
 		response.LimitsError = limitsErr.Error()
 	} else {
 		response.PlanLimits = &limits

@@ -5,7 +5,8 @@ type Connection = { connected: boolean; settingsPath: string; error?: string }
 
 type ChangeState = { kind: 'ready' } | { kind: 'saving' } | { kind: 'failed'; message: string }
 
-export default function ClaudeCode({ local }: { local: boolean }) {
+// With Claude Code off the hooks stay listed while connected, so they can still be disconnected.
+export default function ClaudeCode({ local, active }: { local: boolean; active: boolean }) {
   const connection = useApi<Connection>('/api/claude-connection')
   const [state, setState] = useState<ChangeState>({ kind: 'ready' })
 
@@ -21,6 +22,7 @@ export default function ClaudeCode({ local }: { local: boolean }) {
   }
 
   const data = connection.data
+  if (!active && !data?.connected) return null
   return (
     <section className="settings-card">
       <div className="settings-row">

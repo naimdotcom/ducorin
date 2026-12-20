@@ -1,7 +1,7 @@
 import type { SessionStatus } from '../types'
 
 const labels: Record<SessionStatus, string> = {
-  working: 'Claude is working',
+  working: 'Working',
   needs_you: 'Waiting for you',
   idle: 'Finished',
 }

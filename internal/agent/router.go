@@ -2,11 +2,16 @@ package agent
 
 import (
 	"context"
+	"log"
+	"slices"
 	"sync"
 )
 
 // ErrAgentOff is what a chat answers when its agent has been turned off or removed.
 const ErrAgentOff = Refusal("this chat's agent is turned off (Settings > Add-ons on your computer)")
+
+// ErrNoAgent is what a new chat answers when no agent is turned on.
+const ErrNoAgent = Refusal("no coding agent is turned on (Settings > Add-ons on your computer)")
 
 // Multi is an Agent that stands for several.
 type Multi interface {
@@ -54,7 +59,10 @@ func (router *Router) Agents() []Agent {
 
 func (router *Router) byID(id string) (Agent, error) {
 	agents := router.Agents()
-	if id == "" && len(agents) > 0 {
+	if len(agents) == 0 && id == "" {
+		return nil, ErrNoAgent
+	}
+	if id == "" {
 		return agents[0], nil
 	}
 	for _, each := range agents {
@@ -174,4 +182,46 @@ func (router *Router) StopAll() int {
 
 func (router *Router) Version(ctx context.Context) (string, string, error) {
 	return router.files.Version(ctx)
+}
+
+// OutsideChats asks every agent at once; one that fails only leaves its own chats out.
+func (router *Router) OutsideChats(project string) []OutsideChat {
+	var (
+		group sync.WaitGroup
+		mutex sync.Mutex
+		chats = []OutsideChat{}
+	)
+	for _, each := range router.Agents() {
+		importer, ok := each.(Importer)
+		if !ok {
+			continue
+		}
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			found, err := importer.OutsideChats(project)
+			if err != nil {
+				log.Printf("list %s chats: %v", each.Manifest().Name, err)
+				return
+			}
+			mutex.Lock()
+			defer mutex.Unlock()
+			chats = append(chats, found...)
+		}()
+	}
+	group.Wait()
+	slices.SortFunc(chats, func(a, b OutsideChat) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
+	return chats
+}
+
+func (router *Router) Import(agentID, project, chat string) (string, error) {
+	chosen, err := router.byID(agentID)
+	if err != nil {
+		return "", err
+	}
+	importer, ok := chosen.(Importer)
+	if !ok {
+		return "", Refusal(chosen.Manifest().Name + " chats cannot be copied into Tether")
+	}
+	return importer.Import(project, chat)
 }

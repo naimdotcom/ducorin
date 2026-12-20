@@ -2,7 +2,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'wouter'
 import { apiDelete, apiPost, errorMessage, useApi } from '../api'
-import { claudeAgentId, offers, useAgent } from '../chat/useAgent'
+import { claudeAgentId, useAgent } from '../chat/useAgent'
 import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import SetupChecklist from '../components/SetupChecklist'
@@ -35,7 +35,7 @@ type SettingsProps = {
 }
 
 export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
-  const agent = useAgent(claudeAgentId)
+  const claude = useAgent(claudeAgentId)
   return (
     <main className="page settings-page">
       <header className="page-header">
@@ -62,8 +62,8 @@ export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
       </div>
 
       <div className="settings-group">
-        <h2 className="settings-group-heading">{agent?.name ?? 'Claude Code'}</h2>
-        {offers(agent, 'outsideSessions') && <ClaudeCode local={local} />}
+        <h2 className="settings-group-heading">Setup</h2>
+        <ClaudeCode local={local} active={claude.kind === 'ready'} />
         <div className="settings-checklist-wrap">
           <SetupChecklist local={local} alwaysShow />
         </div>
@@ -112,7 +112,7 @@ export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
           <div className="settings-row">
             <div className="settings-row-main">
               <div className="settings-row-title">Stop everything</div>
-              <div className="settings-row-sub">End every running Claude session and deny pending requests</div>
+              <div className="settings-row-sub">End every running agent session and deny pending requests</div>
             </div>
             <StopAllButton />
           </div>

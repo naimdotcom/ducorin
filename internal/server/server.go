@@ -76,6 +76,8 @@ type Services struct {
 	Addons        *agent.Catalog
 	AgentProgram  func(agent.Manifest) (string, error)
 	AgentsChanged func()
+	// AllowedRoots are the folders a project may be added from.
+	AllowedRoots []string
 }
 
 func New(ui fs.FS, port int, services Services) *Server {
@@ -98,7 +100,8 @@ func New(ui fs.FS, port int, services Services) *Server {
 			return err == nil
 		}
 	}
-	(&agentsAPI{agent: services.Runner, installed: installed}).register(mux)
+	(&agentsAPI{agent: services.Runner, catalog: services.Addons, installed: installed}).register(mux)
+	(&projectsAPI{library: services.Library, allowedRoots: services.AllowedRoots}).register(mux)
 	if services.Addons != nil {
 		(&addonsAPI{catalog: services.Addons, program: services.AgentProgram, changed: services.AgentsChanged}).register(mux)
 	}

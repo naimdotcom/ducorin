@@ -2,9 +2,11 @@ import { BarChart3, BellOff, FolderOpen, Search, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import AddProject from '../components/AddProject'
 import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
+import NoAgent from '../components/NoAgent'
 import PermissionCard from '../components/PermissionCard'
 import PushPrompt from '../components/PushPrompt'
 import ReloadButton from '../components/ReloadButton'
@@ -96,12 +98,13 @@ export default function Projects({ local = true }: { local?: boolean }) {
           )}
         </>
       )}
+      <NoAgent />
       {projects.error && <p className="form-error">{projects.error.message}</p>}
       {projects.loading && !projects.data && <ListSkeleton />}
       {projects.data?.length === 0 && (
         <EmptyState
           icon={<FolderOpen size={22} strokeWidth={1.75} />}
-          description="Start a Claude Code session in any project folder on your computer to see it here."
+          description="Add a folder below, or start a chat in one on your computer to see it here."
           action={
             <Link className="secondary-button" href="/settings">
               Check connection
@@ -144,6 +147,7 @@ export default function Projects({ local = true }: { local?: boolean }) {
           </ul>
         </>
       )}
+      {projects.data && <AddProject />}
     </main>
   )
 }

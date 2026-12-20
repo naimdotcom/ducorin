@@ -88,6 +88,8 @@ func NewDemo(ui fs.FS, port int, services DemoServices) *Server {
 		(&usageAPI{library: services.Library, runner: services.Runner}).register(mux)
 		(&agentsAPI{agent: services.Runner}).register(mux)
 	}
+	// No folders are allowed, so the demo can add no project from this computer.
+	(&projectsAPI{library: services.Library}).register(mux)
 	(&historyAPI{store: services.Store}).register(mux)
 	(&stopAllAPI{hub: services.Hub, runner: services.Runner}).register(mux)
 	if services.Notifier != nil {

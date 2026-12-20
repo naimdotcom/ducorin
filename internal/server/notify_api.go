@@ -122,7 +122,7 @@ func (api *notifyAPI) handleTest(writer http.ResponseWriter, request *http.Reque
 	report := api.notifier.SendSync(notify.Message{
 		Kind:  notify.KindTest,
 		Title: "Tether",
-		Body:  "Notifications work. You'll hear this when Claude needs you.",
+		Body:  "Notifications work. You'll hear this when an agent needs you.",
 		URL:   "/settings",
 		Tag:   "test",
 	})

@@ -65,17 +65,29 @@ export function shortModelName(id: string): string {
 export const defaultSettings: RunSettings = { model: '', mode: '', effort: '' }
 
 const newChatSettingsKey = 'tether.newChatSettings'
+const newChatAgentKey = 'tether.newChatAgent'
 
-export function loadNewChatSettings(): RunSettings {
+// The agent last used in this project, else the last one used anywhere.
+export function loadNewChatAgent(projectId: string): string | undefined {
+  return localStorage.getItem(`${newChatAgentKey}.${projectId}`) ?? localStorage.getItem(newChatAgentKey) ?? undefined
+}
+
+export function saveNewChatAgent(projectId: string, agentId: string) {
+  localStorage.setItem(`${newChatAgentKey}.${projectId}`, agentId)
+  localStorage.setItem(newChatAgentKey, agentId)
+}
+
+// Each agent remembers its own, since one agent's models mean nothing to another.
+export function loadNewChatSettings(agentId: string): RunSettings {
   try {
-    return { ...defaultSettings, ...(JSON.parse(localStorage.getItem(newChatSettingsKey) ?? '{}') as Partial<RunSettings>) }
+    return { ...defaultSettings, ...(JSON.parse(localStorage.getItem(`${newChatSettingsKey}.${agentId}`) ?? '{}') as Partial<RunSettings>) }
   } catch {
     return defaultSettings
   }
 }
 
-export function saveNewChatSettings(settings: RunSettings) {
-  localStorage.setItem(newChatSettingsKey, JSON.stringify(settings))
+export function saveNewChatSettings(agentId: string, settings: RunSettings) {
+  localStorage.setItem(`${newChatSettingsKey}.${agentId}`, JSON.stringify(settings))
 }
 
 export function formatTokens(tokens: number): string {

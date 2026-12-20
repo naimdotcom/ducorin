@@ -21,6 +21,9 @@ import (
 // The test binary doubles as the agent: started with this variable set, it speaks ACP and exits.
 const fakeAgentVariable = "TETHER_FAKE_ACP_AGENT"
 
+// The folder the fake agent says its outside chat was in.
+const fakeFolderVariable = "TETHER_FAKE_ACP_FOLDER"
+
 func TestMain(testingMain *testing.M) {
 	if os.Getenv(fakeAgentVariable) != "" {
 		runFakeAgent()
@@ -56,11 +59,22 @@ func runFakeAgent() {
 		reply := func(result any) { say(map[string]any{"id": message.ID, "result": result}) }
 		switch message.Method {
 		case "initialize":
-			reply(map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true}})
+			reply(map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true, "sessionCapabilities": map[string]any{"list": map[string]any{}}}})
+		case "session/list":
+			reply(map[string]any{"sessions": []map[string]any{
+				{"sessionId": "outside-1", "cwd": os.Getenv(fakeFolderVariable), "title": "From the terminal", "updatedAt": "2026-01-02T03:04:05Z"},
+				{"sessionId": "empty", "cwd": os.Getenv(fakeFolderVariable), "title": ""},
+				{"sessionId": "elsewhere", "cwd": "/", "title": "Other folder"},
+			}})
 		case "session/new":
 			reply(setup)
 		case "session/load":
 			chunk("replayed history")
+			if os.Getenv(fakeFolderVariable) != "" {
+				update(map[string]any{"sessionUpdate": "user_message_chunk", "content": map[string]any{"type": "text", "text": "asked at the computer"}})
+				update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "old-1", "kind": "execute", "title": "ls", "status": "pending"})
+				chunk("answered there")
+			}
 			reply(setup)
 		case "session/set_config_option":
 			reply(map[string]any{})
@@ -153,7 +167,7 @@ func newFixture(t *testing.T) (*Agent, *fakeAttention, *sessions.Library) {
 		ID: "fake", Name: "Fake", Protocol: "acp",
 		Command:     agent.Program{Name: os.Args[0]},
 		Environment: agent.Environment{Set: map[string]string{fakeAgentVariable: "1"}},
-		Features:    agent.Features{Modes: &agent.ChoiceFeature{From: "agent", NeverOffer: []string{"yolo"}}},
+		Features:    agent.Features{Resume: true, Modes: &agent.ChoiceFeature{From: "agent", NeverOffer: []string{"yolo"}}},
 	}
 	driver := New(manifest, shared.Host{Library: library, Attention: attention, ChatsRoot: chatsRoot, AllowedRoots: []string{folder}})
 	t.Cleanup(func() { driver.StopAll() })
@@ -307,5 +321,50 @@ func TestModesThatSkipApprovalsStayHiddenWithoutBeingListed(t *testing.T) {
 		if agent.ForbiddenMode(mode, nil) {
 			t.Errorf("%q would be hidden", mode)
 		}
+	}
+}
+
+func TestOutsideChatsAreListedAndImported(t *testing.T) {
+	driver, _, library := newFixture(t)
+	folder, err := driver.host.ProjectFolder(testProject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(fakeFolderVariable, folder)
+	outside, err := driver.OutsideChats(testProject)
+	if err != nil || len(outside) != 1 || outside[0].ID != "outside-1" {
+		t.Fatalf("OutsideChats() = %+v, %v", outside, err)
+	}
+	if _, err := driver.Import(testProject, "elsewhere"); err != errNotOnChat {
+		t.Fatalf("Import() of another folder's chat = %v", err)
+	}
+	id, err := driver.Import(testProject, "outside-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := library.SessionPath(testProject, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := os.ReadFile(path)
+	for _, want := range []string{`"imported":true`, "asked at the computer", "answered there", `"tool_result"`} {
+		if !strings.Contains(string(saved), want) {
+			t.Errorf("transcript lacks %s: %s", want, saved)
+		}
+	}
+	if strings.Index(string(saved), "asked at the computer") > strings.Index(string(saved), "answered there") {
+		t.Error("the question is saved after its answer")
+	}
+	sessions, err := library.ListSessions(testProject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, session := range sessions {
+		if session.ID == id && (session.Title != "From the terminal" || session.Source != "Computer" || session.Agent != "fake") {
+			t.Errorf("session = %+v", session)
+		}
+	}
+	if left, _ := driver.OutsideChats(testProject); len(left) != 0 {
+		t.Errorf("still listed outside: %+v", left)
 	}
 }

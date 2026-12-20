@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorMessage, useApi } from '../api'
+import { claudeAgentId, useAgent } from '../chat/useAgent'
 import Diff from '../chat/Diff'
 import Sheet from '../chat/Sheet'
 import type {
@@ -61,6 +62,7 @@ export default function RepoCard({
   reloadTick,
   onRefresh,
 }: Props) {
+  const claudeReady = useAgent(claudeAgentId).kind === 'ready'
   const encodedProject = encodeURIComponent(projectId)
   const files = repo.files
   const isClean = files.length === 0
@@ -521,7 +523,7 @@ export default function RepoCard({
           </div>
 
           <div className="changes-commit-buttons">
-            <button
+            {claudeReady && <button
               type="button"
               className="changes-btn-secondary"
               disabled={busy}
@@ -535,7 +537,7 @@ export default function RepoCard({
                 <Sparkles size={18} strokeWidth={1.8} aria-hidden="true" />
               )}
               <span>{busyAction === 'message' ? 'Writing…' : 'Write message'}</span>
-            </button>
+            </button>}
             <button
               type="button"
               className="changes-btn-primary"

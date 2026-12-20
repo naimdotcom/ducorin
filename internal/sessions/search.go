@@ -22,6 +22,7 @@ type SearchResult struct {
 	ProjectName string    `json:"projectName"`
 	Session     string    `json:"session"`
 	Title       string    `json:"title"`
+	Agent       string    `json:"agent"`
 	Snippet     string    `json:"snippet"`
 	LastActive  time.Time `json:"lastActive"`
 	Pinned      bool      `json:"pinned,omitempty"`
@@ -158,11 +159,16 @@ func (library *Library) searchCandidates(
 		if !matched {
 			continue
 		}
+		agentID := summary.agent
+		if agentID == "" {
+			agentID = "claude"
+		}
 		results = append(results, SearchResult{
 			Project:     candidate.projectID,
 			ProjectName: candidate.projectName,
 			Session:     candidate.file.id,
 			Title:       title,
+			Agent:       agentID,
 			Snippet:     snippet,
 			LastActive:  candidate.file.modTime,
 			Pinned:      meta.Pinned,

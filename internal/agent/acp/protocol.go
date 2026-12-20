@@ -14,6 +14,7 @@ type initializeResult struct {
 		LoadSession         bool `json:"loadSession"`
 		SessionCapabilities struct {
 			Resume *struct{} `json:"resume"`
+			List   *struct{} `json:"list"`
 		} `json:"sessionCapabilities"`
 		PromptCapabilities struct {
 			Image bool `json:"image"`
@@ -201,4 +202,14 @@ type permissionResult struct {
 		Outcome  string `json:"outcome"`
 		OptionID string `json:"optionId,omitempty"`
 	} `json:"outcome"`
+}
+
+type listResult struct {
+	Sessions []struct {
+		SessionID string `json:"sessionId"`
+		Cwd       string `json:"cwd"`
+		Title     string `json:"title"`
+		UpdatedAt string `json:"updatedAt"`
+	} `json:"sessions"`
+	NextCursor string `json:"nextCursor"`
 }

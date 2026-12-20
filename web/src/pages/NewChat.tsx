@@ -5,9 +5,21 @@ import { apiPost, useApi } from '../api'
 import '../chat/chat.css'
 import Composer from '../chat/Composer'
 import PromptsSheet, { type SavedPrompt } from '../chat/PromptsSheet'
-import { effortLabel, loadNewChatSettings, modelLabel, modelValue, offeredModes, saveNewChatSettings, selectedModel } from '../chat/runSettings'
+import {
+  defaultSettings,
+  effortLabel,
+  loadNewChatAgent,
+  loadNewChatSettings,
+  modelLabel,
+  modelValue,
+  offeredModes,
+  saveNewChatAgent,
+  saveNewChatSettings,
+  selectedModel,
+} from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
 import { offers, useAgents } from '../chat/useAgent'
+import NoAgent from '../components/NoAgent'
 import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import type { Capabilities, OutgoingMessage, Project, RunSettings } from '../types'
@@ -21,9 +33,12 @@ export default function NewChat({ projectId }: { projectId: string }) {
   const projects = useApi<Project[]>('/api/projects')
   const prompts = useApi<SavedPrompt[]>('/api/prompts')
   const project = projects.data?.find((each) => each.id === projectId)
-  const [settings, setSettings] = useState(loadNewChatSettings)
-  const agents = useAgents().data ?? []
-  const agent = agents.find((each) => each.id === settings.agent) ?? agents.find((each) => each.default)
+  const agents = (useAgents().data ?? []).filter((each) => each.state === 'ready')
+  const [picked, setPicked] = useState<string>()
+  const wanted = picked ?? loadNewChatAgent(projectId)
+  const agent = agents.find((each) => each.id === wanted) ?? agents.find((each) => each.default)
+  const [edited, setEdited] = useState<Record<string, RunSettings>>({})
+  const settings = agent ? (edited[agent.id] ?? loadNewChatSettings(agent.id)) : defaultSettings
   const capabilities = useApi<Capabilities>(
     agent ? `/api/projects/${encodeURIComponent(projectId)}/capabilities?agent=${encodeURIComponent(agent.id)}` : null,
   )
@@ -37,8 +52,9 @@ export default function NewChat({ projectId }: { projectId: string }) {
   }
 
   const changeSettings = async (next: RunSettings) => {
-    setSettings(next)
-    saveNewChatSettings(next)
+    if (!agent) return
+    setEdited((before) => ({ ...before, [agent.id]: next }))
+    saveNewChatSettings(agent.id, next)
   }
 
   const updateSettings = (patch: Partial<RunSettings>) => {
@@ -106,8 +122,10 @@ export default function NewChat({ projectId }: { projectId: string }) {
                   type="button"
                   className={`new-chat-segment${agent?.id === each.id ? ' new-chat-segment-active' : ''}`}
                   aria-pressed={agent?.id === each.id}
-                  // Models, modes and effort levels differ between agents, so they start over.
-                  onClick={() => changeSettings({ agent: each.id, model: '', mode: '', effort: '' })}
+                  onClick={() => {
+                    setPicked(each.id)
+                    saveNewChatAgent(projectId, each.id)
+                  }}
                 >
                   {each.name}
                 </button>
@@ -116,9 +134,10 @@ export default function NewChat({ projectId }: { projectId: string }) {
           </>
         )}
 
-        <div className="new-chat-section-label">Model · Effort · Permissions</div>
+        <NoAgent />
+        {agent && <div className="new-chat-section-label">Model · Effort · Permissions</div>}
         <div className="new-chat-stack">
-          {offers(agent, 'models') && (
+          {agent && offers(agent, 'models') && (
             <button type="button" className="new-chat-card new-chat-card-tall" onClick={() => setPanel('model')}>
               <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
               <div className="new-chat-card-text">
@@ -132,7 +151,7 @@ export default function NewChat({ projectId }: { projectId: string }) {
             </button>
           )}
 
-          {offers(agent, 'effort') && (
+          {agent && offers(agent, 'effort') && (
             <div className="new-chat-segmented" role="group" aria-label="Effort">
               {efforts.map((effort) => {
                 const active = settings.effort === effort
@@ -151,7 +170,7 @@ export default function NewChat({ projectId }: { projectId: string }) {
             </div>
           )}
 
-          {offers(agent, 'modes') && (
+          {agent && offers(agent, 'modes') && (
             <div className="new-chat-segmented" role="group" aria-label="Permissions">
               {modeSegments.map((mode) => {
                 const active = effectiveMode === mode.id
@@ -200,21 +219,23 @@ export default function NewChat({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      <footer className="chat-footer">
-        <Composer
-          key={`${draftKey}:${draftRevision}`}
-          projectId={projectId}
-          agentId={agent?.id}
-          draftKey={draftKey}
-          settings={settings}
-          status={undefined}
-          notes={[]}
-          blocked={false}
-          onSettingsChange={changeSettings}
-          submit={submit}
-          onNewChat={() => {}}
-        />
-      </footer>
+      {agent && (
+        <footer className="chat-footer">
+          <Composer
+            key={`${draftKey}:${draftRevision}`}
+            projectId={projectId}
+            agent={agent}
+            draftKey={draftKey}
+            settings={settings}
+            status={undefined}
+            notes={[]}
+            blocked={false}
+            onSettingsChange={changeSettings}
+            submit={submit}
+            onNewChat={() => {}}
+          />
+        </footer>
+      )}
 
       {panel === 'project' && (
         <Sheet title="Project" onClose={() => setPanel('none')}>

@@ -230,3 +230,19 @@
     padding-right: 28px;
   }
 }
+
+.sessions-agents {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+}
+
+.session-row-button {
+  width: 100%;
+  border-width: 0 0 1px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}

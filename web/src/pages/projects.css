@@ -215,3 +215,12 @@
   border-radius: 12px;
   font-weight: 650;
 }
+
+.add-project-button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 12px;
+}

@@ -96,6 +96,10 @@ var migrations = []string{
 		removed  INTEGER NOT NULL DEFAULT 0,
 		added_at INTEGER NOT NULL
 	);`,
+	`CREATE TABLE projects (
+		path     TEXT PRIMARY KEY,
+		added_at INTEGER NOT NULL
+	);`,
 }
 
 type Store struct {

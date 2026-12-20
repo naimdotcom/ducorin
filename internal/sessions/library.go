@@ -51,6 +51,8 @@ type fileSummary struct {
 	// agent and agentSession are set in chats Tether records for another agent.
 	agent        string
 	agentSession string
+	// imported marks a chat that was started outside Tether.
+	imported bool
 }
 
 type Project struct {
@@ -66,7 +68,7 @@ type Session struct {
 	Title       string    `json:"title"`
 	CustomTitle string    `json:"customTitle,omitempty"`
 	Source      string    `json:"source"`
-	Agent       string    `json:"agent,omitempty"`
+	Agent       string    `json:"agent"`
 	LastActive  time.Time `json:"lastActive"`
 	Size        int64     `json:"size"`
 	Pinned      bool      `json:"pinned,omitempty"`
@@ -199,7 +201,7 @@ func (library *Library) SessionPath(projectID, sessionID string) (string, error)
 
 // NewSessionPath is where Claude Code will write a session that does not exist yet.
 func (library *Library) NewSessionPath(projectID, sessionID string) (string, error) {
-	if _, err := library.projectDirs(projectID); err != nil {
+	if _, err := library.ProjectPath(projectID); err != nil {
 		return "", err
 	}
 	if !isSafeName(sessionID) {
@@ -299,6 +301,7 @@ func (library *Library) ListProjects() ([]Project, error) {
 		return nil, err
 	}
 	projects := []Project{}
+	listed := map[string]bool{}
 	for _, id := range ids {
 		files, err := library.projectFiles(id)
 		if err != nil || len(files) == 0 {
@@ -319,6 +322,12 @@ func (library *Library) ListProjects() ([]Project, error) {
 			LastActive:   files[0].modTime,
 			SessionCount: len(files),
 		})
+		listed[id], listed[path] = true, true
+	}
+	for id, project := range library.added() {
+		if !listed[id] && !listed[project.Path] && !library.isHiddenFolder(project.Path, project.Name) {
+			projects = append(projects, project)
+		}
 	}
 	sort.Slice(projects, func(a, b int) bool { return projects[a].LastActive.After(projects[b].LastActive) })
 	return projects, nil
@@ -327,6 +336,9 @@ func (library *Library) ListProjects() ([]Project, error) {
 // ProjectPath is the folder Claude Code ran in for a project, as its session files record it.
 func (library *Library) ProjectPath(projectID string) (string, error) {
 	files, err := library.projectFiles(projectID)
+	if added, ok := library.added()[projectID]; ok && (errors.Is(err, ErrNotFound) || (err == nil && library.folderOf(files) == "")) {
+		return added.Path, nil
+	}
 	if err != nil {
 		return "", err
 	}
@@ -349,6 +361,9 @@ func (library *Library) folderOf(files []sessionFile) string {
 
 func (library *Library) ListSessions(projectID string) ([]Session, error) {
 	files, err := library.projectFiles(projectID)
+	if _, ok := library.added()[projectID]; ok && errors.Is(err, ErrNotFound) {
+		return []Session{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -367,12 +382,22 @@ func (library *Library) ListSessions(projectID string) ([]Session, error) {
 		if meta.Title != "" {
 			customTitle = shorten(meta.Title, maxTitleLength)
 		}
+		agentID, source := summary.agent, sourceName(summary.entrypoint)
+		if agentID == "" {
+			agentID = "claude"
+		} else {
+			// An agent's chats are recorded under its name, which the badge already shows.
+			source = "Phone"
+			if summary.imported {
+				source = "Computer"
+			}
+		}
 		sessions = append(sessions, Session{
 			ID:          file.id,
 			Title:       sessionTitle(summary, customTitle),
 			CustomTitle: customTitle,
-			Source:      sourceName(summary.entrypoint),
-			Agent:       summary.agent,
+			Source:      source,
+			Agent:       agentID,
 			LastActive:  file.modTime,
 			Size:        file.size,
 			Pinned:      meta.Pinned,
@@ -471,7 +496,7 @@ func (summary *fileSummary) add(line []byte) {
 		return
 	}
 	if entry.Type == "agent-session" {
-		summary.agent, summary.agentSession, summary.cwd = entry.Agent, entry.AgentSession, entry.Cwd
+		summary.agent, summary.agentSession, summary.cwd, summary.imported = entry.Agent, entry.AgentSession, entry.Cwd, entry.Imported
 		return
 	}
 	if entry.Type == "ai-title" {
@@ -522,4 +547,19 @@ func shorten(text string, limit int) string {
 		return text
 	}
 	return string(runes[:limit-1]) + "…"
+}
+
+// AgentChats maps each agent's own chat IDs in a project to Tether's session IDs, keyed "agent/id".
+func (library *Library) AgentChats(projectID string) map[string]string {
+	files, err := library.projectFiles(projectID)
+	if err != nil {
+		return nil
+	}
+	chats := map[string]string{}
+	for _, file := range files {
+		if summary := library.summary(file); summary.agent != "" {
+			chats[summary.agent+"/"+summary.agentSession] = file.id
+		}
+	}
+	return chats
 }

@@ -9,7 +9,7 @@ import { defaultSettings, formatTokens } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
 import TaskQueue from '../chat/TaskQueue'
 import Transcript from '../chat/Transcript'
-import { agentName, claudeAgentId, offers, useAgent } from '../chat/useAgent'
+import { agentName, claudeAgentId, offers, unavailableReason, useAgent, useAgentName } from '../chat/useAgent'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
 import { ChatSkeleton } from '../components/Skeleton'
@@ -48,13 +48,16 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const elsewhereAt = attention.data?.elsewhere[key]
   const problem = attention.data?.problems[key]
   const run = attention.data?.runs[key]
-  const agentId = run?.agent || session?.agent || claudeAgentId
-  const agent = useAgent(agentId)
+  // A running chat says who it is; otherwise the list does, and a chat in neither is Claude Code's.
+  const agentId = run ? run.agent || claudeAgentId : (session?.agent ?? (sessions.data ? claudeAgentId : undefined))
+  const chatAgent = useAgent(agentId)
+  const agent = chatAgent.kind === 'ready' || chatAgent.kind === 'unavailable' ? chatAgent.agent : undefined
   const name = agentName(agent)
+  const nameOf = useAgentName()
   const isClaude = agentId === claudeAgentId
   const queue = attention.data?.queues?.[key]
   const busy = status === 'working' || status === 'needs_you'
-  const canStop = tether && offers(agent, 'stop')
+  const canStop = tether && chatAgent.kind === 'ready' && offers(chatAgent.agent, 'stop')
   const preview = busy ? run?.preview : undefined
   // A chat just started from the phone has no file until Claude writes its first line.
   const starting = tether && transcript.error === 'not found'
@@ -111,8 +114,16 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
     })
   }
   if (problem) notes.push({ kind: 'error', text: problem })
+  const othersWorking = Object.entries(attention.data?.sessions ?? {})
+    .filter(([other, state]) => other !== key && other.startsWith(`${projectId}/`) && state !== 'idle')
+    .map(([other]) => attention.data?.runs[other]?.agent || claudeAgentId)
+    .filter((other) => agentId !== undefined && other !== agentId)
+  if (othersWorking.length > 0) {
+    const names = [...new Set(othersWorking)].map(nameOf).join(' and ')
+    notes.push({ kind: 'warning', text: `${names} is also working in this folder. Both can change the same files.` })
+  }
   const contextHigh = run !== undefined && run.contextWindow > 0 && run.contextUsed / run.contextWindow >= 0.8
-  const subtitle = [project?.name ?? projectId, branch, session?.source].filter(Boolean).join(' · ')
+  const subtitle = [project?.name ?? projectId, agentId && nameOf(agentId), branch, session?.source].filter(Boolean).join(' · ')
 
   return (
     <main className="page chat-page">
@@ -157,26 +168,34 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
         {queue && queue.items.length > 0 && (queueExpanded || queue.paused) && (
           <TaskQueue projectId={projectId} sessionId={sessionId} queue={queue} />
         )}
-        <Composer
-          key={key}
-          projectId={projectId}
-          agentId={agentId}
-          draftKey={`tether.draft.${key}`}
-          settings={run ?? defaultSettings}
-          activeModel={run?.activeModel}
-          context={run && run.contextWindow > 0 ? { used: run.contextUsed, window: run.contextWindow } : undefined}
-          status={status}
-          notes={notes}
-          blocked={blockedByElsewhere}
-          queueCount={queue?.items.length ?? 0}
-          onQueueClick={() => setQueueExpanded((open) => !open)}
-          // Compacting is Claude Code's own command; other agents list theirs under "/".
-          onCompact={isClaude ? () => void submit({ text: '/compact', images: [] }) : undefined}
-          onSettingsChange={changeSettings}
-          submit={submit}
-          stop={canStop ? stop : undefined}
-          onNewChat={newChat}
-        />
+        {chatAgent.kind === 'ready' && (
+          <Composer
+            key={key}
+            projectId={projectId}
+            agent={chatAgent.agent}
+            draftKey={`tether.draft.${key}`}
+            settings={run ?? defaultSettings}
+            activeModel={run?.activeModel}
+            context={run && run.contextWindow > 0 ? { used: run.contextUsed, window: run.contextWindow } : undefined}
+            status={status}
+            notes={notes}
+            blocked={blockedByElsewhere}
+            queueCount={queue?.items.length ?? 0}
+            onQueueClick={() => setQueueExpanded((open) => !open)}
+            // Compacting is Claude Code's own command; other agents list theirs under "/".
+            onCompact={isClaude ? () => void submit({ text: '/compact', images: [] }) : undefined}
+            onSettingsChange={changeSettings}
+            submit={submit}
+            stop={canStop ? stop : undefined}
+            onNewChat={newChat}
+          />
+        )}
+        {(chatAgent.kind === 'unavailable' || chatAgent.kind === 'missing') && (
+          <p className="hint chat-unavailable">
+            {chatAgent.kind === 'unavailable' ? unavailableReason(chatAgent.agent) : 'This chat’s agent is no longer in Tether.'} You can still read the
+            chat.
+          </p>
+        )}
       </footer>
 
       {menu.kind !== 'closed' && (

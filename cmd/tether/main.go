@@ -122,7 +122,7 @@ func main() {
 		Library: library, Attention: hub, Store: database, ChatsRoot: chatsRoot, AllowedRoots: settings.AllowedRoots,
 	})
 	gitService := git.New(library, settings.AllowedRoots)
-	gitService.SetMessageGenerator(git.NewClaudeMessageGenerator(claudeRunner))
+	gitService.SetMessageGenerator(git.NewClaudeMessageGenerator(agents))
 	appServer := server.New(ui, settings.Port, server.Services{
 		Auth:               authenticator,
 		Store:              database,
@@ -139,6 +139,7 @@ func main() {
 		Speech:             speech.New(filepath.Join(configDir, "speech")),
 		ClaudeSettingsPath: claudeSettingsPath,
 		LogPath:            logPath,
+		AllowedRoots:       settings.AllowedRoots,
 	})
 
 	if err := appServer.Start(); err != nil {

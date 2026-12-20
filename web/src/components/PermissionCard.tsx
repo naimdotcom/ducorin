@@ -7,7 +7,7 @@ import { formatAgo } from '../format'
 import type { Hunk, PermissionReply, PermissionRequest } from '../types'
 import PlanView from './PlanView'
 import './permissionCard.css'
-import { agentName, claudeAgentId, useAgent } from '../chat/useAgent'
+import { claudeAgentId, useAgentName } from '../chat/useAgent'
 import { useAttention } from '../live'
 
 // Long inputs are cut for the phone screen; the full call is in the transcript.
@@ -99,13 +99,12 @@ function useReply(request: PermissionRequest) {
 export default function PermissionCard({ request, showSession }: { request: PermissionRequest; showSession?: boolean }) {
   const isQuestion = request.toolName === 'AskUserQuestion'
   const run = useAttention().data?.runs[`${request.project}/${request.session}`]
-  const agent = useAgent(run?.agent || claudeAgentId)
-  const name = agentName(agent)
+  const name = useAgentName()(run?.agent || claudeAgentId)
   return (
     <section className="permission-card">
       <div className="permission-heading">
         <span className="permission-dot" />
-        <strong>{isQuestion ? `${request.projectName} asks you` : `${name} needs your OK`}</strong>
+        <strong>{isQuestion ? `${name} asks you · ${request.projectName}` : `${name} needs your OK`}</strong>
         <span className="hint">{formatAgo(request.createdAt)}</span>
       </div>
       {isQuestion ? <QuestionForm request={request} /> : <ToolChoices request={request} name={name} canExplain={!run?.agent} />}

@@ -2,6 +2,7 @@ import { CheckCircle2, Circle, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { apiPost, errorMessage, useApi } from '../api'
+import { useAgents } from '../chat/useAgent'
 import { currentSubscription, pushSupport, turnOnPush } from '../push'
 import './setupChecklist.css'
 
@@ -51,6 +52,7 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
   const sessions = useApi<LoginSession[]>(shouldFetch ? '/api/auth/sessions' : null)
   const notifications = useApi<NotificationStatus>(shouldFetch && !local ? '/api/notifications' : null)
 
+  const agents = useAgents().data
   const [devicePush, setDevicePush] = useState<DevicePushState>(initialDevicePushState)
   const [connectingClaude, setConnectingClaude] = useState(false)
   const [enablingPush, setEnablingPush] = useState(false)
@@ -118,7 +120,22 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
 
   const canEnablePushHere = !local && devicePush === 'off' && Boolean(notifications.data?.publicKey)
 
+  const claudeOn = agents?.some((agent) => agent.protocol === 'claude' && agent.state === 'ready') ?? false
+
   const items: ChecklistItem[] = [
+    {
+      id: 'agent',
+      label: 'A coding agent is ready',
+      done: agents?.some((agent) => agent.state === 'ready') ?? false,
+      fix: (
+        <>
+          <span>Turn one on, or install its program.</span>
+          <Link className="setup-checklist-link" href="/settings">
+            Open Settings
+          </Link>
+        </>
+      ),
+    },
     {
       id: 'tailscale',
       label: 'Tailscale connected',
@@ -145,28 +162,32 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
         </>
       ),
     },
-    {
-      id: 'hooks',
-      label: 'Claude Code connected (hooks)',
-      done: hooksOk,
-      fix: local ? (
-        <button
-          type="button"
-          className="primary-button setup-checklist-action"
-          disabled={connectingClaude}
-          onClick={connectClaude}
-        >
-          {connectingClaude ? 'Connecting…' : 'Connect Claude Code'}
-        </button>
-      ) : (
-        <>
-          <span>Connect Claude Code from Settings on your computer.</span>
-          <Link className="setup-checklist-link" href="/settings">
-            Open Settings
-          </Link>
-        </>
-      ),
-    },
+    ...(claudeOn
+      ? [
+          {
+          id: 'hooks',
+          label: 'Claude Code connected (hooks)',
+          done: hooksOk,
+          fix: local ? (
+            <button
+              type="button"
+              className="primary-button setup-checklist-action"
+              disabled={connectingClaude}
+              onClick={connectClaude}
+            >
+              {connectingClaude ? 'Connecting…' : 'Connect Claude Code'}
+            </button>
+          ) : (
+            <>
+              <span>Connect Claude Code from Settings on your computer.</span>
+              <Link className="setup-checklist-link" href="/settings">
+                Open Settings
+              </Link>
+            </>
+          ),
+          },
+        ]
+      : []),
     {
       id: 'phone',
       label: 'Phone signed in',

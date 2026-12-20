@@ -1,20 +1,27 @@
 import { Archive, ChevronLeft, ChevronRight, Ellipsis, GitBranch, MessageSquarePlus, Pin, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'wouter'
-import { apiPut, errorMessage, useApi } from '../api'
+import { Link, useLocation } from 'wouter'
+import { apiPost, apiPut, errorMessage, useApi } from '../api'
 import '../chat/chat.css'
 import Sheet, { SheetOption } from '../chat/Sheet'
+import { useAgentName } from '../chat/useAgent'
+import AgentBadge from '../components/AgentBadge'
 import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import { ListSkeleton } from '../components/Skeleton'
 import { formatAgo } from '../format'
 import { useAttention, useLiveChanges } from '../live'
-import type { Project, SessionStatus, SessionSummary } from '../types'
+import type { OutsideChat, Project, SessionStatus, SessionSummary } from '../types'
 import './projects.css'
 import './sessions.css'
 
 type FilterTab = 'all' | 'pinned' | 'archived'
+
+// A chat Tether has, or one that is only on the computer. Either may be newer there than here.
+type Row = { kind: 'saved'; session: SessionSummary; newer?: OutsideChat } | { kind: 'outside'; chat: OutsideChat }
+
+type Importing = { kind: 'idle' } | { kind: 'opening'; chat: string } | { kind: 'failed'; message: string }
 
 function sessionDotClass(status: SessionStatus | undefined): string {
   if (status === 'needs_you') return 'session-dot session-dot-needs_you'
@@ -41,6 +48,12 @@ export default function Sessions({ projectId }: { projectId: string }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [muteError, setMuteError] = useState<string>()
   const [muteBusy, setMuteBusy] = useState(false)
+  // Asking the agents takes a moment, so their chats arrive after Tether's own.
+  const outside = useApi<OutsideChat[]>(`/api/projects/${encodeURIComponent(projectId)}/outside-chats`)
+  const [importing, setImporting] = useState<Importing>({ kind: 'idle' })
+  const [agentFilter, setAgentFilter] = useState<string>()
+  const [, navigate] = useLocation()
+  const agentName = useAgentName()
   const muted = project?.muted ?? false
 
   const toggleMute = async () => {
@@ -57,12 +70,55 @@ export default function Sessions({ projectId }: { projectId: string }) {
   }
 
   const archivedCount = sessions.data?.filter((session) => session.archived).length ?? 0
-  const visibleSessions =
-    sessions.data?.filter((session) => {
-      if (tab === 'pinned') return Boolean(session.pinned) && !session.archived
-      if (tab === 'archived') return Boolean(session.archived)
-      return !session.archived
-    }) ?? []
+  const rows: Row[] = [
+    ...(sessions.data ?? []).map((session): Row => ({ kind: 'saved', session, newer: outside.data?.find((chat) => chat.session === session.id) })),
+    ...(outside.data ?? []).filter((chat) => !chat.session).map((chat): Row => ({ kind: 'outside', chat })),
+  ]
+  const rowAgent = (row: Row) => (row.kind === 'saved' ? row.session.agent : row.chat.agent)
+  const rowTime = (row: Row) => new Date(row.kind === 'saved' ? row.session.lastActive : row.chat.updatedAt).getTime()
+  const rowPinned = (row: Row) => (row.kind === 'saved' && row.session.pinned ? 1 : 0)
+  const agentsHere = [...new Set(rows.map(rowAgent))]
+  const filter = agentFilter && agentsHere.includes(agentFilter) ? agentFilter : undefined
+  const visibleRows = rows
+    .filter((row) => !filter || rowAgent(row) === filter)
+    .filter((row) => {
+      if (row.kind === 'outside') return tab === 'all'
+      if (tab === 'pinned') return Boolean(row.session.pinned) && !row.session.archived
+      if (tab === 'archived') return Boolean(row.session.archived)
+      return !row.session.archived
+    })
+    .sort((a, b) => rowPinned(b) - rowPinned(a) || rowTime(b) - rowTime(a))
+
+  const openFromComputer = async (chat: OutsideChat) => {
+    setImporting({ kind: 'opening', chat: chat.id })
+    try {
+      const opened = await apiPost<{ sessionId: string }>(`/api/projects/${encodeURIComponent(projectId)}/outside-chats`, {
+        agent: chat.agent,
+        id: chat.id,
+      })
+      navigate(`/p/${encodeURIComponent(projectId)}/s/${encodeURIComponent(opened.sessionId)}`)
+    } catch (caught) {
+      setImporting({ kind: 'failed', message: errorMessage(caught) })
+    }
+  }
+
+  const computerRow = (chat: OutsideChat, title: string, note: string) => (
+    <li key={chat.session ?? `${chat.agent}/${chat.id}`}>
+      <button type="button" className="session-row session-row-button" disabled={importing.kind === 'opening'} onClick={() => openFromComputer(chat)}>
+        <span className={sessionDotClass(undefined)} aria-hidden="true" />
+        <div className="session-row-main">
+          <div className="session-row-title">{title}</div>
+          <div className="session-row-meta">
+            <AgentBadge agent={chat.agent} />
+            {importing.kind === 'opening' && importing.chat === chat.id ? 'Copying to Tether…' : `${formatAgo(chat.updatedAt)} · ${note}`}
+          </div>
+        </div>
+        <span className="session-row-side">
+          <ChevronRight size={18} strokeWidth={1.8} aria-hidden="true" />
+        </span>
+      </button>
+    </li>
+  )
 
   return (
     <main className="page sessions-page">
@@ -125,10 +181,27 @@ export default function Sessions({ projectId }: { projectId: string }) {
         </div>
       </div>
 
+      {agentsHere.length > 1 && (
+        <div className="sessions-agents" role="group" aria-label="Show chats from">
+          {[undefined, ...agentsHere].map((each) => (
+            <button
+              key={each ?? 'all'}
+              type="button"
+              aria-pressed={filter === each}
+              className={`sessions-tab${filter === each ? ' sessions-tab-active' : ''}`}
+              onClick={() => setAgentFilter(each)}
+            >
+              {each ? agentName(each) : 'All agents'}
+            </button>
+          ))}
+        </div>
+      )}
+
       {muteError && <p className="form-error">{muteError}</p>}
+      {importing.kind === 'failed' && <p className="form-error">{importing.message}</p>}
       {sessions.error && <p className="form-error">{sessions.error.message}</p>}
       {sessions.loading && !sessions.data && <ListSkeleton />}
-      {sessions.data && sessions.data.length === 0 && (
+      {sessions.data && rows.length === 0 && !outside.loading && (
         <EmptyState
           icon={<MessageSquarePlus size={22} strokeWidth={1.75} />}
           description="No chats in this project yet."
@@ -139,7 +212,7 @@ export default function Sessions({ projectId }: { projectId: string }) {
           }
         />
       )}
-      {sessions.data && sessions.data.length > 0 && visibleSessions.length === 0 && (
+      {sessions.data && rows.length > 0 && visibleRows.length === 0 && (
         <EmptyState
           icon={tab === 'pinned' ? <Pin size={22} strokeWidth={1.75} /> : <Archive size={22} strokeWidth={1.75} />}
           description={
@@ -163,9 +236,12 @@ export default function Sessions({ projectId }: { projectId: string }) {
         />
       )}
 
-      {visibleSessions.length > 0 && (
+      {visibleRows.length > 0 && (
         <ul className="sessions-list">
-          {visibleSessions.map((session) => {
+          {visibleRows.map((row) => {
+            if (row.kind === 'outside') return computerRow(row.chat, row.chat.title, 'On computer')
+            const { session, newer } = row
+            if (newer) return computerRow(newer, session.title, 'Changed on computer')
             const status = attention.data?.sessions[`${projectId}/${session.id}`]
             return (
               <li key={session.id}>
@@ -176,7 +252,10 @@ export default function Sessions({ projectId }: { projectId: string }) {
                   <span className={sessionDotClass(status)} aria-hidden="true" />
                   <div className="session-row-main">
                     <div className="session-row-title">{session.title}</div>
-                    <div className="session-row-meta">{sessionSubtitle(session, status)}</div>
+                    <div className="session-row-meta">
+                      <AgentBadge agent={session.agent} />
+                      {sessionSubtitle(session, status)}
+                    </div>
                   </div>
                   <span className="session-row-side">
                     {status === 'needs_you' ? (
@@ -195,6 +274,8 @@ export default function Sessions({ projectId }: { projectId: string }) {
           })}
         </ul>
       )}
+
+      {outside.loading && !outside.data && <p className="hint">Looking for chats made on your computer…</p>}
 
       <div className="sessions-fab-wrap">
         <Link className="sessions-fab" href={`/p/${encodeURIComponent(projectId)}/new`}>

@@ -70,6 +70,7 @@ type record struct {
 	Entrypoint         string          `json:"entrypoint"`
 	Agent              string          `json:"agent"`
 	AgentSession       string          `json:"agentSession"`
+	Imported           bool            `json:"imported"`
 	AITitle            string          `json:"aiTitle"`
 	Level              string          `json:"level"`
 	Content            json.RawMessage `json:"content"`

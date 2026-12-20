@@ -82,3 +82,13 @@ func (set *agentSet) program(manifest agent.Manifest) (string, error) {
 	}
 	return agent.FindProgram(manifest.Command.Name, set.path())
 }
+
+// ClaudeCommand is Claude Code for jobs outside a chat, such as commit messages, while it is turned on.
+func (set *agentSet) ClaudeCommand() (string, []string, error) {
+	for _, each := range set.router.Agents() {
+		if each.Manifest().Protocol == "claude" {
+			return set.claude.ClaudeCommand()
+		}
+	}
+	return "", nil, agent.ErrAgentOff
+}

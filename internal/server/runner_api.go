@@ -26,6 +26,8 @@ func (api *runnerAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/projects/{project}/sessions/{session}/settings", api.handleSettings)
 	mux.HandleFunc("GET /api/projects/{project}/capabilities", api.handleCapabilities)
 	mux.HandleFunc("GET /api/projects/{project}/files", api.handleFiles)
+	mux.HandleFunc("GET /api/projects/{project}/outside-chats", api.handleOutsideChats)
+	mux.HandleFunc("POST /api/projects/{project}/outside-chats", api.handleImport)
 }
 
 type newSessionRequest struct {
@@ -107,6 +109,35 @@ func (api *runnerAPI) handleFiles(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	writeJSON(writer, request, files)
+}
+
+func (api *runnerAPI) handleOutsideChats(writer http.ResponseWriter, request *http.Request) {
+	chats := []agent.OutsideChat{}
+	if several, ok := api.runner.(agent.Importers); ok {
+		chats = several.OutsideChats(request.PathValue("project"))
+	}
+	writeJSON(writer, request, chats)
+}
+
+func (api *runnerAPI) handleImport(writer http.ResponseWriter, request *http.Request) {
+	var body struct {
+		Agent string `json:"agent"`
+		ID    string `json:"id"`
+	}
+	if !readJSON(writer, request, &body, maxSettingsBodyBytes) {
+		return
+	}
+	several, ok := api.runner.(agent.Importers)
+	if !ok {
+		writeMessage(writer, http.StatusNotFound, "there are no outside chats")
+		return
+	}
+	session, err := several.Import(body.Agent, request.PathValue("project"), body.ID)
+	if err != nil {
+		api.reply(writer, request, err)
+		return
+	}
+	writeJSON(writer, request, map[string]string{"sessionId": session})
 }
 
 func (api *runnerAPI) reply(writer http.ResponseWriter, request *http.Request, err error) {

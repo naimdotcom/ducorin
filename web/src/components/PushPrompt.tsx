@@ -75,7 +75,7 @@ export default function PushPrompt({ local }: { local: boolean }) {
       <div className="push-prompt-row">
         <div className="push-prompt-text">
           <strong>Turn on notifications</strong>
-          <span className="hint">Get alerted on this phone when Claude finishes or needs permission.</span>
+          <span className="hint">Get alerted on this phone when an agent finishes or needs permission.</span>
         </div>
         <button type="button" className="primary-button" disabled={busy || !status.data} onClick={enable}>
           {busy ? 'Turning on…' : 'Turn on'}

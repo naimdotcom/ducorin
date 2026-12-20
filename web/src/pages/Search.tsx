@@ -2,6 +2,7 @@ import { ChevronLeft, Pin, Search as SearchIcon, SearchX } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
+import AgentBadge from '../components/AgentBadge'
 import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
@@ -15,6 +16,7 @@ type SearchResult = {
   projectName: string
   session: string
   title: string
+  agent: string
   snippet: string
   lastActive: string
   pinned?: boolean
@@ -179,6 +181,7 @@ export default function Search({ projectId }: { projectId?: string }) {
                 {result.archived && <span className="source-badge">Archived</span>}
               </div>
               <div className="search-result-meta">
+                <AgentBadge agent={result.agent} />
                 {result.projectName} · {formatAgo(result.lastActive)}
               </div>
               {result.snippet && (

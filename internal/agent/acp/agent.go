@@ -27,7 +27,7 @@ const (
 	// Agents send their command list just after they make a session.
 	commandsWait         = 2 * time.Second
 	idleTimeout          = 30 * time.Minute
-	capabilitiesLifetime = 10 * time.Minute
+	capabilitiesLifetime = time.Hour
 	previewInterval      = 300 * time.Millisecond
 	maxPreviewBytes      = 4096
 )
@@ -49,6 +49,12 @@ type Agent struct {
 
 	mutex    sync.Mutex
 	sessions map[string]*session // keyed "project/session"
+
+	listMutex sync.Mutex
+	listed    []agent.OutsideChat
+	listedAt  time.Time
+	// importMutex keeps two copies of one chat from being written at once.
+	importMutex sync.Mutex
 
 	capabilitiesMutex sync.Mutex
 	capabilities      map[string]cachedCapabilities // keyed by folder
@@ -143,7 +149,10 @@ type session struct {
 	run     hooks.Run
 	options choices
 	// replaying is set while session/load sends the history that is already saved.
-	replaying   bool
+	replaying bool
+	// importing is set while that history is being copied from a chat made outside Tether.
+	importing   bool
+	said        []map[string]any
 	working     bool
 	interrupted bool
 	stopping    bool
@@ -187,7 +196,9 @@ func (chat *session) open(resume string) error {
 	method := "session/new"
 	if resume != "" {
 		switch {
-		case running.info.AgentCapabilities.SessionCapabilities.Resume != nil:
+		case chat.importing && running.info.AgentCapabilities.LoadSession:
+			method = "session/load"
+		case running.info.AgentCapabilities.SessionCapabilities.Resume != nil && !chat.importing:
 			method = "session/resume"
 		case running.info.AgentCapabilities.LoadSession:
 			method = "session/load"
@@ -349,6 +360,14 @@ func (driver *Agent) sessionFor(project, id string) (*session, error) {
 	return driver.register(chat), nil
 }
 
+// sessionName names a chat's file after the agent's own session ID, unless that is anything unusual.
+func sessionName(agentSession string) string {
+	if agentSession != filepath.Base(agentSession) || strings.ContainsAny(agentSession, `/\.`) || len(agentSession) > 100 {
+		return shared.RandomID()
+	}
+	return agentSession
+}
+
 func (driver *Agent) NewSession(project string, settings agent.Settings, message agent.Message) (string, error) {
 	if err := message.Validate(); err != nil {
 		return "", err
@@ -365,11 +384,7 @@ func (driver *Agent) NewSession(project string, settings agent.Settings, message
 		chat.close()
 		return "", err
 	}
-	// The agent's own session ID names a file, so anything unusual gets a name of Tether's.
-	id := chat.agentSession
-	if id != filepath.Base(id) || strings.ContainsAny(id, `/\.`) || len(id) > 100 {
-		id = shared.RandomID()
-	}
+	id := sessionName(chat.agentSession)
 	directory := filepath.Join(driver.host.ChatsRoot, project)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		chat.close()
@@ -473,8 +488,26 @@ func (chat *session) finishTurn(failure error) {
 	}
 }
 
+// flushSaid saves what the person said in a chat being imported.
+func (chat *session) flushSaid() {
+	if len(chat.said) > 0 {
+		chat.chat.Message("user", chat.said)
+		chat.said = nil
+	}
+}
+
+// finishOpenTools gives imported tool calls that never reported an end their output; the caller holds the mutex.
+func (chat *session) finishOpenTools() {
+	for id, state := range chat.tools {
+		if state.written && !state.finished {
+			chat.recordTool(toolCall{ToolCallID: id, Status: "completed"}, nil)
+		}
+	}
+}
+
 // flush saves the text collected so far; the caller holds the chat's mutex.
 func (chat *session) flush() {
+	chat.flushSaid()
 	if chat.thought.Len() > 0 {
 		chat.chat.Block("assistant", map[string]any{"type": "thinking", "thinking": chat.thought.String()})
 		chat.thought.Reset()
@@ -500,7 +533,25 @@ func (chat *session) notify(method string, params json.RawMessage) {
 	}
 	before := chat.run
 	change := received.Update
+	if chat.importing && change.Kind != "user_message_chunk" {
+		chat.flushSaid()
+	}
 	switch change.Kind {
+	case "user_message_chunk":
+		if !chat.importing {
+			break
+		}
+		if chat.reply.Len() > 0 || chat.thought.Len() > 0 {
+			chat.flush()
+		}
+		var block contentBlock
+		json.Unmarshal(change.Content, &block)
+		switch {
+		case block.Type == "image":
+			chat.said = append(chat.said, map[string]any{"type": "image"})
+		case block.Text != "":
+			chat.said = append(chat.said, map[string]any{"type": "text", "text": block.Text})
+		}
 	case "agent_message_chunk", "agent_thought_chunk":
 		var block contentBlock
 		json.Unmarshal(change.Content, &block)
@@ -509,7 +560,7 @@ func (chat *session) notify(method string, params json.RawMessage) {
 			break
 		}
 		chat.reply.WriteString(block.Text)
-		if time.Since(chat.previewSent) >= previewInterval {
+		if !chat.importing && time.Since(chat.previewSent) >= previewInterval {
 			preview := chat.reply.String()
 			preview = preview[max(0, len(preview)-maxPreviewBytes):]
 			chat.run.Preview, chat.previewSent = strings.ToValidUTF8(preview, ""), time.Now()

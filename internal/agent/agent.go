@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Agent is one coding agent that Tether can start and drive.
@@ -150,3 +151,26 @@ type PlanLimits struct {
 type Refusal string
 
 func (refusal Refusal) Error() string { return string(refusal) }
+
+// OutsideChat is a chat an agent keeps that was started, or has grown, outside Tether.
+type OutsideChat struct {
+	Agent     string    `json:"agent"`
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Folder    string    `json:"-"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	// Session is Tether's copy when there is one, which is then behind.
+	Session string `json:"session,omitempty"`
+}
+
+// Importer is an agent whose own chats Tether can show and copy in.
+type Importer interface {
+	OutsideChats(project string) ([]OutsideChat, error)
+	Import(project, chat string) (string, error)
+}
+
+// Importers is the Importer for several agents.
+type Importers interface {
+	OutsideChats(project string) []OutsideChat
+	Import(agentID, project, chat string) (string, error)
+}

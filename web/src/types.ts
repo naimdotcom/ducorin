@@ -12,7 +12,7 @@ export type SessionSummary = {
   title: string
   customTitle?: string
   source: string
-  agent?: string // unset for Claude Code
+  agent: string
   lastActive: string
   size: number
   pinned?: boolean
@@ -140,8 +140,15 @@ export type Agent = {
   protocol: 'claude' | 'acp' | 'command'
   features: AgentFeatures
   unavailableFeatures?: string[]
+  state: 'ready' | 'off' | 'notInstalled' | 'removed'
+  installHelp?: string
   default: boolean
 }
+
+// A chat an agent keeps that Tether has no copy of; session is set when its copy is behind.
+export type OutsideChat = { agent: string; id: string; title: string; updatedAt: string; session?: string }
+
+export type FolderList = { path: string; parent: string; folders: { name: string; path: string }[] }
 
 // What an agent offers in a project folder (internal/agent/agent.go).
 export type Capabilities = { commands: SlashCommand[]; models: ModelOption[]; modes?: Choice[] }

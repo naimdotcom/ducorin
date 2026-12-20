@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -68,9 +69,8 @@ func (api *diagnosticsAPI) register(mux *http.ServeMux) {
 func (api *diagnosticsAPI) handleDiagnostics(writer http.ResponseWriter, request *http.Request) {
 	checks := []DiagnosticCheck{
 		api.checkTetherVersion(),
-		api.checkClaude(request.Context()),
-		api.checkHooks(),
 	}
+	checks = append(checks, api.checkAgents(request.Context())...)
 
 	tailscaleCheck, tailscaleIP := api.checkTailscale()
 	checks = append(checks, tailscaleCheck)
@@ -91,6 +91,41 @@ func (api *diagnosticsAPI) handleDiagnostics(writer http.ResponseWriter, request
 		RecentFailures: failures,
 		LogTail:        logLines,
 	})
+}
+
+// checkAgents has one check for each agent that is turned on; the hooks are Claude Code's alone.
+func (api *diagnosticsAPI) checkAgents(ctx context.Context) []DiagnosticCheck {
+	several, ok := api.runner.(agent.Multi)
+	if !ok {
+		return []DiagnosticCheck{api.checkClaude(ctx), api.checkHooks()}
+	}
+	var checks []DiagnosticCheck
+	for _, each := range several.Agents() {
+		manifest := each.Manifest()
+		if manifest.Protocol == "claude" {
+			checks = append(checks, api.checkClaude(ctx), api.checkHooks())
+			continue
+		}
+		check := DiagnosticCheck{ID: manifest.ID, Label: manifest.Name, Status: DiagnosticOK}
+		probeCtx, cancel := context.WithTimeout(ctx, claudeVersionTimeout)
+		path, version, err := each.Version(probeCtx)
+		cancel()
+		switch {
+		case errors.Is(err, agent.ErrNotInstalled):
+			check.Status, check.Detail = DiagnosticProblem, err.Error()
+			check.FixHint = "Install it, or turn this agent off in Settings > Add-ons."
+		case version != "":
+			check.Detail = fmt.Sprintf("%s (%s)", version, path)
+		default:
+			check.Detail = path
+		}
+		checks = append(checks, check)
+	}
+	if len(checks) == 0 {
+		checks = []DiagnosticCheck{{ID: "agents", Label: "Coding agents", Status: DiagnosticProblem,
+			Detail: "No agent is turned on", FixHint: "Turn one on in Settings > Add-ons on your computer."}}
+	}
+	return checks
 }
 
 func (api *diagnosticsAPI) checkTetherVersion() DiagnosticCheck {
