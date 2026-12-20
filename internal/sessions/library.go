@@ -226,6 +226,19 @@ func (library *Library) SessionAgent(projectID, sessionID string) (agentID, agen
 	return summary.agent, summary.agentSession
 }
 
+// SessionAITitle is the title the agent gave a chat, or "" when it gave none.
+func (library *Library) SessionAITitle(projectID, sessionID string) string {
+	path, err := library.SessionPath(projectID, sessionID)
+	if err != nil {
+		return ""
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	return library.summary(sessionFile{id: sessionID, path: path, size: info.Size(), modTime: info.ModTime()}).title
+}
+
 // SessionTitle is the title a chat shows in its project's list, or "" when the chat can't be read.
 func (library *Library) SessionTitle(projectID, sessionID string) string {
 	path, err := library.SessionPath(projectID, sessionID)

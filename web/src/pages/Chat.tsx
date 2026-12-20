@@ -90,44 +90,56 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const title = session?.title ?? transcript.items.find((item) => item.kind === 'user')?.text ?? 'New chat'
   const muted = project?.muted ?? false
 
+  // The chat scrolls inside the app shell's content area, not the window.
+  const scroller = () => (page.current ? scrollContainerOf(page.current) : null)
+
+  const scrollToBottom = () => {
+    const container = scroller()
+    if (container) container.scrollTop = container.scrollHeight
+  }
+
   useEffect(() => {
+    const container = scroller()
+    if (!container) return
     const onScroll = () => {
-      const distance = document.documentElement.scrollHeight - window.scrollY - window.innerHeight
-      atBottom.current = distance < stickToBottomSlack
+      atBottom.current = container.scrollHeight - container.scrollTop - container.clientHeight < stickToBottomSlack
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    container.addEventListener('scroll', onScroll, { passive: true })
+    return () => container.removeEventListener('scroll', onScroll)
   }, [])
 
   useLayoutEffect(() => {
-    if (atBottom.current) window.scrollTo(0, document.documentElement.scrollHeight)
+    if (atBottom.current) scrollToBottom()
   }, [transcript.items.length, waiting.length, preview])
-
-  // Each tap moves up to the next message of mine above the top of the screen.
-  const jumpToPreviousPrompt = () => {
-    const headerBottom = document.querySelector('.chat-header')?.getBoundingClientRect().bottom ?? 0
-    const prompts = Array.from(page.current?.querySelectorAll('.user-entry') ?? [])
-    const target = prompts.reverse().find((prompt) => prompt.getBoundingClientRect().top < headerBottom - 4)
-    if (!target) return
-    atBottom.current = false
-    window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - headerBottom - 8, behavior: 'smooth' })
-  }
-  const hasPrompts = transcript.items.some((item) => item.kind === 'user')
 
   // Images and long blocks grow the page after it first renders; a chat that was at the bottom stays there.
   useEffect(() => {
     const element = page.current
     if (!element) return
     const observer = new ResizeObserver(() => {
-      if (atBottom.current) window.scrollTo(0, document.documentElement.scrollHeight)
+      if (atBottom.current) scrollToBottom()
     })
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
 
+  // Each tap moves up to the next message of mine above the top of the screen.
+  const jumpToPreviousPrompt = () => {
+    const container = scroller()
+    const header = page.current?.querySelector('.chat-header')
+    if (!container || !header) return
+    const headerBottom = header.getBoundingClientRect().bottom
+    const prompts = Array.from(page.current?.querySelectorAll('.user-entry') ?? [])
+    const target = prompts.reverse().find((prompt) => prompt.getBoundingClientRect().top < headerBottom - 4)
+    if (!target) return
+    atBottom.current = false
+    container.scrollTo({ top: container.scrollTop + target.getBoundingClientRect().top - headerBottom - 8, behavior: 'smooth' })
+  }
+  const hasPrompts = transcript.items.some((item) => item.kind === 'user')
+
   const followNewMessages = () => {
     atBottom.current = true
-    window.scrollTo(0, document.documentElement.scrollHeight)
+    scrollToBottom()
   }
 
   const submit = async (message: OutgoingMessage) => {
@@ -466,4 +478,11 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
       )}
     </main>
   )
+}
+
+function scrollContainerOf(element: HTMLElement): HTMLElement {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) return parent
+  }
+  return document.scrollingElement as HTMLElement
 }

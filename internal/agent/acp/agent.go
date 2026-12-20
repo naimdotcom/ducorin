@@ -161,6 +161,7 @@ type session struct {
 	thought     strings.Builder
 	previewSent time.Time
 	tools       map[string]*toolState
+	title       string
 	cancelAsks  context.CancelFunc
 	asks        context.Context
 }
@@ -347,6 +348,7 @@ func (driver *Agent) sessionFor(project, id string) (*session, error) {
 	}
 	chat := driver.newSession(project, folder)
 	chat.id, chat.chat = id, shared.Transcript{Path: path, Cwd: folder, Agent: driver.manifest.Name}
+	chat.title = driver.host.Library.SessionAITitle(project, id)
 	if err := chat.open(agentSession); err != nil {
 		return nil, err
 	}
@@ -573,6 +575,8 @@ func (chat *session) notify(method string, params json.RawMessage) {
 	case "tool_call", "tool_call_update":
 		chat.run.Preview = ""
 		chat.recordTool(change.toolCall, change.Content)
+	case "session_info_update":
+		chat.recordTitle(change.Title)
 	case "usage_update":
 		chat.run.ContextUsed, chat.run.ContextWindow = change.Used, change.Size
 	case "current_mode_update":
@@ -590,6 +594,16 @@ func (chat *session) notify(method string, params json.RawMessage) {
 	if run != before && id != "" {
 		chat.driver.host.Attention.SetRun(chat.project, id, run)
 	}
+}
+
+// recordTitle saves the title the agent gave the chat, so the list shows it instead of the first prompt; the caller holds the mutex.
+func (chat *session) recordTitle(title string) {
+	title = strings.TrimSpace(title)
+	if title == "" || title == chat.title || chat.importing || chat.chat.Path == "" {
+		return
+	}
+	chat.chat.Append(map[string]any{"type": "ai-title", "aiTitle": title})
+	chat.title = title
 }
 
 // recordTool saves a call once it can be shown and its result once it ends; the caller holds the mutex.

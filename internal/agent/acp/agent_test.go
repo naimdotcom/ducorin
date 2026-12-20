@@ -87,6 +87,9 @@ func runFakeAgent() {
 				os.Exit(1)
 			case strings.Contains(string(message.Params), "wait"):
 				waitingPrompt = message.ID
+			case strings.Contains(string(message.Params), "titled"):
+				update(map[string]any{"sessionUpdate": "session_info_update", "title": "Named by the agent"})
+				reply(map[string]any{"stopReason": "end_turn"})
 			case strings.Contains(string(message.Params), "question"):
 				update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "ask-call", "name": "ask_question", "kind": "other", "title": "Run ask_question", "status": "pending",
 					"rawInput": map[string]any{"questions": []map[string]any{{"question": "Colour?", "options": []string{"Red", "Blue"}, "is_multi_select": false}}}})
@@ -279,6 +282,18 @@ func TestAskQuestionIsHeldAndAnsweredAsTheNextMessage(t *testing.T) {
 	}
 	if len(answers) != 2 || !strings.Contains(answers[1], "Colour? Blue") {
 		t.Fatalf("user messages = %q", answers)
+	}
+}
+
+func TestAgentTitleReplacesFirstPrompt(t *testing.T) {
+	driver, attention, library := newFixture(t)
+	session, err := driver.NewSession(testProject, agent.Settings{}, agent.Message{Text: "make a titled chat please"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	receive(t, attention.finished)
+	if title := library.SessionTitle(testProject, session); title != "Named by the agent" {
+		t.Fatalf("title = %q", title)
 	}
 }
 

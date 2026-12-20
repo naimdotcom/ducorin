@@ -90,6 +90,7 @@ func (driver *Agent) OutsideChats(project string) ([]agent.OutsideChat, error) {
 			if err != nil {
 				continue
 			}
+			driver.adoptTitle(project, session, path, chat.Title)
 			info, err := os.Stat(path)
 			if err != nil || !chat.UpdatedAt.After(info.ModTime().Add(behindMargin)) {
 				continue
@@ -99,6 +100,22 @@ func (driver *Agent) OutsideChats(project string) ([]agent.OutsideChat, error) {
 		outside = append(outside, chat)
 	}
 	return outside, nil
+}
+
+// adoptTitle gives a saved chat the title the agent lists for it; chats saved before Tether kept titles show their first prompt.
+func (driver *Agent) adoptTitle(project, session, path, title string) {
+	if live := driver.live(project + "/" + session); live != nil {
+		live.mutex.Lock()
+		live.recordTitle(title)
+		live.mutex.Unlock()
+		return
+	}
+	title = strings.TrimSpace(title)
+	if title == "" || title == driver.host.Library.SessionAITitle(project, session) {
+		return
+	}
+	folder, _ := driver.host.ProjectFolder(project)
+	shared.Transcript{Path: path, Cwd: folder, Agent: driver.manifest.Name}.Append(map[string]any{"type": "ai-title", "aiTitle": title})
 }
 
 // Import copies one of the program's chats into a Tether transcript and returns its session ID.

@@ -820,11 +820,13 @@
   min-width: 0;
 }
 
-.chat-title {
+/* Two selectors so this beats the page-wide `.page h1` size and margins. */
+.chat-header .chat-title {
   margin: 0;
   font-weight: 650;
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.25;
+  letter-spacing: normal;
   color: var(--strong);
   min-width: 0;
 }
