@@ -1,14 +1,18 @@
+import { Check, ClipboardList, FileDiff, FilePlus, Globe, ShieldAlert, Terminal } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link } from 'wouter'
 import { ApiError, apiPost, errorMessage } from '../api'
 import '../chat/chat.css'
 import Diff from '../chat/Diff'
+import { claudeAgentId, useAgentName } from '../chat/useAgent'
 import { formatAgo } from '../format'
+import { useAttention } from '../live'
 import type { Hunk, PermissionReply, PermissionRequest } from '../types'
 import PlanView from './PlanView'
+import QuestionFlow from './QuestionFlow'
+import { questionsOf } from './questionHelpers'
+import AgentBadge from './AgentBadge'
 import './permissionCard.css'
-import { claudeAgentId, useAgentName } from '../chat/useAgent'
-import { useAttention } from '../live'
 
 // Long inputs are cut for the phone screen; the full call is in the transcript.
 const maxDetailLength = 2000
@@ -96,21 +100,198 @@ function useReply(request: PermissionRequest) {
   return { state, send }
 }
 
-export default function PermissionCard({ request, showSession }: { request: PermissionRequest; showSession?: boolean }) {
+function permissionHeading(request: PermissionRequest, name: string): { icon: ReactNode; label: string } {
+  switch (request.toolName) {
+    case 'Bash':
+      return { icon: <Terminal size={17} strokeWidth={2.1} aria-hidden="true" />, label: `${name} wants to run a command` }
+    case 'Edit':
+    case 'MultiEdit':
+      return { icon: <FileDiff size={17} strokeWidth={2.1} aria-hidden="true" />, label: `${name} wants to edit a file` }
+    case 'Write':
+      return { icon: <FilePlus size={17} strokeWidth={2.1} aria-hidden="true" />, label: `${name} wants to write a file` }
+    case 'WebFetch':
+      return { icon: <Globe size={17} strokeWidth={2.1} aria-hidden="true" />, label: `${name} wants to fetch a page` }
+    case 'ExitPlanMode':
+      return { icon: <ClipboardList size={17} strokeWidth={2.1} aria-hidden="true" />, label: `${name} wants to start this plan` }
+    default:
+      return { icon: <ShieldAlert size={17} strokeWidth={2.1} aria-hidden="true" />, label: `${name} needs your OK` }
+  }
+}
+
+function requestKindLabel(request: PermissionRequest): string {
+  switch (request.toolName) {
+    case 'Bash':
+      return 'Run command'
+    case 'Edit':
+    case 'MultiEdit':
+      return 'Edit file'
+    case 'Write':
+      return 'Write file'
+    case 'WebFetch':
+      return 'Fetch page'
+    case 'ExitPlanMode':
+      return 'Approve plan'
+    case 'AskUserQuestion': {
+      const count = questionsOf(request).length
+      return count === 1 ? '1 question' : `${count} questions`
+    }
+    default:
+      return request.toolName
+  }
+}
+
+function waitingCardTitle(request: PermissionRequest): string {
+  const title = request.sessionTitle?.trim()
+  if (title) return title
+  const input = request.toolInput ?? {}
+  switch (request.toolName) {
+    case 'Bash':
+      return text(input.description) || 'Run a command'
+    case 'Edit':
+    case 'MultiEdit': {
+      const path = text(input.file_path)
+      const name = path.split('/').pop() || path
+      return name ? `Edit ${name}` : 'Edit file'
+    }
+    case 'Write': {
+      const path = text(input.file_path)
+      const name = path.split('/').pop() || path
+      return name ? `Write ${name}` : 'Write file'
+    }
+    case 'WebFetch':
+      return 'Fetch a web page'
+    case 'ExitPlanMode':
+      return 'Approve plan'
+    case 'AskUserQuestion': {
+      const questions = questionsOf(request)
+      if (questions.length === 1) {
+        return questions[0].header || 'Question'
+      }
+      return questions.length > 0 ? `${questions.length} questions` : 'Questions'
+    }
+    default:
+      return request.toolName
+  }
+}
+
+export default function PermissionCard({
+  request,
+  showSession,
+  variant = 'chat',
+}: {
+  request: PermissionRequest
+  showSession?: boolean
+  variant?: 'chat' | 'waiting'
+}) {
   const isQuestion = request.toolName === 'AskUserQuestion'
   const run = useAttention().data?.runs[`${request.project}/${request.session}`]
-  const name = useAgentName()(run?.agent || claudeAgentId)
+  const agentId = request.agent || run?.agent || claudeAgentId
+  const name = useAgentName()(agentId)
+  const heading = permissionHeading(request, name)
+  const { state: replyState, send: sendReply } = useReply(request)
+  const sessionHref = `/p/${encodeURIComponent(request.project)}/s/${encodeURIComponent(request.session)}`
+
+  if (variant === 'waiting') {
+    const questions = isQuestion ? questionsOf(request) : []
+    const singleQuickQuestion =
+      isQuestion &&
+      questions.length === 1 &&
+      !questions[0].multiSelect &&
+      questions[0].options.length >= 2 &&
+      questions[0].options.length <= 4
+        ? questions[0]
+        : undefined
+    const sending = replyState.kind === 'sending'
+
+    return (
+      <article className="waiting-card">
+        <Link className="waiting-card-header" href={sessionHref}>
+          <AgentBadge agent={agentId} size={30} />
+          <div className="waiting-card-head-main">
+            <div className="waiting-card-title truncate">{waitingCardTitle(request)}</div>
+            <div className="waiting-card-meta truncate">
+              {request.projectName} · {formatAgo(request.createdAt)} · {requestKindLabel(request)}
+            </div>
+          </div>
+        </Link>
+
+        {singleQuickQuestion ? (
+          <div className="waiting-quick-question">
+            <p className="waiting-quick-question-text">{singleQuickQuestion.question}</p>
+            {replyState.kind === 'failed' && <p className="form-error">{replyState.message}</p>}
+            <div
+              className={`waiting-quick-options${singleQuickQuestion.options.length === 3 ? ' is-stacked' : ''}`}
+            >
+              {singleQuickQuestion.options.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  className="btn btn-secondary waiting-quick-option"
+                  disabled={sending}
+                  onClick={() =>
+                    void sendReply({
+                      choice: 'allow',
+                      answers: { [singleQuickQuestion.question]: option.label },
+                    })
+                  }
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : isQuestion ? (
+          <QuestionFlow
+            request={request}
+            agentId={agentId}
+            agentName={name}
+            sendState={replyState}
+            onSend={sendReply}
+            variant="waiting"
+          />
+        ) : (
+          <ToolChoices
+            request={request}
+            name={name}
+            canExplain={agentId === claudeAgentId}
+            sendState={replyState}
+            onSend={sendReply}
+            variant="waiting"
+          />
+        )}
+      </article>
+    )
+  }
+
   return (
     <section className="permission-card">
-      <div className="permission-heading">
-        <span className="permission-dot" />
-        <strong>{isQuestion ? `${name} asks you · ${request.projectName}` : `${name} needs your OK`}</strong>
-        <span className="hint">{formatAgo(request.createdAt)}</span>
-      </div>
-      {isQuestion ? <QuestionForm request={request} /> : <ToolChoices request={request} name={name} canExplain={!run?.agent} />}
+      {!isQuestion && (
+        <div className="permission-heading">
+          <span className="permission-heading-icon">{heading.icon}</span>
+          <strong className="permission-heading-title">{heading.label}</strong>
+          {showSession && <span className="permission-age">{formatAgo(request.createdAt)}</span>}
+        </div>
+      )}
+      {isQuestion ? (
+        <QuestionFlow
+          request={request}
+          agentId={agentId}
+          agentName={name}
+          sendState={replyState}
+          onSend={sendReply}
+        />
+      ) : (
+        <ToolChoices
+          request={request}
+          name={name}
+          canExplain={agentId === claudeAgentId}
+          sendState={replyState}
+          onSend={sendReply}
+        />
+      )}
       {showSession && (
-        <Link className="link-button permission-session" href={`/p/${encodeURIComponent(request.project)}/s/${encodeURIComponent(request.session)}`}>
-          Open session
+        <Link className="link-button permission-session" href={sessionHref}>
+          {request.projectName} · Open chat
         </Link>
       )}
     </section>
@@ -122,18 +303,37 @@ type ToolStep =
   | { kind: 'reading_plan'; planChanges: string }
   | { kind: 'explaining'; message: string }
 
-// ToolChoices offers what Claude Code's own dialog offers: yes, yes and don't ask again, no, or no with a reason.
-function ToolChoices({ request, name, canExplain }: { request: PermissionRequest; name: string; canExplain: boolean }) {
+function ToolChoices({
+  request,
+  name,
+  canExplain,
+  sendState: state,
+  onSend: send,
+  variant = 'chat',
+}: {
+  request: PermissionRequest
+  name: string
+  canExplain: boolean
+  sendState: SendState
+  onSend: (reply: PermissionReply) => Promise<void>
+  variant?: 'chat' | 'waiting'
+}) {
   const detail = describe(request)
-  const { state, send } = useReply(request)
   const [step, setStep] = useState<ToolStep>({ kind: 'choosing', planChanges: '' })
   const sending = state.kind === 'sending'
   const suggestions = request.suggestions ?? []
   const planChanges = step.kind === 'explaining' ? '' : step.planChanges
 
+  const showSummary =
+    variant === 'waiting'
+      ? request.toolName !== 'Bash' && request.toolName !== 'ExitPlanMode'
+      : request.toolName === 'Bash'
+        ? Boolean(text(request.toolInput?.description))
+        : request.toolName !== 'ExitPlanMode'
+
   return (
     <>
-      <p className="permission-summary">{detail.summary}</p>
+      {showSummary && <p className="permission-summary">{detail.summary}</p>}
       {detail.hunks && detail.hunks.length > 0 ? (
         <div className="permission-diff">
           <Diff hunks={detail.hunks} />
@@ -171,227 +371,59 @@ function ToolChoices({ request, name, canExplain }: { request: PermissionRequest
             value={step.message}
             onChange={(event) => setStep({ kind: 'explaining', message: event.target.value })}
           />
-          <div className="permission-actions">
-            <button type="submit" className="primary-button" disabled={sending || step.message.trim() === ''}>
-              Send to {name}
-            </button>
+          <div className="permission-decision-row">
             <button
               type="button"
-              className="secondary-button"
+              className="btn permission-deny-btn"
               disabled={sending}
               onClick={() => setStep({ kind: 'choosing', planChanges: '' })}
             >
               Back
             </button>
+            <button type="submit" className="btn btn-primary permission-allow-btn" disabled={sending || step.message.trim() === ''}>
+              Send to {name}
+            </button>
           </div>
         </form>
       ) : (
-        <div className="answer-list">
-          <AnswerButton number={1} disabled={sending} onClick={() => send({ choice: 'allow' })}>
-            Yes
-          </AnswerButton>
-          {suggestions.map((suggestion, index) => (
-            <AnswerButton key={index} number={index + 2} disabled={sending} onClick={() => send({ choice: 'allow_always', suggestion: index })}>
-              {suggestion.label}
-            </AnswerButton>
-          ))}
-          <AnswerButton number={suggestions.length + 2} disabled={sending} onClick={() => send({ choice: 'deny' })}>
-            No
-          </AnswerButton>
-          {/* Other agents take a yes or a no, with no room for a reason. */}
-          {canExplain && (
-            <AnswerButton number={suggestions.length + 3} disabled={sending} onClick={() => setStep({ kind: 'explaining', message: '' })}>
-              No, and tell {name} what to do instead
-            </AnswerButton>
+        <>
+          <div className={`permission-decision-row${variant === 'waiting' ? ' is-weighted' : ''}`}>
+            <button type="button" className="btn permission-deny-btn" disabled={sending} onClick={() => send({ choice: 'deny' })}>
+              Deny
+            </button>
+            <button type="button" className="btn btn-primary permission-allow-btn" disabled={sending} onClick={() => send({ choice: 'allow' })}>
+              <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+              <span>Allow</span>
+            </button>
+          </div>
+          {(suggestions.length > 0 || canExplain) && (
+            <div className="permission-secondary-actions">
+              {suggestions.map((suggestion, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className="permission-always-btn"
+                  disabled={sending}
+                  title={suggestion.label}
+                  onClick={() => send({ choice: 'allow_always', suggestion: index })}
+                >
+                  {suggestions.length === 1 ? `Always allow in ${request.projectName}` : suggestion.label}
+                </button>
+              ))}
+              {canExplain && (
+                <button
+                  type="button"
+                  className="permission-always-btn"
+                  disabled={sending}
+                  onClick={() => setStep({ kind: 'explaining', message: '' })}
+                >
+                  Deny and tell {name} what to do instead
+                </button>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </>
-  )
-}
-
-function AnswerButton({ number, disabled, selected, onClick, children, description }: {
-  number?: number
-  disabled?: boolean
-  selected?: boolean
-  onClick: () => void
-  children: ReactNode
-  description?: string
-}) {
-  return (
-    <button type="button" className="answer-option" aria-pressed={selected} disabled={disabled} onClick={onClick}>
-      {number !== undefined && <span className="answer-number">{number}.</span>}
-      <span className="answer-text">
-        {children}
-        {description && <span className="answer-description">{description}</span>}
-      </span>
-    </button>
-  )
-}
-
-type Question = {
-  question: string
-  header?: string
-  options: { label: string; description?: string }[]
-  multiSelect?: boolean
-}
-
-function questionsOf(request: PermissionRequest): Question[] {
-  const questions = request.toolInput?.questions
-  return Array.isArray(questions) ? (questions as Question[]).filter((question) => typeof question?.question === 'string') : []
-}
-
-// other is null until "Other" is picked, then holds the typed answer.
-type Selection = { labels: string[]; other: string | null }
-
-const emptySelection: Selection = { labels: [], other: null }
-
-// answerText is what Claude Code expects: the chosen labels, comma-joined when several, in the order offered.
-function answerText(question: Question, selection: Selection): string {
-  const labels = question.options.map((option) => option.label).filter((label) => selection.labels.includes(label))
-  const other = selection.other?.trim()
-  return [...labels, ...(other ? [other] : [])].join(', ')
-}
-
-// QuestionForm works like Claude Code's own question dialog: one question at a time with tabs to move
-// between them, and a last Submit tab that shows every answer before sending.
-function QuestionForm({ request }: { request: PermissionRequest }) {
-  const questions = questionsOf(request)
-  const { state, send } = useReply(request)
-  const [selections, setSelections] = useState<Record<string, Selection>>({})
-  // step is a question's index, or questions.length for the Submit tab.
-  const [step, setStep] = useState(0)
-  const sending = state.kind === 'sending'
-  const submitStep = questions.length
-
-  const selectionOf = (question: Question) => selections[question.question] ?? emptySelection
-  const update = (question: Question, selection: Selection) =>
-    setSelections((current) => ({ ...current, [question.question]: selection }))
-  const answerOf = (question: Question) => answerText(question, selectionOf(question))
-
-  const pick = (question: Question, label: string) => {
-    const current = selectionOf(question)
-    if (!question.multiSelect) {
-      update(question, { labels: [label], other: null })
-      setStep(step + 1)
-      return
-    }
-    const labels = current.labels.includes(label) ? current.labels.filter((chosen) => chosen !== label) : [...current.labels, label]
-    update(question, { ...current, labels })
-  }
-
-  const pickOther = (question: Question) => {
-    const current = selectionOf(question)
-    if (!question.multiSelect) {
-      update(question, { labels: [], other: current.other ?? '' })
-      return
-    }
-    update(question, { ...current, other: current.other === null ? '' : null })
-  }
-
-  const answers = Object.fromEntries(questions.map((question) => [question.question, answerOf(question)]))
-  const firstUnanswered = questions.findIndex((question) => answerOf(question) === '')
-  const skip = () => send({ choice: 'deny', message: 'I would rather not answer this now.' })
-
-  if (questions.length === 0) {
-    return <p className="form-error">This question could not be read. Answer it at the computer.</p>
-  }
-
-  const question = questions[step]
-  return (
-    <div className="question-form">
-      <nav className="question-tabs" aria-label="Questions">
-        {questions.map((each, index) => (
-          <button
-            key={each.question}
-            type="button"
-            className="question-tab"
-            aria-current={index === step ? 'step' : undefined}
-            onClick={() => setStep(index)}
-          >
-            <span aria-hidden="true">{answerOf(each) === '' ? '○' : '✓'}</span> {each.header || `Question ${index + 1}`}
-          </button>
-        ))}
-        <button type="button" className="question-tab" aria-current={step === submitStep ? 'step' : undefined} onClick={() => setStep(submitStep)}>
-          Submit
-        </button>
-      </nav>
-
-      {question ? (
-        <fieldset key={question.question} className="question">
-          <legend>
-            <span className="question-text">{question.question}</span>
-            {question.multiSelect && <span className="hint">Choose any</span>}
-          </legend>
-          <div className="answer-list">
-            {question.options.map((option, index) => (
-              <AnswerButton
-                key={option.label}
-                number={index + 1}
-                selected={selectionOf(question).labels.includes(option.label)}
-                disabled={sending}
-                description={option.description}
-                onClick={() => pick(question, option.label)}
-              >
-                {option.label}
-              </AnswerButton>
-            ))}
-            <AnswerButton number={question.options.length + 1} selected={selectionOf(question).other !== null} disabled={sending} onClick={() => pickOther(question)}>
-              Other: type your own answer
-            </AnswerButton>
-            {selectionOf(question).other !== null && (
-              <input
-                className="answer-other"
-                autoFocus
-                enterKeyHint="next"
-                placeholder="Type your answer"
-                value={selectionOf(question).other ?? ''}
-                onChange={(event) => update(question, { ...selectionOf(question), other: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    setStep(step + 1)
-                  }
-                }}
-              />
-            )}
-          </div>
-        </fieldset>
-      ) : (
-        <div className="question-review">
-          {questions.map((each, index) => (
-            <button key={each.question} type="button" className="review-row" onClick={() => setStep(index)}>
-              <span className="review-question">{each.question}</span>
-              {answerOf(each) === '' ? <span className="review-missing">Not answered yet, tap to answer</span> : <span className="review-answer">{answerOf(each)}</span>}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {state.kind === 'failed' && <p className="form-error">{state.message}</p>}
-      <div className="permission-actions">
-        {step > 0 && (
-          <button type="button" className="secondary-button" disabled={sending} onClick={() => setStep(step - 1)}>
-            Back
-          </button>
-        )}
-        {step < submitStep ? (
-          <button type="button" className="primary-button" disabled={sending} onClick={() => setStep(step + 1)}>
-            Next
-          </button>
-        ) : firstUnanswered === -1 ? (
-          <button type="button" className="primary-button" disabled={sending} onClick={() => send({ choice: 'allow', answers })}>
-            {sending ? 'Sending…' : questions.length > 1 ? 'Send answers' : 'Send answer'}
-          </button>
-        ) : (
-          <button type="button" className="primary-button" onClick={() => setStep(firstUnanswered)}>
-            Answer “{questions[firstUnanswered].header || `Question ${firstUnanswered + 1}`}” first
-          </button>
-        )}
-        <button type="button" className="link-button question-skip" disabled={sending} onClick={skip}>
-          Skip
-        </button>
-      </div>
-    </div>
   )
 }

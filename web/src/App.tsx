@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Route, Switch, useLocation } from 'wouter'
 import { useApi } from './api'
+import { AgentFilterProvider } from './agentFilter'
 import AgentsProvider from './chat/AgentsProvider'
+import OfflineBanner from './components/OfflineBanner'
 import Shell from './components/Shell'
 import { ChatSkeleton } from './components/Skeleton'
 import Changes from './pages/Changes'
@@ -16,6 +18,11 @@ import Settings from './pages/Settings'
 import Setup from './pages/Setup'
 import Usage from './pages/Usage'
 import Waiting from './pages/Waiting'
+import You from './pages/You'
+import Addons from './settings/Addons'
+import Notifications from './settings/Notifications'
+import Security from './settings/Security'
+import VoiceInput from './settings/VoiceInput'
 import { refreshPushSubscription } from './push'
 import { useTheme } from './theme'
 
@@ -48,7 +55,14 @@ export default function App() {
   if (!status.data) {
     return (
       <main className="placeholder">
-        {status.error && <p className="health health-down">Server not reachable</p>}
+        {status.error && (
+          <div className="placeholder-offline">
+            <OfflineBanner />
+            <button type="button" className="btn btn-secondary" onClick={status.reload}>
+              Retry
+            </button>
+          </div>
+        )}
       </main>
     )
   }
@@ -67,36 +81,44 @@ export default function App() {
 
   return (
     <AgentsProvider>
-      <Shell>
-        <Switch>
-          <Route path="/">{() => <Projects local={local} />}</Route>
-          <Route path="/waiting">{() => <Waiting />}</Route>
-          <Route path="/search">{() => <Search />}</Route>
-          <Route path="/usage">{() => <Usage />}</Route>
-          <Route path="/p/:project">{(params) => <Sessions projectId={params.project} />}</Route>
-          <Route path="/p/:project/search">{(params) => <Search projectId={params.project} />}</Route>
-          <Route path="/p/:project/changes">{(params) => <Changes projectId={params.project} />}</Route>
-          <Route path="/p/:project/new">
-            {(params) => (
-              <Suspense fallback={<main className="page"><ChatSkeleton /></main>}>
-                <NewChat projectId={params.project} />
-              </Suspense>
-            )}
-          </Route>
-          <Route path="/p/:project/s/:session">
-            {(params) => (
-              <Suspense fallback={<main className="page"><ChatSkeleton /></main>}>
-                <Chat projectId={params.project} sessionId={params.session} />
-              </Suspense>
-            )}
-          </Route>
-          <Route path="/settings">{() => <Settings local={local} onSignedOut={status.reload} theme={theme} />}</Route>
-          <Route path="/history">{() => <History />}</Route>
-          <Route path="/diagnostics">{() => <Diagnostics />}</Route>
-          <Route path="/connect">{() => <Connect />}</Route>
-          <Route>{() => <Projects local={local} />}</Route>
-        </Switch>
-      </Shell>
+      <AgentFilterProvider>
+        <Shell>
+          <Switch>
+            <Route path="/">{() => <Projects local={local} />}</Route>
+            <Route path="/waiting">{() => <Waiting />}</Route>
+            <Route path="/you">{() => <You />}</Route>
+            <Route path="/search">{() => <Search />}</Route>
+            <Route path="/usage">{() => <Usage />}</Route>
+            <Route path="/changes">{() => <Changes />}</Route>
+            <Route path="/p/:project">{(params) => <Sessions projectId={params.project} />}</Route>
+            <Route path="/p/:project/search">{(params) => <Search projectId={params.project} />}</Route>
+            <Route path="/p/:project/changes">{(params) => <Changes projectId={params.project} />}</Route>
+            <Route path="/p/:project/new">
+              {(params) => (
+                <Suspense fallback={<main className="page"><ChatSkeleton /></main>}>
+                  <NewChat projectId={params.project} />
+                </Suspense>
+              )}
+            </Route>
+            <Route path="/p/:project/s/:session">
+              {(params) => (
+                <Suspense fallback={<main className="page"><ChatSkeleton /></main>}>
+                  <Chat projectId={params.project} sessionId={params.session} />
+                </Suspense>
+              )}
+            </Route>
+            <Route path="/settings">{() => <Settings onSignedOut={status.reload} theme={theme} />}</Route>
+            <Route path="/settings/notifications">{() => <Notifications local={local} />}</Route>
+            <Route path="/settings/voice">{() => <VoiceInput />}</Route>
+            <Route path="/settings/agents">{() => <Addons local={local} />}</Route>
+            <Route path="/settings/security">{() => <Security local={local} onSignedOut={status.reload} />}</Route>
+            <Route path="/history">{() => <History />}</Route>
+            <Route path="/diagnostics">{() => <Diagnostics />}</Route>
+            <Route path="/connect">{() => <Connect />}</Route>
+            <Route>{() => <Projects local={local} />}</Route>
+          </Switch>
+        </Shell>
+      </AgentFilterProvider>
     </AgentsProvider>
   )
 }

@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Check, ChevronLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiPost, errorMessage, useApi } from '../api'
+import IconLink from '../components/IconLink'
 import {
   browserSpeechSupported,
   cacheWhistleFiles,
@@ -13,6 +14,8 @@ import {
   type SpeechStatus,
   type VoiceEngineChoice,
 } from '../voice'
+import '../pages/settings.css'
+import { SwitchRow } from './Switch'
 import './voiceInput.css'
 
 export default function VoiceInput() {
@@ -20,7 +23,6 @@ export default function VoiceInput() {
   const [storedChoice, setStoredChoice] = useState<VoiceEngineChoice | null>(getStoredVoiceEngine)
   const [installing, setInstalling] = useState(false)
   const [installError, setInstallError] = useState<string>()
-  const [pickerOpen, setPickerOpen] = useState(false)
 
   const installed = speech.data?.installed ?? false
   const activeEngine = resolveVoiceEngine(speech.data)
@@ -79,90 +81,96 @@ export default function VoiceInput() {
         : 'Whistle · ready on this device'
 
   return (
-    <section className="settings-card">
-      <button
-        type="button"
-        className="settings-row settings-row-button"
-        aria-expanded={pickerOpen}
-        onClick={() => setPickerOpen((open) => !open)}
-      >
-        <div className="settings-row-main">
-          <div className="settings-row-title">Voice dictation</div>
-          <div className="settings-row-sub">
-            {selectedEngine === 'whistle' ? 'Whistle (on this device)' : 'Browser speech'}
-          </div>
-        </div>
-        {pickerOpen ? (
-          <ChevronDown size={18} strokeWidth={1.8} className="settings-row-chevron" aria-hidden="true" />
-        ) : (
-          <ChevronRight size={18} strokeWidth={1.8} className="settings-row-chevron" aria-hidden="true" />
-        )}
-      </button>
+    <main className="page settings-page">
+      <header className="page-header">
+        <IconLink href="/settings" label="Settings">
+          <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
+        </IconLink>
+        <h1>Voice</h1>
+      </header>
 
-      {pickerOpen && (
-        <div className="voice-picker-panel" role="radiogroup" aria-label="Voice input engine">
-          <label
-            className={`voice-option${selectedEngine === 'browser' ? ' voice-option-selected' : ''}${
-              !browserSpeechSupported ? ' voice-option-disabled' : ''
-            }`}
-          >
-            <input
-              type="radio"
-              name="voice-engine"
-              value="browser"
-              checked={selectedEngine === 'browser'}
-              disabled={!browserSpeechSupported}
-              onChange={() => selectEngine('browser')}
-            />
-            <span className="voice-option-detail">
-              <span className="voice-option-name">Browser speech</span>
-              {!browserSpeechSupported && <span className="voice-option-note">Not supported in this browser</span>}
-            </span>
-          </label>
-          <label
-            className={`voice-option${selectedEngine === 'whistle' ? ' voice-option-selected' : ''}${
-              !whistleSelectable ? ' voice-option-disabled' : ''
-            }`}
-          >
-            <input
-              type="radio"
-              name="voice-engine"
-              value="whistle"
-              checked={selectedEngine === 'whistle'}
-              disabled={!whistleSelectable}
-              onChange={() => selectEngine('whistle')}
-            />
-            <span className="voice-option-detail">
-              <span className="voice-option-name">Whistle (on this device)</span>
-              <span className="voice-option-note">
-                English, German, French, Spanish, Italian, Dutch, Polish
-              </span>
-            </span>
-          </label>
-        </div>
-      )}
-
-      <div className="settings-row">
-        <div className="settings-row-main">
-          <div className="settings-row-title">On-device model</div>
-          <div className="settings-row-sub">{whistleSubtitle}</div>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={selectedEngine === 'whistle' && whistleSelectable}
-          aria-label="Use on-device Whistle model"
-          className={`settings-switch${selectedEngine === 'whistle' && whistleSelectable ? ' is-on' : ''}`}
-          disabled={installing || (installed && !whistleSelectable)}
-          onClick={onWhistleToggle}
+      <div className="settings-section-label">Dictation engine</div>
+      <section className="ui-group" role="radiogroup" aria-label="Voice input engine">
+        <label
+          className={`ui-row ui-row-flush voice-row${!browserSpeechSupported ? ' ui-row-dim' : ''}`}
         >
-          <span className="settings-switch-thumb" />
-        </button>
-      </div>
+          <input
+            className="sr-only"
+            type="radio"
+            name="voice-engine"
+            value="browser"
+            checked={selectedEngine === 'browser'}
+            disabled={!browserSpeechSupported}
+            onChange={() => selectEngine('browser')}
+          />
+          <div className="ui-row-main">
+            <div className="ui-row-title">Browser speech</div>
+            <div className="ui-row-sub settings-wrap-sub">
+              {browserSpeechSupported
+                ? 'Built-in browser recognition'
+                : 'Not supported in this browser'}
+            </div>
+          </div>
+          <span
+            className={`voice-radio${selectedEngine === 'browser' ? ' is-selected' : ''}`}
+            aria-hidden="true"
+          >
+            {selectedEngine === 'browser' && <Check size={14} strokeWidth={2.6} />}
+          </span>
+        </label>
 
-      {(installError || speech.error) && (
-        <p className="form-error settings-row-message">{installError ?? speech.error?.message}</p>
-      )}
-    </section>
+        <label
+          className={`ui-row ui-row-flush voice-row${!whistleSelectable ? ' ui-row-dim' : ''}`}
+        >
+          <input
+            className="sr-only"
+            type="radio"
+            name="voice-engine"
+            value="whistle"
+            checked={selectedEngine === 'whistle'}
+            disabled={!whistleSelectable}
+            onChange={() => selectEngine('whistle')}
+          />
+          <div className="ui-row-main">
+            <div className="ui-row-title">Whistle (on this device)</div>
+            <div className="ui-row-sub settings-wrap-sub">
+              English, German, French, Spanish, Italian, Dutch, Polish
+            </div>
+          </div>
+          <span
+            className={`voice-radio${selectedEngine === 'whistle' ? ' is-selected' : ''}`}
+            aria-hidden="true"
+          >
+            {selectedEngine === 'whistle' && <Check size={14} strokeWidth={2.6} />}
+          </span>
+        </label>
+      </section>
+
+      <div className="settings-section-label">On-device model</div>
+      <section className="ui-group">
+        <SwitchRow
+          title="On-device model"
+          subtitle={whistleSubtitle}
+          checked={selectedEngine === 'whistle' && whistleSelectable}
+          disabled={installing || (installed && !whistleSelectable)}
+          onChange={onWhistleToggle}
+        />
+        {!installed && whistleSupported && (
+          <div className="settings-group-footer">
+            <button
+              type="button"
+              className="btn btn-primary btn-block"
+              disabled={installing}
+              onClick={() => void downloadWhistle()}
+            >
+              {installing ? 'Downloading Whistle…' : 'Install Whistle model (18 MB)'}
+            </button>
+          </div>
+        )}
+        {(installError || speech.error) && (
+          <p className="form-error settings-row-message">{installError ?? speech.error?.message}</p>
+        )}
+      </section>
+    </main>
   )
 }

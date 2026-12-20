@@ -1,14 +1,18 @@
-import { ChevronDown, ChevronRight, GitCommitHorizontal, Loader2 } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronLeft, GitBranch, Loader2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useApi } from '../api'
-import { formatAgo } from '../format'
 import type { GitCommit, GitLogResponse, GitRef } from '../types'
 import CommitDetailSheet from './CommitDetailSheet'
+import { shortAgo } from './gitHelpers'
 
 type Props = {
   projectId: string
   repoName: string
+  branch: string
   reloadTick: number
+  onClose: () => void
+  onOpenBranches: () => void
 }
 
 type OutgoingEdge = {
@@ -27,9 +31,9 @@ type GraphRow = {
   outgoingEdges: OutgoingEdge[]
 }
 
-const MAX_GRAPH_WIDTH = 132
+const MAX_GRAPH_WIDTH = 112
 const LANE_WIDTH = 14
-const PADDING_X = 9
+const PADDING_X = 12
 const NODE_Y = 22
 const CURVE_END_Y = 48
 
@@ -122,19 +126,25 @@ function computeGraphRows(commits: GitCommit[]): { rows: GraphRow[]; laneCount: 
 function refChipClass(kind: GitRef['kind']): string {
   switch (kind) {
     case 'head':
-      return 'changes-ref-chip is-head'
+      return 'changes-ref-token is-head'
     case 'branch':
-      return 'changes-ref-chip is-branch'
+      return 'changes-ref-token is-branch'
     case 'remote':
-      return 'changes-ref-chip is-remote'
+      return 'changes-ref-token is-remote'
     case 'tag':
-      return 'changes-ref-chip is-tag'
+      return 'changes-ref-token is-tag'
   }
 }
 
-export default function CommitGraph({ projectId, repoName, reloadTick }: Props) {
+export default function CommitGraph({
+  projectId,
+  repoName,
+  branch,
+  reloadTick,
+  onClose,
+  onOpenBranches,
+}: Props) {
   const encodedProject = encodeURIComponent(projectId)
-  const [expanded, setExpanded] = useState(false)
   const [skip, setSkip] = useState(0)
   const [earlierCommits, setEarlierCommits] = useState<GitCommit[]>([])
   const [prevTick, setPrevTick] = useState(reloadTick)
@@ -146,10 +156,17 @@ export default function CommitGraph({ projectId, repoName, reloadTick }: Props) 
     setEarlierCommits([])
   }
 
-  const logUrl = expanded
-    ? `/api/projects/${encodedProject}/git/log?repo=${encodeURIComponent(repoName)}&limit=50&skip=${skip}&_r=${reloadTick}`
-    : null
-  const log = useApi<GitLogResponse>(logUrl)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !selectedCommitHash) onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose, selectedCommitHash])
+
+  const log = useApi<GitLogResponse>(
+    `/api/projects/${encodedProject}/git/log?repo=${encodeURIComponent(repoName)}&limit=50&skip=${skip}&_r=${reloadTick}`,
+  )
 
   const commits = [...earlierCommits, ...(log.data?.commits ?? [])]
   const hasMore = log.data?.hasMore ?? false
@@ -163,196 +180,196 @@ export default function CommitGraph({ projectId, repoName, reloadTick }: Props) 
     MAX_GRAPH_WIDTH,
     PADDING_X * 2 + Math.max(0, laneCount - 1) * laneSpacing,
   )
-  const strokeWidth = laneCount > 14 ? 1.5 : 2
-  const headRingRadius = laneCount > 14 ? 5.5 : 6.5
-  const countLabel = commits.length > 0 ? `${commits.length}${hasMore ? '+' : ''}` : null
+  const strokeWidth = laneCount > 12 ? 1.5 : 2
+  const countLabel =
+    commits.length > 0
+      ? `${commits.length}${hasMore ? '+' : ''} ${commits.length === 1 && !hasMore ? 'commit' : 'commits'}`
+      : 'History'
 
-  return (
-    <div className="changes-graph">
-      <button
-        type="button"
-        className="changes-graph-toggle"
-        aria-expanded={expanded}
-        aria-label={`Toggle commit history${countLabel ? ` (${countLabel})` : ''}`}
-        onClick={() => setExpanded((value) => !value)}
-      >
-        <span className="changes-graph-title">
-          <GitCommitHorizontal size={16} strokeWidth={1.8} aria-hidden="true" />
-          <span>History</span>
-          {countLabel && <span className="changes-section-count">{countLabel}</span>}
-        </span>
-        <span className="changes-chevron" aria-hidden="true">
-          {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-        </span>
-      </button>
+  return createPortal(
+    <div className="changes-fullscreen" role="dialog" aria-modal="true" aria-label="History">
+      <header className="changes-fullscreen-header">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label="Close history"
+        >
+          <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
+        </button>
+        <div className="changes-fullscreen-head-main">
+          <h2 className="changes-fullscreen-title">History</h2>
+          <div className="changes-fullscreen-sub truncate">
+            {branch || 'HEAD'} · {countLabel}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onOpenBranches}
+          aria-label="Branches"
+          title="Branches"
+        >
+          <GitBranch size={20} strokeWidth={1.85} aria-hidden="true" />
+        </button>
+      </header>
 
-      {expanded && (
-        <div className="changes-graph-body">
-          {log.error && <p className="form-error">{log.error.message}</p>}
-          {log.loading && commits.length === 0 && <p className="hint changes-sheet-note">Loading commit history…</p>}
-          {!log.loading && !log.error && commits.length === 0 && (
-            <p className="hint changes-sheet-note">No commits yet.</p>
-          )}
+      <div className="changes-fullscreen-body changes-graph-scroll">
+        {log.error && <p className="form-error changes-state-pad">{log.error.message}</p>}
+        {log.loading && commits.length === 0 && (
+          <p className="hint changes-state-pad">Loading commit history…</p>
+        )}
+        {!log.loading && !log.error && commits.length === 0 && (
+          <p className="hint changes-state-pad">No commits yet.</p>
+        )}
 
-          {rows.length > 0 && (
-            <ul className="changes-graph-list">
-              {rows.map((row) => {
-                const { commit } = row
-                const nodeX = laneX(row.lane, laneSpacing)
-                const nodeColor = laneColor(row.lane)
-                const dotRadius = laneCount > 8 ? (row.isHead ? 4 : 4.5) : row.isHead ? 5 : 5.5
-                return (
-                  <li key={commit.hash} className="changes-graph-item">
-                    <button
-                      type="button"
-                      className="changes-graph-row"
-                      onClick={() => setSelectedCommitHash(commit.hash)}
-                      aria-label={`View commit ${commit.shortHash}: ${commit.subject}`}
-                    >
-                      <svg
-                        className="changes-graph-svg"
-                        width={svgWidth}
-                        aria-hidden="true"
-                      >
-                        {row.passThroughLanes.map((col) => (
-                          <line
-                            key={`pass-${col}`}
-                            x1={laneX(col, laneSpacing)}
-                            y1={0}
-                            x2={laneX(col, laneSpacing)}
-                            y2="100%"
+        {rows.length > 0 && (
+          <ul className="changes-graph-list">
+            {rows.map((row) => {
+              const { commit } = row
+              const nodeX = laneX(row.lane, laneSpacing)
+              const nodeColor = laneColor(row.lane)
+              const dotRadius = laneCount > 8 ? 4 : 4.5
+              return (
+                <li key={commit.hash} className="changes-graph-item">
+                  <button
+                    type="button"
+                    className="changes-graph-row"
+                    onClick={() => setSelectedCommitHash(commit.hash)}
+                    aria-label={`View commit ${commit.shortHash}: ${commit.subject}`}
+                  >
+                    <svg className="changes-graph-svg" width={svgWidth} aria-hidden="true">
+                      {row.passThroughLanes.map((col) => (
+                        <line
+                          key={`pass-${col}`}
+                          x1={laneX(col, laneSpacing)}
+                          y1={0}
+                          x2={laneX(col, laneSpacing)}
+                          y2="100%"
+                          stroke={laneColor(col)}
+                          strokeWidth={strokeWidth}
+                        />
+                      ))}
+
+                      {row.hasIncoming && (
+                        <line
+                          x1={nodeX}
+                          y1={0}
+                          x2={nodeX}
+                          y2={NODE_Y}
+                          stroke={nodeColor}
+                          strokeWidth={strokeWidth}
+                        />
+                      )}
+
+                      {row.incomingMergeLanes.map((col) => {
+                        const fromX = laneX(col, laneSpacing)
+                        const midY = NODE_Y / 2
+                        return (
+                          <path
+                            key={`in-${col}`}
+                            d={`M ${fromX} 0 C ${fromX} ${midY}, ${nodeX} ${midY}, ${nodeX} ${NODE_Y}`}
+                            fill="none"
                             stroke={laneColor(col)}
                             strokeWidth={strokeWidth}
                           />
-                        ))}
+                        )
+                      })}
 
-                        {row.hasIncoming && (
-                          <line
-                            x1={nodeX}
-                            y1={0}
-                            x2={nodeX}
-                            y2={NODE_Y}
-                            stroke={nodeColor}
-                            strokeWidth={strokeWidth}
-                          />
-                        )}
-
-                        {row.incomingMergeLanes.map((col) => {
-                          const fromX = laneX(col, laneSpacing)
-                          const midY = NODE_Y / 2
+                      {row.outgoingEdges.map((edge, edgeIndex) => {
+                        const toX = laneX(edge.toLane, laneSpacing)
+                        const color = laneColor(edge.colorLane)
+                        if (edge.straight) {
                           return (
-                            <path
-                              key={`in-${col}`}
-                              d={`M ${fromX} 0 C ${fromX} ${midY}, ${nodeX} ${midY}, ${nodeX} ${NODE_Y}`}
-                              fill="none"
-                              stroke={laneColor(col)}
+                            <line
+                              key={`out-${edgeIndex}`}
+                              x1={nodeX}
+                              y1={NODE_Y}
+                              x2={toX}
+                              y2="100%"
+                              stroke={color}
                               strokeWidth={strokeWidth}
                             />
                           )
-                        })}
+                        }
+                        const midY = (NODE_Y + CURVE_END_Y) / 2
+                        return (
+                          <g key={`out-${edgeIndex}`}>
+                            <path
+                              d={`M ${nodeX} ${NODE_Y} C ${nodeX} ${midY}, ${toX} ${midY}, ${toX} ${CURVE_END_Y}`}
+                              fill="none"
+                              stroke={color}
+                              strokeWidth={strokeWidth}
+                            />
+                            <line
+                              x1={toX}
+                              y1={CURVE_END_Y}
+                              x2={toX}
+                              y2="100%"
+                              stroke={color}
+                              strokeWidth={strokeWidth}
+                            />
+                          </g>
+                        )
+                      })}
 
-                        {row.outgoingEdges.map((edge, edgeIndex) => {
-                          const toX = laneX(edge.toLane, laneSpacing)
-                          const color = laneColor(edge.colorLane)
-                          if (edge.straight) {
-                            return (
-                              <line
-                                key={`out-${edgeIndex}`}
-                                x1={nodeX}
-                                y1={NODE_Y}
-                                x2={toX}
-                                y2="100%"
-                                stroke={color}
-                                strokeWidth={strokeWidth}
-                              />
-                            )
-                          }
-                          const midY = (NODE_Y + CURVE_END_Y) / 2
-                          return (
-                            <g key={`out-${edgeIndex}`}>
-                              <path
-                                d={`M ${nodeX} ${NODE_Y} C ${nodeX} ${midY}, ${toX} ${midY}, ${toX} ${CURVE_END_Y}`}
-                                fill="none"
-                                stroke={color}
-                                strokeWidth={strokeWidth}
-                              />
-                              <line
-                                x1={toX}
-                                y1={CURVE_END_Y}
-                                x2={toX}
-                                y2="100%"
-                                stroke={color}
-                                strokeWidth={strokeWidth}
-                              />
-                            </g>
-                          )
-                        })}
-
-                        {row.isHead && (
-                          <circle
-                            cx={nodeX}
-                            cy={NODE_Y}
-                            r={headRingRadius}
-                            fill="var(--surface)"
-                            stroke={nodeColor}
-                            strokeWidth={strokeWidth}
-                          />
-                        )}
+                      {row.isHead && (
                         <circle
                           cx={nodeX}
                           cy={NODE_Y}
-                          r={dotRadius}
-                          fill={nodeColor}
+                          r={dotRadius + 2}
+                          fill="var(--background)"
+                          stroke={nodeColor}
+                          strokeWidth={1.5}
                         />
-                      </svg>
+                      )}
+                      <circle cx={nodeX} cy={NODE_Y} r={dotRadius} fill={nodeColor} />
+                    </svg>
 
-                      <div className="changes-graph-content">
-                        <div className="changes-graph-headline">
-                          <span className="changes-graph-subject">{commit.subject}</span>
-                          {commit.refs.map((ref) => (
-                            <span key={`${ref.kind}:${ref.name}`} className={refChipClass(ref.kind)}>
-                              {ref.name}
-                            </span>
-                          ))}
-                        </div>
-                        <span className="changes-graph-meta">
-                          <span className="changes-graph-meta-author">{commit.author}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{formatAgo(commit.date)}</span>
-                          <span aria-hidden="true">·</span>
+                    <div className="changes-graph-content">
+                      <div className="changes-graph-subject">{commit.subject}</div>
+                      <div className="changes-graph-meta">
+                        {commit.refs.map((ref) => (
+                          <span key={`${ref.kind}:${ref.name}`} className={refChipClass(ref.kind)}>
+                            {ref.name}
+                          </span>
+                        ))}
+                        <span className="changes-graph-meta-text">
+                          {commit.author} · {shortAgo(commit.date)} ·{' '}
                           <span className="changes-mono">{commit.shortHash}</span>
                         </span>
                       </div>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+                    </div>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
 
-          {hasMore && (
+        {hasMore && (
+          <div className="changes-load-more-wrap">
             <button
               type="button"
-              className="secondary-button changes-load-more"
+              className="btn btn-secondary btn-block"
               disabled={log.loading}
               onClick={() => {
                 setEarlierCommits(commits)
                 setSkip(commits.length)
               }}
-              aria-label="Load more commits"
             >
               {log.loading ? (
                 <>
-                  <Loader2 size={15} className="changes-spin" aria-hidden="true" />
+                  <Loader2 size={16} className="changes-spin" aria-hidden="true" />
                   <span>Loading…</span>
                 </>
               ) : (
-                <span>Load more</span>
+                <span>Load more commits</span>
               )}
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
       {selectedCommitHash && (
         <CommitDetailSheet
@@ -362,6 +379,7 @@ export default function CommitGraph({ projectId, repoName, reloadTick }: Props) 
           onClose={() => setSelectedCommitHash(null)}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }

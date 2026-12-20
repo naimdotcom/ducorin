@@ -1,0 +1,57 @@
+.no-agent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 24px 32px;
+  text-align: center;
+}
+
+.no-agent-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.no-agent-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--foreground);
+}
+
+.no-agent-text {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.no-agent-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.no-agent-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.no-agent-checklist {
+  width: 100%;
+  margin-top: 16px;
+  text-align: left;
+}

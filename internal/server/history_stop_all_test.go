@@ -46,11 +46,11 @@ func TestHistoryAndStopAllEndpoints(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /api/history status = %d", rec.Code)
 	}
-	var entries []store.ApprovalHistoryEntry
+	var entries []historyEntry
 	if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].ToolName != "Bash" {
+	if len(entries) != 1 || entries[0].ToolName != "Bash" || entries[0].Agent != "claude" {
 		t.Fatalf("entries = %+v", entries)
 	}
 

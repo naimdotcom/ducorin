@@ -1,226 +1,94 @@
-.project-muted-icon {
-  display: inline-block;
-  margin-left: 6px;
-  vertical-align: -2px;
-  color: var(--muted);
+.home-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  box-sizing: border-box;
 }
 
-.waiting-banner {
+.home-offline-banner {
+  margin: 4px -16px 0;
+}
+
+.home-needs-banner {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
-  margin: 0 0 14px;
-  padding: 14px;
-  border: 0;
-  border-radius: 16px;
-  background: var(--button);
-  color: var(--button-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.1s ease;
+  margin: 6px 0 6px;
+  padding: 14px 14px 14px 16px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent-line);
 }
 
-.waiting-banner:active {
-  transform: scale(0.99);
-}
-
-.waiting-banner-text {
+.home-needs-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  flex: 1;
-  min-width: 0;
 }
 
-.waiting-banner-title {
-  font-size: 17px;
+.home-needs-title {
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.25;
+  color: var(--foreground);
 }
 
-.waiting-banner-sub {
+.home-needs-sub {
   font-size: 13px;
-  opacity: 0.92;
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.waiting-banner-pill {
-  flex: none;
-  display: flex;
-  align-items: center;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 20px;
-  background: var(--button-text);
-  color: var(--button);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.waiting-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.projects-section-label {
+.home-projects-label {
   margin: 0 -16px;
-  padding: 18px 16px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
-.projects-list {
-  list-style: none;
+.home-projects-list {
   margin: 0 -16px;
-  padding: 0;
 }
 
-.project-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  box-sizing: border-box;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-  color: inherit;
-  text-decoration: none;
-  transition: background-color 0.15s ease;
+.home-projects-offline {
+  opacity: 0.5;
+  margin: 0 -16px;
 }
 
-.project-row:hover {
-  background: var(--hover);
+.home-projects-offline .home-projects-list {
+  margin: 0;
 }
 
-.project-row:active {
-  background: var(--hover);
+.home-offline-footer {
+  margin-top: auto;
+  padding-top: 16px;
 }
 
-.project-dot {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 6px;
+.add-project-button {
+  margin-top: 4px;
 }
 
-.project-dot-needs_you {
-  background: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
-}
-
-.project-dot-working {
-  background: var(--link);
-  animation: status-pulse 1.4s ease-in-out infinite;
-}
-
-.project-dot-idle {
-  width: 10px;
-  height: 10px;
-  margin: 0 1px;
-  border-radius: 5px;
-  border: 2px solid var(--muted);
-  background: transparent;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .project-dot-working {
-    animation: none;
-  }
-}
-
-.project-row-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.project-row-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--strong);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.project-row-meta {
-  font-size: 13px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.project-row-side {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.status-pill {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  box-sizing: border-box;
-  padding: 0 9px;
-  border-radius: 11px;
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.status-pill-needs_you {
-  background: var(--button);
-  color: var(--button-text);
-}
-
-.status-pill-working {
-  border: 1.5px solid var(--link);
-  color: var(--link);
-}
-
-@media (min-width: 900px) {
-  .projects-section-label,
-  .projects-list {
+@media (min-width: 1024px) {
+  .home-offline-banner,
+  .home-projects-label,
+  .home-projects-list,
+  .home-projects-offline {
     margin-left: -28px;
     margin-right: -28px;
   }
 
-  .projects-section-label,
-  .project-row {
+  .home-projects-label {
     padding-left: 28px;
     padding-right: 28px;
   }
-}
 
-.push-prompt {
-  border-radius: 14px;
-  padding: 14px 16px;
-}
+  .home-projects-list .ui-row {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
 
-.push-prompt .primary-button {
-  border-radius: 12px;
-  font-weight: 650;
-}
-
-.add-project-button {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  margin-top: 12px;
+  .home-projects-list > li + li > .ui-row::before {
+    left: 70px;
+  }
 }

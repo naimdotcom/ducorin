@@ -20,13 +20,16 @@ type Mode =
 
 type Props = {
   draft: string
+  initialCreate?: boolean
   onInsert: (body: string) => void
   onClose: () => void
 }
 
-export default function PromptsSheet({ draft, onInsert, onClose }: Props) {
+export default function PromptsSheet({ draft, initialCreate = false, onInsert, onClose }: Props) {
   const prompts = useApi<SavedPrompt[]>('/api/prompts')
-  const [mode, setMode] = useState<Mode>({ kind: 'list' })
+  const [mode, setMode] = useState<Mode>(() =>
+    initialCreate ? { kind: 'form', title: '', body: draft, saving: false } : { kind: 'list' },
+  )
   const [error, setError] = useState<string>()
   const [deletingId, setDeletingId] = useState<number>()
 

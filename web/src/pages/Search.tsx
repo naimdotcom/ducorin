@@ -1,11 +1,10 @@
-import { ChevronLeft, Pin, Search as SearchIcon, SearchX } from 'lucide-react'
+import { Pin, Search as SearchIcon, SearchX, X } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
-import { Link } from 'wouter'
+import { Link, useLocation } from 'wouter'
 import { useApi } from '../api'
+import { useAgentName } from '../chat/useAgent'
 import AgentBadge from '../components/AgentBadge'
-import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
-import IconLink from '../components/IconLink'
 import { ListSkeleton } from '../components/Skeleton'
 import { formatAgo } from '../format'
 import type { Project } from '../types'
@@ -23,44 +22,38 @@ type SearchResult = {
   archived?: boolean
 }
 
+type KindFilter = 'both' | 'chats' | 'messages'
+
 const debounceMs = 250
 
-function highlightSnippet(text: string, query: string) {
-  const trimmed = query.trim()
-  if (!trimmed) return text
-  const lowerText = text.toLowerCase()
-  const lowerQuery = trimmed.toLowerCase()
-  const parts: (string | { match: string; key: number })[] = []
-  let cursor = 0
-  let key = 0
-
-  while (cursor < text.length) {
-    const idx = lowerText.indexOf(lowerQuery, cursor)
-    if (idx === -1) {
-      parts.push(text.slice(cursor))
-      break
-    }
-    if (idx > cursor) parts.push(text.slice(cursor, idx))
-    parts.push({ match: text.slice(idx, idx + trimmed.length), key: key++ })
-    cursor = idx + trimmed.length
-  }
-
-  return parts.map((part, i) =>
-    typeof part === 'string' ? (
-      <Fragment key={i}>{part}</Fragment>
-    ) : (
-      <mark key={`m-${part.key}`} className="search-mark">
-        {part.match}
+function highlightMatches(text: string, query: string) {
+  const terms = query
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  if (terms.length === 0) return text
+  const pattern = new RegExp(`(${terms.join('|')})`, 'gi')
+  const parts = text.split(pattern)
+  return parts.map((part, index) =>
+    index % 2 === 1 ? (
+      <mark key={index} className="search-mark">
+        {part}
       </mark>
+    ) : (
+      <Fragment key={index}>{part}</Fragment>
     ),
   )
 }
 
 export default function Search({ projectId }: { projectId?: string }) {
+  const [, navigate] = useLocation()
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'project'>(projectId ? 'project' : 'all')
+  const [kind, setKind] = useState<KindFilter>('both')
   const projects = useApi<Project[]>(projectId ? '/api/projects' : null)
+  const nameOf = useAgentName()
   const projectName = projects.data?.find((each) => each.id === projectId)?.name
 
   useEffect(() => {
@@ -70,7 +63,6 @@ export default function Search({ projectId }: { projectId?: string }) {
     return () => window.clearTimeout(timer)
   }, [query])
 
-  // An emptied box shows no results, even though the last search is still remembered.
   const search = query.trim() ? debouncedQuery : ''
   const scopedProject = projectId && scope === 'project' ? projectId : undefined
   const searchUrl = search
@@ -80,64 +72,97 @@ export default function Search({ projectId }: { projectId?: string }) {
     : null
   const results = useApi<SearchResult[]>(searchUrl)
 
-  const backHref = projectId ? `/p/${encodeURIComponent(projectId)}` : '/'
-  const backLabel = projectId ? (projectName ?? 'Project') : 'Projects'
+  const cancelHref = projectId ? `/p/${encodeURIComponent(projectId)}` : '/you'
   const placeholder = scopedProject
     ? projectName
-      ? `Search ${projectName}…`
-      : 'Search this project…'
-    : 'Search projects, titles, or messages…'
+      ? `Search ${projectName}`
+      : 'Search this project'
+    : 'Search chats and messages'
   const emptyHint = scopedProject
     ? projectName
       ? `Search chat titles and messages in ${projectName}.`
       : 'Search chat titles and messages in this project.'
     : 'Search across project names, chat titles, and messages.'
 
+  const allResults = results.data ?? []
+  const messageResults = allResults.filter((result) => result.snippet.trim() !== '')
+  const showChats = (kind === 'both' || kind === 'chats') && allResults.length > 0
+  const showMessages = (kind === 'both' || kind === 'messages') && messageResults.length > 0
+
   return (
     <main className="page search-page">
       <header className="search-topbar">
-        <DrawerButton />
-        <IconLink href={backHref} label={backLabel}>
-          <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
-        </IconLink>
-        <div className="search-field">
-          <SearchIcon size={18} strokeWidth={1.8} className="search-field-icon" aria-hidden="true" />
+        <div className="search-input-wrap">
+          <SearchIcon size={17} strokeWidth={1.9} className="search-field-icon" aria-hidden="true" />
           <input
             type="search"
             className="search-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={placeholder}
-            aria-label="Search chats"
+            aria-label="Search chats and messages"
             autoFocus
           />
+          {query && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+            >
+              <X size={15} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          )}
         </div>
+        <button
+          type="button"
+          className="search-cancel-btn"
+          onClick={() => navigate(cancelHref)}
+        >
+          Cancel
+        </button>
       </header>
 
-      {projectId && (
-        <div className="search-scope-wrap">
-          <div className="search-segmented" role="tablist" aria-label="Search scope">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={scope === 'all'}
-              className={`search-segment${scope === 'all' ? ' is-active' : ''}`}
-              onClick={() => setScope('all')}
-            >
-              All projects
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={scope === 'project'}
-              className={`search-segment${scope === 'project' ? ' is-active' : ''}`}
-              onClick={() => setScope('project')}
-            >
-              {projectName ?? 'This project'}
-            </button>
-          </div>
-        </div>
-      )}
+      <div className="chips-row search-chips" role="tablist" aria-label="Search filters">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={scope === 'all'}
+          className={`chip${scope === 'all' ? ' is-active' : ''}`}
+          onClick={() => setScope('all')}
+        >
+          All projects
+        </button>
+        {projectId && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={scope === 'project'}
+            className={`chip${scope === 'project' ? ' is-active' : ''}`}
+            onClick={() => setScope('project')}
+          >
+            {projectName ?? 'This project'}
+          </button>
+        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kind === 'chats'}
+          className={`chip${kind === 'chats' ? ' is-active' : ''}`}
+          onClick={() => setKind((current) => (current === 'chats' ? 'both' : 'chats'))}
+        >
+          Chats
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kind === 'messages'}
+          className={`chip${kind === 'messages' ? ' is-active' : ''}`}
+          onClick={() => setKind((current) => (current === 'messages' ? 'both' : 'messages'))}
+        >
+          Messages
+        </button>
+      </div>
 
       {!search && <p className="hint search-empty-hint">{emptyHint}</p>}
       {results.loading && (
@@ -146,53 +171,80 @@ export default function Search({ projectId }: { projectId?: string }) {
         </div>
       )}
       {results.error && <p className="form-error search-state-pad">{results.error.message}</p>}
-      {search && !results.loading && results.data?.length === 0 && (
+      {search && !results.loading && results.data && (allResults.length === 0 || (kind === 'messages' && messageResults.length === 0)) && (
         <div className="search-state-pad">
           <EmptyState
             icon={<SearchX size={22} strokeWidth={1.75} />}
-            description={`No chats matched “${search}”.`}
+            description={
+              kind === 'messages' && allResults.length > 0
+                ? `No message snippets matched “${search}”.`
+                : `No chats matched “${search}”.`
+            }
             action={
-              <button type="button" className="secondary-button" onClick={() => setQuery('')}>
-                Clear search
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => (kind === 'messages' && allResults.length > 0 ? setKind('both') : setQuery(''))}
+              >
+                {kind === 'messages' && allResults.length > 0 ? 'Show all matches' : 'Clear search'}
               </button>
             }
           />
         </div>
       )}
 
-      {search && !results.loading && results.data && results.data.length > 0 && (
-        <div className="search-count">
-          {results.data.length} {results.data.length === 1 ? 'result' : 'results'}
-        </div>
+      {showChats && (
+        <section aria-label="Matching chats">
+          <div className="section-label">Chats</div>
+          <ul className="ui-list">
+            {allResults.map((result) => (
+              <li key={`chat-${result.project}/${result.session}`}>
+                <Link
+                  className="ui-row"
+                  href={`/p/${encodeURIComponent(result.project)}/s/${encodeURIComponent(result.session)}`}
+                >
+                  <AgentBadge agent={result.agent} size={30} />
+                  <div className="ui-row-main">
+                    <div className="ui-row-title search-row-title">
+                      {result.pinned && <Pin size={13} strokeWidth={2} className="pin-icon" aria-label="Pinned" />}
+                      <span className="truncate">{highlightMatches(result.title, search)}</span>
+                      {result.archived && <span className="source-badge">Archived</span>}
+                    </div>
+                    <div className="ui-row-sub">
+                      {result.projectName} · {formatAgo(result.lastActive)}
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      <ul className="search-results">
-        {results.data?.map((result) => (
-          <li key={`${result.project}/${result.session}`}>
-            <Link
-              className="search-result-row"
-              href={`/p/${encodeURIComponent(result.project)}/s/${encodeURIComponent(result.session)}`}
-            >
-              <div className="search-result-top">
-                <strong className="search-result-title clamp-2">
-                  {result.pinned && <Pin size={14} strokeWidth={2} className="pin-icon" aria-label="Pinned" />}
-                  {result.title}
-                </strong>
-                {result.archived && <span className="source-badge">Archived</span>}
-              </div>
-              <div className="search-result-meta">
-                <AgentBadge agent={result.agent} />
-                {result.projectName} · {formatAgo(result.lastActive)}
-              </div>
-              {result.snippet && (
-                <div className="search-snippet clamp-2">
-                  {highlightSnippet(result.snippet, search)}
-                </div>
-              )}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {showMessages && (
+        <section aria-label="Matching messages">
+          <div className="section-label">Messages</div>
+          <ul className="ui-list search-messages-list">
+            {messageResults.map((result) => (
+              <li key={`msg-${result.project}/${result.session}`}>
+                <Link
+                  className="ui-row ui-row-flush search-message-row"
+                  href={`/p/${encodeURIComponent(result.project)}/s/${encodeURIComponent(result.session)}`}
+                >
+                  <div className="ui-row-main">
+                    <div className="search-message-snippet clamp-2">
+                      “{highlightMatches(result.snippet, search)}”
+                    </div>
+                    <div className="ui-row-sub">
+                      {result.title} · {nameOf(result.agent)}
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   )
 }

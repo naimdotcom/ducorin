@@ -1,0 +1,72 @@
+.setup-checklist-group {
+  margin-top: 8px;
+}
+
+.setup-step-row {
+  min-height: 54px;
+  gap: 14px;
+}
+
+.setup-step-circle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  box-sizing: border-box;
+  color: var(--button-text);
+}
+
+.setup-step-circle.is-done {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.setup-credentials-main {
+  padding-top: 0;
+}
+
+.setup-back-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 6px 0;
+  margin-bottom: -4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.setup-back-btn:hover {
+  color: var(--foreground);
+}
+
+.setup-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setup-qr-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  border-radius: 20px;
+  background: light-dark(var(--surface), var(--foreground));
+  border: 1px solid var(--border);
+  align-self: center;
+}
+
+.setup-qr {
+  width: 184px;
+  height: 184px;
+  display: block;
+  image-rendering: pixelated;
+}

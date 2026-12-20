@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 
-// The same choices Claude Code offers in /theme, plus following the phone's own light/dark setting.
+// Tether's own Ember pair (the default), the same choices Claude Code offers in /theme, and following the
+// phone's own light/dark setting.
 export const themeChoices = [
   { id: 'auto', label: 'Auto (match device)' },
-  { id: 'dark', label: 'Dark mode' },
-  { id: 'light', label: 'Light mode' },
+  { id: 'ember-dark', label: 'Ember Dark' },
+  { id: 'ember-light', label: 'Ember Light' },
+  { id: 'dark', label: 'Claude Dark' },
+  { id: 'light', label: 'Claude Light' },
   { id: 'dark-daltonized', label: 'Dark (colorblind)' },
   { id: 'light-daltonized', label: 'Light (colorblind)' },
   { id: 'dark-ansi', label: 'Dark (ANSI)' },
@@ -30,7 +33,7 @@ const storageKey = 'tether.theme'
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
 export function resolveTheme(choice: ThemeChoice): Exclude<ThemeChoice, 'auto'> {
-  return choice === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : choice
+  return choice === 'auto' ? (darkQuery.matches ? 'ember-dark' : 'ember-light') : choice
 }
 
 function storedChoice(): ThemeChoice {

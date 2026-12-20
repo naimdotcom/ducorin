@@ -1,16 +1,16 @@
-.stop-all-button {
-  border-color: var(--error-border);
+.stop-all-row {
+  cursor: pointer;
 }
 
-.stop-all-full {
-  width: 100%;
+.stop-all-row-title {
+  color: var(--error);
 }
 
 .stop-all-dialog {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 6px 10px 4px;
+  padding: 6px 12px 4px;
 }
 
 .stop-all-text {
@@ -25,8 +25,4 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 6px;
-}
-
-.stop-all-confirm {
-  background: var(--error);
 }

@@ -1,102 +1,63 @@
-.history-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  margin: 0 -16px;
-  padding: 0;
+.history-page {
+  padding-left: 0;
+  padding-right: 0;
 }
 
-.history-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-}
-
-.history-top {
-  display: flex;
+.history-header {
+  padding-left: 8px;
+  padding-right: 8px;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
-.history-tool {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--strong);
+.history-header-text {
+  flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+}
+
+.history-header-text h1 {
+  margin: 0;
+}
+
+.history-header-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.history-filters {
+  padding: 12px 16px 6px;
+}
+
+.history-pad {
+  padding: 16px 20px;
+}
+
+.history-row {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.history-command {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
 }
 
 .history-outcome {
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  box-sizing: border-box;
-  padding: 0 9px;
-  border-radius: 11px;
-  border: 1px solid var(--border);
-  background: var(--tool-background);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .history-outcome-allowed {
   color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
-  background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
 
 .history-outcome-denied {
   color: var(--error);
-  border-color: var(--error-border);
-  background: color-mix(in srgb, var(--error) 12%, transparent);
 }
 
 .history-outcome-withdrawn {
   color: var(--muted);
-}
-
-.history-summary {
-  margin: 0;
-  font-size: 13px;
-  color: var(--foreground);
-  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  overflow-wrap: anywhere;
-}
-
-.history-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.history-project {
-  max-width: 100%;
-  color: var(--link);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.history-project:hover {
-  text-decoration: underline;
-}
-
-@media (min-width: 900px) {
-  .history-list {
-    margin-left: -28px;
-    margin-right: -28px;
-  }
-
-  .history-item {
-    padding-left: 28px;
-    padding-right: 28px;
-  }
 }

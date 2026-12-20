@@ -1,15 +1,32 @@
 import './skeleton.css'
 
-export function ListSkeleton({ count = 4 }: { count?: number }) {
+export function HomeSkeleton({ count = 5 }: { count?: number }) {
+  return (
+    <div className="skeleton-home" aria-busy="true" aria-label="Loading">
+      <div className="skeleton skeleton-chip-bar" />
+      <div className="skeleton skeleton-banner" />
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="skeleton-item-row">
+          <div className="skeleton skeleton-tile" />
+          <div className="skeleton-row-main">
+            <div className="skeleton skeleton-title-sm" />
+            <div className="skeleton skeleton-subtitle-lg" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function ListSkeleton({ count = 5 }: { count?: number }) {
   return (
     <div className="skeleton-list" aria-busy="true" aria-label="Loading">
-      <div className="skeleton-label">LOADING</div>
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="skeleton-row">
-          <div className="skeleton skeleton-dot" />
+        <div key={index} className="skeleton-item-row">
+          <div className="skeleton skeleton-tile" />
           <div className="skeleton-row-main">
-            <div className="skeleton skeleton-title" />
-            <div className="skeleton skeleton-subtitle" />
+            <div className="skeleton skeleton-title-sm" />
+            <div className="skeleton skeleton-subtitle-lg" />
           </div>
         </div>
       ))}

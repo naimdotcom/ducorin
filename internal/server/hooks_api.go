@@ -30,6 +30,7 @@ func (api *hooksAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+hookPath, api.handleHook)
 	mux.HandleFunc("GET /api/attention", api.handleAttention)
 	mux.HandleFunc("POST /api/permissions/{id}", api.handleAnswer)
+	mux.HandleFunc("PUT /api/permissions/{id}/draft", api.handleSaveDraft)
 	mux.HandleFunc("GET /api/claude-connection", api.handleConnectionStatus)
 	mux.HandleFunc("POST /api/claude-connection", api.handleConnect)
 	mux.HandleFunc("DELETE /api/claude-connection", api.handleDisconnect)
@@ -79,6 +80,29 @@ func (api *hooksAPI) handleAnswer(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	if err := api.hub.AnswerAs(request.PathValue("id"), reply, api.auth.DeviceName(request)); err != nil {
+		if errors.Is(err, hooks.ErrNoSuchPermission) {
+			writeMessage(writer, http.StatusGone, err.Error())
+			return
+		}
+		var replyError hooks.ReplyError
+		if errors.As(err, &replyError) {
+			writeMessage(writer, http.StatusBadRequest, replyError.Error())
+			return
+		}
+		writeAPIError(writer, err)
+		return
+	}
+	writeJSON(writer, request, map[string]bool{"ok": true})
+}
+
+func (api *hooksAPI) handleSaveDraft(writer http.ResponseWriter, request *http.Request) {
+	var body struct {
+		Answers map[string]string `json:"answers"`
+	}
+	if !readJSON(writer, request, &body, maxReplyBodyBytes) {
+		return
+	}
+	if err := api.hub.SaveDraft(request.PathValue("id"), body.Answers); err != nil {
 		if errors.Is(err, hooks.ErrNoSuchPermission) {
 			writeMessage(writer, http.StatusGone, err.Error())
 			return

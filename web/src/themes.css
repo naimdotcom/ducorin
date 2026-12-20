@@ -1,6 +1,16 @@
-/* Themes follow Claude Code's /theme choices. <html data-theme> picks one (see theme.ts); dark is the default.
-   Accent, permission, success, error, warning and diff colors are Claude Code's; backgrounds are Claude's
-   warm neutrals, because a terminal has none of its own to borrow. */
+/* Themes follow Claude Code's /theme choices, plus Tether's own Ember pair. <html data-theme> picks one
+   (see theme.ts); Ember is the default. Accent, permission, success, error, warning and diff colors are
+   Claude Code's; backgrounds are Claude's warm neutrals, because a terminal has none of its own to borrow. */
+
+/* Layered surfaces and tints every theme gets from its own colors; Ember sets exact values below. */
+:root {
+  --surface-2: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  --surface-3: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 38%, transparent);
+  --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
+  --error-soft: color-mix(in srgb, var(--error) 13%, transparent);
+}
 
 :root,
 [data-theme='dark'] {
@@ -64,6 +74,97 @@
   --link: #2563eb;
   --ok: #1f7a4d;
   --error: #b42318;
+  --error-border: #fca5a5;
+  --warning: #b45309;
+  --command: #ff0087;
+  --diff-added: #e3f3e8;
+  --diff-removed: #fce9e6;
+  --diff-added-text: #14532d;
+  --diff-removed-text: #7f1d1d;
+  --syntax-keyword: #0000ff;
+  --syntax-string: #a31515;
+  --syntax-number: #098658;
+  --syntax-comment: #008000;
+  --syntax-function: #795e26;
+  --syntax-type: #267f99;
+  --syntax-variable: #001080;
+  --syntax-meta: #af00db;
+}
+
+/* Ember: Tether's own warm palette from the redesign, and the default. */
+[data-theme='ember-dark'] {
+  color-scheme: dark;
+  --background: #161412;
+  --surface: #1e1b18;
+  --surface-2: #27231f;
+  --surface-3: #312c27;
+  --tool-background: #27231f;
+  --code-background: #121110;
+  --inline-code: #27231f;
+  --input-background: #1e1b18;
+  --hover: #27231f;
+  --border: rgba(255, 240, 225, 0.09);
+  --border-strong: rgba(255, 240, 225, 0.16);
+  --foreground: #f2ece5;
+  --strong: #f2ece5;
+  --muted: #a69d93;
+  --faint: #8a8177;
+  --accent: #ff8a4c;
+  --accent-soft: rgba(255, 138, 76, 0.13);
+  --accent-line: rgba(255, 138, 76, 0.38);
+  --button: #ff8a4c;
+  --button-text: #1d0f06;
+  --permission: #ff8a4c;
+  --link: #6ea8ff;
+  --ok: #5ecb8c;
+  --ok-soft: rgba(94, 203, 140, 0.14);
+  --error: #f0786e;
+  --error-soft: rgba(240, 120, 110, 0.13);
+  --error-border: #7a2936;
+  --warning: #ffc107;
+  --command: #fd5db1;
+  --diff-added: #12301f;
+  --diff-removed: #3a1815;
+  --diff-added-text: #9be5b8;
+  --diff-removed-text: #ffb3aa;
+  --syntax-keyword: #569cd6;
+  --syntax-string: #ce9178;
+  --syntax-number: #b5cea8;
+  --syntax-comment: #6a9955;
+  --syntax-function: #dcdcaa;
+  --syntax-type: #4ec9b0;
+  --syntax-variable: #9cdcfe;
+  --syntax-meta: #c586c0;
+}
+
+[data-theme='ember-light'] {
+  color-scheme: light;
+  --background: #faf7f2;
+  --surface: #ffffff;
+  --surface-2: #f0ebe3;
+  --surface-3: #e6dfd4;
+  --tool-background: #f0ebe3;
+  --code-background: #f0ebe3;
+  --inline-code: #f0ebe3;
+  --input-background: #ffffff;
+  --hover: #f0ebe3;
+  --border: rgba(45, 28, 10, 0.1);
+  --border-strong: rgba(45, 28, 10, 0.18);
+  --foreground: #231d17;
+  --strong: #231d17;
+  --muted: #665c52;
+  --faint: #7d7268;
+  --accent: #c2410c;
+  --accent-soft: rgba(194, 65, 12, 0.08);
+  --accent-line: rgba(194, 65, 12, 0.32);
+  --button: #c2410c;
+  --button-text: #ffffff;
+  --permission: #c2410c;
+  --link: #2563eb;
+  --ok: #15803d;
+  --ok-soft: rgba(21, 128, 61, 0.1);
+  --error: #b42318;
+  --error-soft: rgba(180, 35, 24, 0.08);
   --error-border: #fca5a5;
   --warning: #b45309;
   --command: #ff0087;

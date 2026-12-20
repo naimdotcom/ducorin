@@ -61,6 +61,8 @@ type Project struct {
 	Name         string    `json:"name"`
 	LastActive   time.Time `json:"lastActive"`
 	SessionCount int       `json:"sessionCount"`
+	// Agents are the add-ons with chats in the project, most recently used first.
+	Agents []string `json:"agents"`
 }
 
 type Session struct {
@@ -224,6 +226,25 @@ func (library *Library) SessionAgent(projectID, sessionID string) (agentID, agen
 	return summary.agent, summary.agentSession
 }
 
+// SessionTitle is the title a chat shows in its project's list, or "" when the chat can't be read.
+func (library *Library) SessionTitle(projectID, sessionID string) string {
+	path, err := library.SessionPath(projectID, sessionID)
+	if err != nil {
+		return ""
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	customTitle := ""
+	if library.store != nil {
+		if metadata, err := library.store.ProjectChatMetadata(projectID); err == nil && metadata[sessionID].Title != "" {
+			customTitle = shorten(metadata[sessionID].Title, maxTitleLength)
+		}
+	}
+	return sessionTitle(library.summary(sessionFile{id: sessionID, path: path, size: info.Size(), modTime: info.ModTime()}), customTitle)
+}
+
 func (library *Library) projectFiles(projectID string) ([]sessionFile, error) {
 	directories, err := library.projectDirs(projectID)
 	if err != nil {
@@ -321,6 +342,7 @@ func (library *Library) ListProjects() ([]Project, error) {
 			Name:         name,
 			LastActive:   files[0].modTime,
 			SessionCount: len(files),
+			Agents:       library.agentsOf(files),
 		})
 		listed[id], listed[path] = true, true
 	}
@@ -331,6 +353,23 @@ func (library *Library) ListProjects() ([]Project, error) {
 	}
 	sort.Slice(projects, func(a, b int) bool { return projects[a].LastActive.After(projects[b].LastActive) })
 	return projects, nil
+}
+
+// agentsOf expects files newest first, as projectFiles returns them.
+func (library *Library) agentsOf(files []sessionFile) []string {
+	agents := []string{}
+	seen := map[string]bool{}
+	for _, file := range files {
+		agentID := library.summary(file).agent
+		if agentID == "" {
+			agentID = "claude"
+		}
+		if !seen[agentID] {
+			seen[agentID] = true
+			agents = append(agents, agentID)
+		}
+	}
+	return agents
 }
 
 // ProjectPath is the folder Claude Code ran in for a project, as its session files record it.

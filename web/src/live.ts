@@ -114,6 +114,7 @@ type TranscriptState = { key: string; items: TranscriptItem[]; complete: boolean
 export function useTranscript(project: string, session: string) {
   const key = `${project}/${session}`
   const [state, setState] = useState<TranscriptState>()
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -160,7 +161,7 @@ export function useTranscript(project: string, session: string) {
       controller.abort()
       unsubscribe()
     }
-  }, [key, project, session])
+  }, [key, project, session, attempt])
 
   const current = state?.key === key ? state : undefined
   return {
@@ -168,5 +169,9 @@ export function useTranscript(project: string, session: string) {
     loading: !current,
     complete: current?.complete ?? false,
     error: current?.error,
+    reload: () => {
+      setState(undefined)
+      setAttempt((value) => value + 1)
+    },
   }
 }

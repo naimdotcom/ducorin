@@ -179,7 +179,7 @@ func (auth *Auth) handlePendingTOTPImage(writer http.ResponseWriter, _ *http.Req
 	auth.loginMutex.Lock()
 	defer auth.loginMutex.Unlock()
 	if auth.pendingTOTPKey == "" {
-		key, err := newTOTPKey(computerName())
+		key, err := newTOTPKey(ComputerName())
 		if err != nil {
 			writeError(writer, http.StatusInternalServerError, err.Error())
 			return
@@ -243,8 +243,9 @@ func (auth *Auth) handleSetup(writer http.ResponseWriter, request *http.Request)
 	writeJSON(writer, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// computerName labels the entry in the authenticator app, e.g. "Tether (Naims-MacBook-Air)".
-func computerName() string {
+// ComputerName is this computer's network name without ".local", e.g. "Naims-MacBook-Air". It labels the
+// authenticator app entry and the computer on the phone.
+func ComputerName() string {
 	name, err := os.Hostname()
 	if err != nil {
 		return "this computer"

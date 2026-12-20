@@ -198,6 +198,7 @@ func (env *Environment) startPendingPermission() {
 func demoDiagnosticsReport() server.DiagnosticsReport {
 	return server.DiagnosticsReport{
 		GeneratedAt: time.Now(),
+		Hostname:    "Demo MacBook Pro",
 		Checks: []server.DiagnosticCheck{
 			{ID: "tether", Label: "Tether & OS", Status: server.DiagnosticOK, Detail: "demo mode"},
 			{ID: "claude", Label: "Claude Code CLI", Status: server.DiagnosticOK, Detail: "2.1.202 (demo)"},

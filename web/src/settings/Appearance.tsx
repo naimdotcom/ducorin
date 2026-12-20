@@ -1,7 +1,12 @@
 import { Check } from 'lucide-react'
 import { resolveTheme, themeChoices, type ThemeChoice } from '../theme'
 
-const primaryOrder: ThemeChoice[] = ['light', 'dark', 'auto']
+const primaryOrder: ThemeChoice[] = ['ember-light', 'ember-dark', 'auto']
+const primaryLabels: Partial<Record<ThemeChoice, string>> = {
+  'ember-light': 'Light',
+  'ember-dark': 'Dark',
+  auto: 'System',
+}
 
 export default function Appearance({ theme }: { theme: [ThemeChoice, (choice: ThemeChoice) => void] }) {
   const [choice, choose] = theme
@@ -11,26 +16,27 @@ export default function Appearance({ theme }: { theme: [ThemeChoice, (choice: Th
   const extraChoices = themeChoices.filter((option) => !primaryOrder.includes(option.id))
 
   return (
-    <section className="settings-card">
-      <div className="theme-segmented-wrap">
-        <div className="theme-segmented" role="radiogroup" aria-label="Theme">
-          {primaryChoices.map((option) => {
-            const selected = choice === option.id
-            const label = option.id === 'light' ? 'Light' : option.id === 'dark' ? 'Dark' : 'System'
-            return (
-              <label key={option.id} className={`theme-segment${selected ? ' is-selected' : ''}`}>
-                <input
-                  className="sr-only"
-                  type="radio"
-                  name="theme"
-                  checked={selected}
-                  onChange={() => choose(option.id)}
-                />
-                <span>{label}</span>
-              </label>
-            )
-          })}
-        </div>
+    <div className="settings-appearance">
+      <div className="segmented settings-theme-segmented" role="radiogroup" aria-label="Theme">
+        {primaryChoices.map((option) => {
+          const selected = choice === option.id
+          const label = primaryLabels[option.id]
+          return (
+            <label
+              key={option.id}
+              className={`segmented-item settings-theme-option${selected ? ' is-active' : ''}`}
+            >
+              <input
+                className="sr-only"
+                type="radio"
+                name="theme"
+                checked={selected}
+                onChange={() => choose(option.id)}
+              />
+              <span>{label}</span>
+            </label>
+          )
+        })}
       </div>
 
       {extraChoices.length > 0 && (
@@ -68,6 +74,6 @@ export default function Appearance({ theme }: { theme: [ThemeChoice, (choice: Th
           </div>
         </details>
       )}
-    </section>
+    </div>
   )
 }

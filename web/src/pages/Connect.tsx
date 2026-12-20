@@ -1,26 +1,70 @@
+import { Check, ChevronLeft, Copy } from 'lucide-react'
+import { useState } from 'react'
 import { useApi } from '../api'
-import DrawerButton from '../components/DrawerButton'
+import IconLink from '../components/IconLink'
 import './connect.css'
 
 export default function Connect() {
   const connect = useApi<{ phoneUrl: string }>('/api/connect')
+  const [copied, setCopied] = useState(false)
+
+  const copyLink = async () => {
+    if (!connect.data?.phoneUrl) return
+    await navigator.clipboard.writeText(connect.data.phoneUrl)
+    setCopied(true)
+  }
 
   return (
     <main className="page connect-page">
       <header className="page-header connect-header">
-        <DrawerButton />
-        <div className="connect-heading"><h1>Connect your phone</h1><div>Pair a new device</div></div>
+        <IconLink href="/you" label="You">
+          <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
+        </IconLink>
+        <h1>Connect phone</h1>
       </header>
-      {connect.loading ? <div className="connect-loading" aria-label="Loading" /> : !connect.data?.phoneUrl ? (
-        <p className="health health-down connect-error">
-          {connect.error ? 'Only available on the computer running Tether.' : 'Tailscale is not connected on this computer.'}
-        </p>
-      ) : (
+
+      {connect.loading && <p className="hint connect-status">Loading pairing code…</p>}
+
+      {!connect.loading && !connect.data?.phoneUrl && (
+        <div className="connect-error-box">
+          <p className="form-error">
+            {connect.error
+              ? 'Only available on the computer running Tether.'
+              : 'Tailscale is not connected on this computer.'}
+          </p>
+        </div>
+      )}
+
+      {connect.data?.phoneUrl && (
         <div className="connect-content">
-          <img className="qr" src="/api/connect/qr.png" alt={`QR code for ${connect.data.phoneUrl}`} />
-          <p className="phone-url">{connect.data.phoneUrl}</p>
-          <div className="connect-steps"><div><b>1</b><span>Install Tailscale on your phone and sign in</span></div><div><b>2</b><span>Scan this code with the camera</span></div><div><b>3</b><span>Tap Add to Home Screen</span></div></div>
-          <button className="connect-copy" type="button" onClick={() => navigator.clipboard.writeText(connect.data!.phoneUrl)}><span aria-hidden="true">↗</span> Copy link</button>
+          <div className="connect-qr-frame">
+            <img className="connect-qr" src="/api/connect/qr.png" alt={`QR code for ${connect.data.phoneUrl}`} />
+          </div>
+
+          <h2 className="connect-title">Scan with your phone camera</h2>
+          <p className="connect-subtitle">Phone must be on the same Tailscale network.</p>
+
+          <code className="connect-url">{connect.data.phoneUrl}</code>
+
+          <button type="button" className="btn btn-secondary connect-copy-btn" onClick={() => void copyLink()}>
+            {copied ? <Check size={16} strokeWidth={2.2} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.8} aria-hidden="true" />}
+            <span>{copied ? 'Link copied' : 'Copy link'}</span>
+          </button>
+
+          <section className="ui-group connect-steps" aria-label="Setup steps">
+            <div className="ui-row ui-row-flush connect-step">
+              <span className="connect-step-num" aria-hidden="true">1</span>
+              <span className="ui-row-sub connect-step-text">Install Tailscale on your phone and sign in</span>
+            </div>
+            <div className="ui-row ui-row-flush connect-step">
+              <span className="connect-step-num" aria-hidden="true">2</span>
+              <span className="ui-row-sub connect-step-text">Scan this QR code with the camera</span>
+            </div>
+            <div className="ui-row ui-row-flush connect-step">
+              <span className="connect-step-num" aria-hidden="true">3</span>
+              <span className="ui-row-sub connect-step-text">Tap Add to Home Screen</span>
+            </div>
+          </section>
         </div>
       )}
     </main>

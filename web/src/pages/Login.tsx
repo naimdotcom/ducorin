@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { apiPost, errorMessage } from '../api'
+import CodeBoxes from '../components/CodeBoxes'
 import './login.css'
 
 type Method = 'password' | 'totp'
@@ -27,13 +28,12 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (secret) logIn(secret)
+    if (secret) void logIn(secret)
   }
 
-  const onCodeChange = (value: string) => {
-    const digits = value.replace(/\D/g, '').slice(0, codeLength)
+  const onCodeChange = (digits: string) => {
     setSecret(digits)
-    if (digits.length === codeLength && !busy) logIn(digits)
+    if (digits.length === codeLength && !busy) void logIn(digits)
   }
 
   const switchMethod = () => {
@@ -43,14 +43,51 @@ export default function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
   }
 
   return (
-    <main className="login-page">
-      <form className="login-form" onSubmit={onSubmit}>
-        <div className="login-brand"><svg width="44" height="44" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" aria-hidden="true"><circle cx="15" cy="24" r="9"/><circle cx="33" cy="24" r="9"/></svg><span>Tether</span></div>
-        {method === 'password' ? <label className="login-field"><span>Password</span><input type="password" autoComplete="current-password" value={secret} onChange={(event) => setSecret(event.target.value)} autoFocus disabled={busy} /></label> : <label className="login-field"><span>Authenticator code</span><input className="login-code" inputMode="numeric" autoComplete="one-time-code" value={secret} onChange={(event) => onCodeChange(event.target.value)} autoFocus disabled={busy} /></label>}
-        {error && <p className="login-error">{error}</p>}
-        <button className="login-submit" type="submit" disabled={busy || !secret}>Sign in</button>
-        <button type="button" className="login-switch" onClick={switchMethod}>{method === 'password' ? 'Use authenticator' : 'Use password'}</button>
-        <p className="login-footnote">Private. Runs on your computer, over your Tailscale network.</p>
+    <main className="auth-screen">
+      <form className="auth-screen-inner" onSubmit={onSubmit}>
+        <div className="auth-screen-main">
+          <div className="auth-tile" aria-hidden="true">T</div>
+          <h1 className="auth-large-title">Welcome back</h1>
+          <p className="auth-subtitle">Sign in to Tether on this computer</p>
+
+          {method === 'password' ? (
+            <label className="login-field">
+              <span className="sr-only">Password</span>
+              <input
+                type="password"
+                className="login-password-input"
+                autoComplete="current-password"
+                placeholder="Password"
+                value={secret}
+                onChange={(event) => setSecret(event.target.value)}
+                autoFocus
+                disabled={busy}
+              />
+            </label>
+          ) : (
+            <CodeBoxes
+              value={secret}
+              onChange={onCodeChange}
+              length={codeLength}
+              disabled={busy}
+              autoFocus
+              label="Authenticator code"
+            />
+          )}
+
+          {error && <p className="login-error">{error}</p>}
+
+          <button type="button" className="login-switch" onClick={switchMethod} disabled={busy}>
+            {method === 'password' ? 'Use authenticator code instead' : 'Use password instead'}
+          </button>
+        </div>
+
+        <div className="auth-screen-footer">
+          <button className="btn btn-primary btn-block auth-submit-btn" type="submit" disabled={busy || !secret}>
+            {busy ? 'Signing in…' : 'Sign in'}
+          </button>
+          <p className="login-footnote">Private. Runs on your computer, over Tailscale.</p>
+        </div>
       </form>
     </main>
   )

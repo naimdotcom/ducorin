@@ -1,3 +1,4 @@
+import { ChevronRight, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { TranscriptItem } from '../types'
 import Markdown from './Markdown'
@@ -58,10 +59,22 @@ function Entry({ item, result }: { item: TranscriptItem; result?: TranscriptItem
       return <div className="assistant-message"><Markdown text={item.text ?? ''} /></div>
     case 'thinking': {
       const seconds = item.durationMs ? `${Math.max(1, Math.round(item.durationMs / 1000))}s` : ''
-      if (!item.text) return <div className="thinking muted">Thought {seconds && `for ${seconds}`}</div>
+      const label = seconds ? `Thought for ${seconds}` : 'Thought'
+      if (!item.text) {
+        return (
+          <div className="thinking thinking-static">
+            <Sparkles size={14} strokeWidth={1.8} className="thinking-icon" aria-hidden="true" />
+            <span>{label}</span>
+          </div>
+        )
+      }
       return (
         <details className="thinking">
-          <summary>Thinking {seconds && `(${seconds})`}</summary>
+          <summary>
+            <Sparkles size={14} strokeWidth={1.8} className="thinking-icon" aria-hidden="true" />
+            <span>{label}</span>
+            <ChevronRight size={14} strokeWidth={2} className="thinking-chevron" aria-hidden="true" />
+          </summary>
           <div className="thinking-text">{item.text}</div>
         </details>
       )

@@ -8,7 +8,12 @@ import type { FolderList } from '../types'
 
 type Picker = { kind: 'closed' } | { kind: 'browsing'; path: string; error?: string } | { kind: 'adding'; path: string }
 
-export default function AddProject() {
+type AddProjectProps = {
+  label?: string
+  variant?: 'button' | 'link'
+}
+
+export default function AddProject({ label = 'Add folder', variant = 'button' }: AddProjectProps) {
   const [picker, setPicker] = useState<Picker>({ kind: 'closed' })
   const folders = useApi<FolderList>(picker.kind === 'closed' ? null : `/api/folders?path=${encodeURIComponent(picker.path)}`)
   const [, navigate] = useLocation()
@@ -28,12 +33,18 @@ export default function AddProject() {
   const list = folders.data
   return (
     <>
-      <button type="button" className="secondary-button add-project-button" onClick={() => open('')}>
-        <FolderPlus size={18} strokeWidth={1.8} aria-hidden="true" />
-        Add project
-      </button>
+      {variant === 'link' ? (
+        <button type="button" className="section-label-action" onClick={() => open('')}>
+          {label}
+        </button>
+      ) : (
+        <button type="button" className="btn btn-secondary btn-block add-project-button" onClick={() => open('')}>
+          <FolderPlus size={18} strokeWidth={1.8} aria-hidden="true" />
+          {label}
+        </button>
+      )}
       {picker.kind !== 'closed' && (
-        <Sheet title="Add project" tall onClose={() => setPicker({ kind: 'closed' })}>
+        <Sheet title="Add folder" tall onClose={() => setPicker({ kind: 'closed' })}>
           {picker.kind === 'browsing' && picker.error && <p className="sheet-note form-error">{picker.error}</p>}
           {folders.error && <p className="sheet-note form-error">{folders.error.message}</p>}
           {folders.loading && !list && <p className="sheet-note">Loading folders…</p>}
@@ -45,7 +56,12 @@ export default function AddProject() {
             </>
           )}
           {list?.folders.map((folder) => (
-            <SheetOption key={folder.path} label={folder.name} description={list.path ? undefined : folder.path} onClick={() => open(folder.path)} />
+            <SheetOption
+              key={folder.path}
+              label={folder.name}
+              description={list.path ? undefined : folder.path}
+              onClick={() => open(folder.path)}
+            />
           ))}
         </Sheet>
       )}

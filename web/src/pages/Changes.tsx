@@ -1,32 +1,41 @@
-import { Check, ChevronLeft, Folder, FolderGit2, GitBranch, RefreshCw, Search } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'wouter'
+import { Check, Ellipsis, FolderGit2, GitBranch, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'wouter'
 import { useApi } from '../api'
 import '../chat/chat.css'
 import Sheet from '../chat/Sheet'
-import DrawerButton from '../components/DrawerButton'
 import EmptyState from '../components/EmptyState'
-import IconLink from '../components/IconLink'
 import { ChangesSkeleton } from '../components/Skeleton'
 import type { GitStatus, Project } from '../types'
 import RepoCard from './RepoCard'
-import { repoDisplayName } from './gitHelpers'
+import {
+  repoDisplayName,
+  writeLastChangesProject,
+} from './gitHelpers'
 import './changes.css'
 
 type RepoFilter = 'all' | 'changed' | 'behind'
 
-export default function Changes({ projectId }: { projectId: string }) {
-  const encodedProject = encodeURIComponent(projectId)
-  const status = useApi<GitStatus>(`/api/projects/${encodedProject}/git/status`)
+export default function Changes({ projectId }: { projectId?: string }) {
+  const [, navigate] = useLocation()
   const projects = useApi<Project[]>('/api/projects')
-  const project = projects.data?.find((each) => each.id === projectId)
+  const encodedProject = projectId ? encodeURIComponent(projectId) : null
+  const status = useApi<GitStatus>(encodedProject ? `/api/projects/${encodedProject}/git/status` : null)
+  const project = projectId ? projects.data?.find((each) => each.id === projectId) : undefined
+
   const [reloadTick, setReloadTick] = useState(0)
   const [selectedRepo, setSelectedRepo] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'repo' | 'all'>('repo')
   const [repoFilter, setRepoFilter] = useState<RepoFilter>('all')
   const [repoSheetOpen, setRepoSheetOpen] = useState(false)
   const [repoQuery, setRepoQuery] = useState('')
-  const [expandSignals, setExpandSignals] = useState<Record<string, number>>({})
+  const [moreSignal, setMoreSignal] = useState(0)
+
+  useEffect(() => {
+    if (projectId) {
+      writeLastChangesProject(projectId)
+    }
+  }, [projectId])
 
   const refresh = () => {
     status.reload()
@@ -39,15 +48,20 @@ export default function Changes({ projectId }: { projectId: string }) {
     repos.find((each) => each.files.length > 0) ??
     repos[0]
 
-  const totalChangedFiles = repos.reduce((sum, repo) => sum + repo.files.length, 0)
   const changedRepoCount = repos.filter((repo) => repo.files.length > 0).length
   const behindRepoCount = repos.filter((repo) => repo.behind > 0).length
+
+  const selectProject = (id: string) => {
+    writeLastChangesProject(id)
+    setSelectedRepo(null)
+    setViewMode('repo')
+    navigate(`/p/${encodeURIComponent(id)}/changes`)
+  }
 
   const selectRepo = (repoName: string) => {
     setSelectedRepo(repoName)
     setViewMode('repo')
     setRepoSheetOpen(false)
-    setExpandSignals((prev) => ({ ...prev, [repoName]: (prev[repoName] ?? 0) + 1 }))
   }
 
   const trimmedRepoQuery = repoQuery.trim().toLowerCase()
@@ -63,48 +77,80 @@ export default function Changes({ projectId }: { projectId: string }) {
     return true
   })
 
+  const projectChips = projects.data && projects.data.length > 0 && (
+    <div className="chips-row changes-project-chips" role="navigation" aria-label="Projects">
+      {projects.data.map((item) => {
+        const active = item.id === projectId
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`chip${active ? ' is-active' : ''}`}
+            aria-pressed={active}
+            onClick={() => selectProject(item.id)}
+          >
+            {item.name}
+          </button>
+        )
+      })}
+    </div>
+  )
+
   return (
     <main className="page changes-page">
-      <header className="changes-topbar">
-        <DrawerButton />
-        <IconLink href={`/p/${encodedProject}`} label="Sessions">
-          <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
-        </IconLink>
-        <div className="changes-topbar-title">
-          <h1 className="truncate">{viewMode === 'all' ? 'Git' : (project?.name ?? 'Changes')}</h1>
-          <div className="changes-topbar-sub truncate">
-            {viewMode === 'all'
-              ? `${repos.length} ${repos.length === 1 ? 'repository' : 'repositories'}`
-              : totalChangedFiles > 0
-                ? `${totalChangedFiles} changed ${totalChangedFiles === 1 ? 'file' : 'files'}`
-                : (project?.path ?? 'Working tree clean')}
-          </div>
-        </div>
-        <button
-          type="button"
-          className="icon-button"
-          onClick={refresh}
-          aria-label="Refresh git status"
-          title="Refresh git status"
-        >
-          <RefreshCw size={20} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+      <header className="large-page-header changes-header">
+        <h1 className="large-title">Changes</h1>
+        {projectId && activeRepo && viewMode === 'repo' && (
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setMoreSignal((value) => value + 1)}
+            aria-label="More git actions"
+            title="More git actions"
+          >
+            <Ellipsis size={22} strokeWidth={1.85} aria-hidden="true" />
+          </button>
+        )}
       </header>
 
-      {status.error && <p className="form-error changes-state-pad">{status.error.message}</p>}
-      {!status.data && !status.error && (
+      {projectChips}
+
+      {!projectId && (
+        <div className="changes-state-pad">
+          {projects.error && <p className="form-error">{projects.error.message}</p>}
+          {projects.data && projects.data.length === 0 ? (
+            <EmptyState
+              icon={<FolderGit2 size={28} strokeWidth={1.6} />}
+              description="No projects yet. Add a project on Home first."
+              action={
+                <Link className="btn btn-secondary" href="/">
+                  Go to Home
+                </Link>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={<FolderGit2 size={28} strokeWidth={1.6} />}
+              description="Pick a project above to inspect its changes and commit history."
+            />
+          )}
+        </div>
+      )}
+
+      {projectId && status.error && <p className="form-error changes-state-pad">{status.error.message}</p>}
+      {projectId && !status.data && !status.error && (
         <div className="changes-state-pad">
           <ChangesSkeleton />
         </div>
       )}
 
-      {status.data && repos.length === 0 && (
+      {projectId && status.data && repos.length === 0 && (
         <div className="changes-state-pad">
           <EmptyState
-            icon={<FolderGit2 size={22} strokeWidth={1.75} />}
+            icon={<FolderGit2 size={28} strokeWidth={1.6} />}
             description="No git repositories found in this project folder."
             action={
-              <Link className="secondary-button" href={`/p/${encodedProject}`}>
+              <Link className="btn btn-secondary" href={`/p/${encodeURIComponent(projectId)}`}>
                 Back to chats
               </Link>
             }
@@ -112,50 +158,37 @@ export default function Changes({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {status.data && repos.length > 0 && (
+      {projectId && status.data && repos.length > 0 && (
         <div className="changes-content">
           {repos.length > 1 && (
-            <div className="changes-repo-pills" role="navigation" aria-label="Repositories">
+            <div className="changes-repo-picker">
               <button
                 type="button"
-                className={`changes-all-pill${viewMode === 'all' ? ' is-active' : ''}`}
+                className="chip chip-sm changes-repo-picker-btn"
                 onClick={() => {
                   setRepoQuery('')
                   setRepoSheetOpen(true)
                 }}
-                aria-label="All repositories"
+                aria-label="Switch repository"
               >
-                <Folder size={16} strokeWidth={1.8} aria-hidden="true" />
-                <span>All {repos.length}</span>
+                <FolderGit2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                <span>
+                  {viewMode === 'all'
+                    ? `All ${repos.length} repos`
+                    : `${repoDisplayName(activeRepo.name, project?.name)} (${repos.length} repos)`}
+                </span>
               </button>
-              {repos.map((repo) => {
-                const title = repoDisplayName(repo.name, project?.name)
-                const isSelected = viewMode === 'repo' && activeRepo?.name === repo.name
-                const dirtyCount = repo.files.length
-                return (
-                  <button
-                    key={repo.name}
-                    type="button"
-                    className={`changes-repo-pill${isSelected ? ' is-active' : ''}`}
-                    onClick={() => selectRepo(repo.name)}
-                    aria-pressed={isSelected}
-                  >
-                    <span className="truncate">{title}</span>
-                    {dirtyCount > 0 && <span className="changes-pill-badge">{dirtyCount}</span>}
-                  </button>
-                )
-              })}
             </div>
           )}
 
           {viewMode === 'all' && repos.length > 1 ? (
             <div className="changes-all-view">
-              <div className="changes-segmented" role="tablist" aria-label="Filter repositories">
+              <div className="segmented changes-segmented" role="tablist" aria-label="Filter repositories">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={repoFilter === 'all'}
-                  className={`changes-segment${repoFilter === 'all' ? ' is-active' : ''}`}
+                  className={`segmented-item${repoFilter === 'all' ? ' is-active' : ''}`}
                   onClick={() => setRepoFilter('all')}
                 >
                   All {repos.length}
@@ -164,7 +197,7 @@ export default function Changes({ projectId }: { projectId: string }) {
                   type="button"
                   role="tab"
                   aria-selected={repoFilter === 'changed'}
-                  className={`changes-segment${repoFilter === 'changed' ? ' is-active' : ''}`}
+                  className={`segmented-item${repoFilter === 'changed' ? ' is-active' : ''}`}
                   onClick={() => setRepoFilter('changed')}
                 >
                   Changed {changedRepoCount}
@@ -173,61 +206,67 @@ export default function Changes({ projectId }: { projectId: string }) {
                   type="button"
                   role="tab"
                   aria-selected={repoFilter === 'behind'}
-                  className={`changes-segment${repoFilter === 'behind' ? ' is-active' : ''}`}
+                  className={`segmented-item${repoFilter === 'behind' ? ' is-active' : ''}`}
                   onClick={() => setRepoFilter('behind')}
                 >
                   Behind {behindRepoCount}
                 </button>
               </div>
 
-              <div className="changes-overview-header">
-                {project?.name ?? 'Repositories'} · {filteredOverviewRepos.length} repos
+              <div className="section-label">
+                <span>
+                  {project?.name ?? 'Repositories'} · {filteredOverviewRepos.length} repos
+                </span>
               </div>
 
-              <ul className="changes-overview-list">
+              <div className="changes-overview-list">
                 {filteredOverviewRepos.map((repo) => {
                   const title = repoDisplayName(repo.name, project?.name)
                   const dirtyCount = repo.files.length
                   return (
-                    <li key={repo.name}>
-                      <button
-                        type="button"
-                        className="changes-overview-row"
-                        onClick={() => selectRepo(repo.name)}
-                      >
-                        <GitBranch size={20} strokeWidth={1.8} className="changes-overview-icon" aria-hidden="true" />
-                        <div className="changes-overview-main">
-                          <div className="changes-overview-name truncate">{title}</div>
-                          <div className="changes-overview-meta truncate">
-                            {repo.branch || 'HEAD'}
-                            {repo.ahead > 0 ? ` ↑${repo.ahead}` : ''}
-                            {repo.behind > 0 ? ` ↓${repo.behind}` : ''}
-                            {project?.path ? ` · ${project.path}` : ''}
-                          </div>
+                    <button
+                      key={repo.name}
+                      type="button"
+                      className="ui-row changes-overview-row"
+                      onClick={() => selectRepo(repo.name)}
+                    >
+                      <span className="ui-row-icon" aria-hidden="true">
+                        <GitBranch size={19} strokeWidth={1.85} />
+                      </span>
+                      <div className="ui-row-main">
+                        <div className="ui-row-title truncate">{title}</div>
+                        <div className="ui-row-sub truncate">
+                          {repo.branch || 'HEAD'}
+                          {repo.ahead > 0 ? ` ↑${repo.ahead}` : ''}
+                          {repo.behind > 0 ? ` ↓${repo.behind}` : ''}
                         </div>
-                        {dirtyCount > 0 ? (
-                          <span className="changes-status-pill is-changed">{dirtyCount} changed</span>
-                        ) : repo.behind > 0 ? (
-                          <span className="changes-status-pill is-behind">Behind</span>
-                        ) : (
-                          <span className="changes-status-pill is-clean">Clean</span>
-                        )}
-                      </button>
-                    </li>
+                      </div>
+                      {dirtyCount > 0 ? (
+                        <span className="count-badge count-badge-sm">{dirtyCount}</span>
+                      ) : repo.behind > 0 ? (
+                        <span className="health-pill health-pill-warn">Behind</span>
+                      ) : (
+                        <span className="health-pill health-pill-ok">Clean</span>
+                      )}
+                    </button>
                   )
                 })}
-              </ul>
+              </div>
             </div>
           ) : (
             activeRepo && (
               <RepoCard
-                key={activeRepo.name}
+                key={`${projectId}:${activeRepo.name}`}
                 projectId={projectId}
                 projectName={project?.name}
-                projectPath={project?.path}
                 repo={activeRepo}
+                repoCount={repos.length}
                 reloadTick={reloadTick}
-                expandSignal={expandSignals[activeRepo.name] ?? 0}
+                moreSignal={moreSignal}
+                onOpenRepoPicker={() => {
+                  setRepoQuery('')
+                  setRepoSheetOpen(true)
+                }}
                 onRefresh={refresh}
               />
             )
@@ -254,18 +293,20 @@ export default function Changes({ projectId }: { projectId: string }) {
             {repos.length > 1 && (
               <button
                 type="button"
-                className={`changes-repo-sheet-row${viewMode === 'all' ? ' is-selected' : ''}`}
+                className={`changes-branch-row${viewMode === 'all' ? ' is-selected' : ''}`}
                 onClick={() => {
                   setViewMode('all')
                   setRepoSheetOpen(false)
                 }}
               >
-                <div className="changes-repo-sheet-main">
-                  <div className="changes-repo-sheet-name">All repositories</div>
-                  <div className="changes-repo-sheet-sub">{repos.length} repositories in {project?.name ?? 'project'}</div>
+                <div className="ui-row-main">
+                  <div className="ui-row-title">All repositories</div>
+                  <div className="ui-row-sub">
+                    {repos.length} repositories in {project?.name ?? 'project'}
+                  </div>
                 </div>
-                <span className={`changes-radio${viewMode === 'all' ? ' is-checked' : ''}`}>
-                  {viewMode === 'all' && <Check size={14} strokeWidth={2.8} aria-hidden="true" />}
+                <span className={`changes-radio${viewMode === 'all' ? ' is-checked' : ''}`} aria-hidden="true">
+                  {viewMode === 'all' && <Check size={14} strokeWidth={3} />}
                 </span>
               </button>
             )}
@@ -280,19 +321,18 @@ export default function Changes({ projectId }: { projectId: string }) {
                 <button
                   key={repo.name}
                   type="button"
-                  className={`changes-repo-sheet-row${isSelected ? ' is-selected' : ''}`}
+                  className={`changes-branch-row${isSelected ? ' is-selected' : ''}`}
                   onClick={() => selectRepo(repo.name)}
                 >
-                  <div className="changes-repo-sheet-main">
-                    <div className="changes-repo-sheet-name truncate">{title}</div>
-                    <div className="changes-repo-sheet-sub truncate">
+                  <div className="ui-row-main">
+                    <div className="ui-row-title truncate">{title}</div>
+                    <div className="ui-row-sub truncate">
                       {repo.branch || 'HEAD'}
-                      {project?.path ? ` · ${project.path}` : ''}
+                      {dirtyCount > 0 ? ` · ${dirtyCount} changed` : ' · clean'}
                     </div>
                   </div>
-                  {dirtyCount > 0 && <span className="changes-pill-badge is-orange">{dirtyCount}</span>}
-                  <span className={`changes-radio${isSelected ? ' is-checked' : ''}`}>
-                    {isSelected && <Check size={14} strokeWidth={2.8} aria-hidden="true" />}
+                  <span className={`changes-radio${isSelected ? ' is-checked' : ''}`} aria-hidden="true">
+                    {isSelected && <Check size={14} strokeWidth={3} />}
                   </span>
                 </button>
               )

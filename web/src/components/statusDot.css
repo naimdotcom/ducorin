@@ -1,0 +1,44 @@
+.status-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.status-dot-sm {
+  width: 8px;
+  height: 8px;
+}
+
+.status-working {
+  background: var(--ok);
+  animation: status-pulse 1.6s ease-in-out infinite;
+}
+
+.status-needs_you {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.status-idle {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+
+.status-ok {
+  background: var(--ok);
+}
+
+@keyframes status-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-working {
+    animation: none;
+  }
+}

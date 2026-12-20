@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const sampleSession = `{"type":"session-owner","sessionId":"s1"}
@@ -138,5 +139,25 @@ func TestSessionKey(t *testing.T) {
 		if _, _, ok := library.SessionKey(path); ok {
 			t.Errorf("%q accepted", path)
 		}
+	}
+}
+
+func TestListProjectsNamesAgentsNewestFirst(t *testing.T) {
+	root := t.TempDir()
+	project := "-Users-me-My-Project"
+	claudePath := writeSession(t, root, project, "claude-chat", sampleSession)
+	writeSession(t, root, project, "codex-chat", `{"type":"agent-session","agent":"codex","agentSession":"c1","cwd":"/Users/me/My Project"}`+"\n")
+	writeSession(t, root, project, "codex-again", `{"type":"agent-session","agent":"codex","agentSession":"c2","cwd":"/Users/me/My Project"}`+"\n")
+	older := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(claudePath, older, older); err != nil {
+		t.Fatal(err)
+	}
+
+	projects, err := NewLibrary(root).ListProjects()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 1 || strings.Join(projects[0].Agents, ",") != "codex,claude" {
+		t.Fatalf("agents should be listed once each, newest first, got %+v", projects)
 	}
 }

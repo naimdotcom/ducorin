@@ -1,0 +1,15 @@
+.you-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.you-group {
+  margin: 0;
+}
+
+.you-connection-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

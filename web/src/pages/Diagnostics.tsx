@@ -1,7 +1,20 @@
-import { Check, ChevronLeft, Copy, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import {
+  AlertTriangle,
+  Bell,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  FileText,
+  Puzzle,
+  RefreshCw,
+  Shield,
+  Wifi,
+} from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'wouter'
 import { errorMessage, useApi } from '../api'
-import DrawerButton from '../components/DrawerButton'
+import Sheet from '../chat/Sheet'
 import IconLink from '../components/IconLink'
 import { formatDate } from '../format'
 import './diagnostics.css'
@@ -31,10 +44,47 @@ type DiagnosticsReport = {
   logTail: string[]
 }
 
+const connectionIds = new Set([
+  'tether',
+  'tailscale',
+  'certificate',
+  'push_subscriptions',
+  'quiet_hours',
+  'notification_failures',
+])
+
 const statusLabels: Record<DiagnosticStatus, string> = {
   ok: 'OK',
   warning: 'Warning',
   problem: 'Problem',
+}
+
+function checkIcon(check: DiagnosticCheck): ReactNode {
+  if (check.status !== 'ok') {
+    return <AlertTriangle size={20} strokeWidth={1.85} aria-hidden="true" />
+  }
+  switch (check.id) {
+    case 'tailscale':
+      return <Wifi size={20} strokeWidth={1.85} aria-hidden="true" />
+    case 'certificate':
+      return <Shield size={20} strokeWidth={1.85} aria-hidden="true" />
+    case 'push_subscriptions':
+    case 'quiet_hours':
+    case 'notification_failures':
+      return <Bell size={20} strokeWidth={1.85} aria-hidden="true" />
+    default:
+      return <Puzzle size={20} strokeWidth={1.85} aria-hidden="true" />
+  }
+}
+
+function fixHref(check: DiagnosticCheck): string | undefined {
+  if (check.id === 'hooks' || check.id === 'claude' || !connectionIds.has(check.id)) {
+    return '/settings/agents'
+  }
+  if (check.id === 'push_subscriptions' || check.id === 'quiet_hours' || check.id === 'notification_failures') {
+    return '/settings/notifications'
+  }
+  return undefined
 }
 
 function formatReportText(report: DiagnosticsReport, includeLogs: boolean): string {
@@ -67,6 +117,8 @@ function formatReportText(report: DiagnosticsReport, includeLogs: boolean): stri
 
 export default function Diagnostics() {
   const diagnostics = useApi<DiagnosticsReport>('/api/diagnostics')
+  const [expandedFix, setExpandedFix] = useState<string>()
+  const [logOpen, setLogOpen] = useState(false)
   const [includeLogs, setIncludeLogs] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copyError, setCopyError] = useState<string>()
@@ -77,101 +129,192 @@ export default function Diagnostics() {
     try {
       await navigator.clipboard.writeText(formatReportText(diagnostics.data, includeLogs))
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
     } catch (caught) {
       setCopyError(errorMessage(caught))
     }
   }
 
+  const refresh = () => {
+    setCopied(false)
+    diagnostics.reload()
+  }
+
+  const report = diagnostics.data
+  const checks = report?.checks ?? []
+  const failingCount = checks.filter((check) => check.status !== 'ok').length
+  const subtitle = !report
+    ? diagnostics.error
+      ? 'Unable to run checks'
+      : 'Running checks…'
+    : failingCount === 0
+      ? 'All checks passing'
+      : `${failingCount} ${failingCount === 1 ? 'check needs' : 'checks need'} attention`
+
+  const connectionChecks = checks.filter((check) => connectionIds.has(check.id))
+  const agentChecks = checks.filter((check) => !connectionIds.has(check.id))
+
+  const renderCheckRow = (check: DiagnosticCheck) => {
+    const isOk = check.status === 'ok'
+    const isExpanded = expandedFix === check.id
+    const targetHref = !isOk ? fixHref(check) : undefined
+
+    return (
+      <div key={check.id} className="diagnostics-check-wrap">
+        <div className="ui-row">
+          <span className="ui-row-icon" aria-hidden="true">
+            {checkIcon(check)}
+          </span>
+          <div className="ui-row-main">
+            <div className="ui-row-title">{check.label}</div>
+            <div className="ui-row-sub diagnostics-detail">{check.detail}</div>
+          </div>
+          {isOk ? (
+            <span className="health-pill health-pill-ok">OK</span>
+          ) : check.fixHint ? (
+            <button
+              type="button"
+              className="diagnostics-fix-btn"
+              aria-expanded={isExpanded}
+              onClick={() => setExpandedFix((current) => (current === check.id ? undefined : check.id))}
+            >
+              Fix
+            </button>
+          ) : targetHref ? (
+            <Link className="diagnostics-fix-btn" href={targetHref}>
+              Fix
+            </Link>
+          ) : (
+            <span className="diagnostics-fix-label">Fix</span>
+          )}
+        </div>
+        {isExpanded && check.fixHint && (
+          <div className="diagnostics-fix-panel">
+            <p className="hint">{check.fixHint}</p>
+            {targetHref && (
+              <Link className="link-button diagnostics-fix-link" href={targetHref}>
+                Open settings
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
-      <main className="page diagnostics-page">
-      <header className="page-header">
-        <DrawerButton />
-        <IconLink href="/settings" label="Settings">
-          <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+    <main className="page diagnostics-page">
+      <header className="page-header diagnostics-header">
+        <IconLink href="/you" label="You">
+          <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
         </IconLink>
-        <h1>Diagnostics</h1>
+        <div className="diagnostics-header-text">
+          <h1>Diagnostics</h1>
+          <div className="diagnostics-header-sub">{subtitle}</div>
+        </div>
         <button
           type="button"
           className="icon-button"
-          onClick={diagnostics.reload}
+          onClick={refresh}
           disabled={diagnostics.loading}
           aria-label="Refresh diagnostics"
           title="Refresh diagnostics"
         >
-          <RefreshCw size={18} strokeWidth={1.75} aria-hidden="true" />
+          <RefreshCw size={18} strokeWidth={1.85} aria-hidden="true" />
         </button>
       </header>
 
       {diagnostics.error && <p className="form-error diagnostics-message">{diagnostics.error.message}</p>}
-      {diagnostics.loading && !diagnostics.data && <p className="hint diagnostics-message">Running checks…</p>}
 
-      {diagnostics.data && (
+      {report && (
         <>
-          <section className="diagnostics-summary" aria-label="Setup checklist">
-            <div className="diagnostics-summary-head"><strong>Setup checklist</strong><span>{diagnostics.data.checks.filter((check) => check.status === 'ok').length} of {diagnostics.data.checks.length}</span></div>
-            <div className="diagnostics-progress"><span style={{ width: `${diagnostics.data.checks.length ? diagnostics.data.checks.filter((check) => check.status === 'ok').length / diagnostics.data.checks.length * 100 : 0}%` }} /></div>
-          </section>
-          <h2 className="diagnostics-section-label">Checks</h2>
-          <ul className="diagnostics-checks">
-            {diagnostics.data.checks.map((check) => (
-              <li key={check.id} className="diagnostics-check">
-                <div className="diagnostics-check-main">
-                  <div className="diagnostics-check-title">{check.label}</div>
-                  <p className="diagnostics-detail">{check.detail}</p>
-                  {check.fixHint && <p className="diagnostics-hint">{check.fixHint}</p>}
+          {connectionChecks.length > 0 && (
+            <>
+              <div className="diagnostics-section-label">Connection</div>
+              <section className="ui-group" aria-label="Connection checks">
+                {connectionChecks.map(renderCheckRow)}
+              </section>
+            </>
+          )}
+
+          {agentChecks.length > 0 && (
+            <>
+              <div className="diagnostics-section-label">Agents</div>
+              <section className="ui-group" aria-label="Agent checks">
+                {agentChecks.map(renderCheckRow)}
+              </section>
+            </>
+          )}
+
+          {report.recentFailures.length > 0 && (
+            <>
+              <div className="diagnostics-section-label">Recent notification failures</div>
+              <section className="ui-group" aria-label="Recent notification failures">
+                {report.recentFailures.map((failure, index) => (
+                  <div key={`${failure.time}-${index}`} className="ui-row ui-row-flush">
+                    <div className="ui-row-main">
+                      <div className="ui-row-title">
+                        {failure.channel}
+                        {failure.target ? ` · ${failure.target}` : ''}
+                        {failure.status ? ` · HTTP ${failure.status}` : ''}
+                      </div>
+                      <div className="ui-row-sub diagnostics-detail">
+                        {formatDate(failure.time)} — {failure.error}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </section>
+            </>
+          )}
+
+          <div className="diagnostics-section-label">Logs</div>
+          <section className="ui-group" aria-label="Logs">
+            <button type="button" className="ui-row" onClick={() => setLogOpen(true)}>
+              <span className="ui-row-icon" aria-hidden="true">
+                <FileText size={20} strokeWidth={1.8} />
+              </span>
+              <div className="ui-row-main">
+                <div className="ui-row-title">Server log</div>
+                <div className="ui-row-sub">
+                  {report.logTail.length === 0
+                    ? 'No log lines recorded yet'
+                    : `Last ${report.logTail.length} ${report.logTail.length === 1 ? 'line' : 'lines'}`}
                 </div>
-                <span className={`diagnostics-badge diagnostics-badge-${check.status}`}>
-                  {statusLabels[check.status]}
-                </span>
-              </li>
-            ))}
-          </ul>
+              </div>
+              <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
+            </button>
+          </section>
 
           <div className="diagnostics-actions">
-            <label className="choice">
+            <label className="diagnostics-include-logs">
               <input
                 type="checkbox"
                 checked={includeLogs}
-                onChange={(event) => setIncludeLogs(event.target.checked)}
+                onChange={(event) => {
+                  setCopied(false)
+                  setIncludeLogs(event.target.checked)
+                }}
               />
-              Include log tail
+              <span>Include log tail</span>
             </label>
-            <button type="button" className="secondary-button" onClick={copyReport}>
-              {copied ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.75} aria-hidden="true" />}
-              {copied ? 'Copied' : 'Copy report'}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyReport()}>
+              {copied ? <Check size={15} strokeWidth={2.2} aria-hidden="true" /> : <Copy size={15} strokeWidth={1.8} aria-hidden="true" />}
+              <span>{copied ? 'Copied' : 'Copy report'}</span>
             </button>
           </div>
           {copyError && <p className="form-error">{copyError}</p>}
 
-          {diagnostics.data.recentFailures.length > 0 && (
-            <section className="card">
-              <h2>Recent notification failures</h2>
-              <ul className="diagnostics-failures">
-                {diagnostics.data.recentFailures.map((failure, index) => (
-                  <li key={`${failure.time}-${index}`} className="diagnostics-failure-item">
-                    <div>
-                      <strong>{failure.channel}</strong>
-                      {failure.target && ` · ${failure.target}`}
-                      {failure.status ? ` · HTTP ${failure.status}` : ''}
-                    </div>
-                    <div className="hint">
-                      {formatDate(failure.time)} — {failure.error}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {logOpen && (
+            <Sheet title="Server log" tall onClose={() => setLogOpen(false)}>
+              <div className="diagnostics-log-sheet">
+                {report.logTail.length === 0 ? (
+                  <p className="hint">No log lines recorded yet.</p>
+                ) : (
+                  <pre className="diagnostics-log">{report.logTail.join('\n')}</pre>
+                )}
+              </div>
+            </Sheet>
           )}
-
-          <section className="card">
-            <h2>Log tail</h2>
-            {diagnostics.data.logTail.length === 0 ? (
-              <p className="hint">No log lines recorded yet.</p>
-            ) : (
-              <pre className="diagnostics-log">{diagnostics.data.logTail.join('\n')}</pre>
-            )}
-          </section>
         </>
       )}
     </main>

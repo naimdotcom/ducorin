@@ -1,13 +1,12 @@
 import {
   Archive,
   ArchiveRestore,
+  ArrowDown,
   ArrowDownUp,
   Check,
   ChevronDown,
-  ChevronRight,
-  Download,
-  Ellipsis,
-  Folder,
+  ChevronLeft,
+  FolderGit2,
   GitBranch,
   Loader2,
   Minus,
@@ -17,24 +16,25 @@ import {
   Undo2,
   Upload,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { apiPost, errorMessage, useApi } from '../api'
-import { claudeAgentId, useAgent } from '../chat/useAgent'
-import Diff from '../chat/Diff'
 import Sheet from '../chat/Sheet'
+import { claudeAgentId, useAgent } from '../chat/useAgent'
 import type {
   GitFileDiff,
   GitFileStatus,
   GitMessageResult,
   GitOutputResult,
   GitRepoStatus,
+  Hunk,
 } from '../types'
 import BranchSheet from './BranchSheet'
 import CommitGraph from './CommitGraph'
 import {
   repoDisplayName,
   repoDomId,
-  statusLabels,
+  splitFilePath,
   type RepoAction,
   type RepoStatusState,
 } from './gitHelpers'
@@ -42,24 +42,69 @@ import {
 type Props = {
   projectId: string
   projectName?: string
-  projectPath?: string
   repo: GitRepoStatus
+  repoCount: number
   reloadTick: number
-  expandSignal: number
+  moreSignal: number
+  onOpenRepoPicker: () => void
   onRefresh: () => void
 }
 
-type DiffTarget = {
-  path: string
-  section: 'staged' | 'unstaged'
+function NumberedDiff({ hunks }: { hunks: Hunk[] }) {
+  return (
+    <div className="changes-diff-lines">
+      {hunks.map((hunk, hunkIndex) => {
+        let oldLine = hunk.oldStart
+        let newLine = hunk.newStart
+        return (
+          <div key={hunkIndex} className="changes-diff-hunk">
+            {hunkIndex > 0 && <div className="changes-diff-gap">⋯</div>}
+            {hunk.lines.map((rawLine, lineIndex) => {
+              const marker = rawLine[0]
+              const isAdded = marker === '+'
+              const isRemoved = marker === '-'
+              const lineNum = isAdded ? newLine : oldLine
+              if (isAdded) {
+                newLine += 1
+              } else if (isRemoved) {
+                oldLine += 1
+              } else {
+                oldLine += 1
+                newLine += 1
+              }
+              const rowClass = [
+                'changes-diff-line',
+                isAdded ? 'is-added' : isRemoved ? 'is-removed' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')
+              return (
+                <div key={lineIndex} className={rowClass}>
+                  <span className="changes-diff-ln" aria-hidden="true">
+                    {lineNum}
+                  </span>
+                  <span className="changes-diff-marker" aria-hidden="true">
+                    {isAdded ? '+' : isRemoved ? '−' : ' '}
+                  </span>
+                  <span className="changes-diff-code">{rawLine.slice(1) || ' '}</span>
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 export default function RepoCard({
   projectId,
   projectName,
-  projectPath,
   repo,
+  repoCount,
   reloadTick,
+  moreSignal,
+  onOpenRepoPicker,
   onRefresh,
 }: Props) {
   const claudeReady = useAgent(claudeAgentId).kind === 'ready'
@@ -69,27 +114,48 @@ export default function RepoCard({
   const stagedFiles = files.filter((file) => file.staged)
   const unstagedFiles = files.filter((file) => file.unstaged)
 
-  const [expandedDiff, setExpandedDiff] = useState<DiffTarget | null>(null)
-  const [selected, setSelected] = useState<Record<string, boolean>>({})
+  const [selectedOverride, setSelectedOverride] = useState<Record<string, boolean> | null>(null)
   const [message, setMessage] = useState('')
   const [statusState, setStatusState] = useState<RepoStatusState>({ kind: 'idle' })
 
+  const [diffFilePath, setDiffFilePath] = useState<string | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [branchSheetOpen, setBranchSheetOpen] = useState(false)
   const [moreSheetOpen, setMoreSheetOpen] = useState(false)
-  const [commitConfirmOpen, setCommitConfirmOpen] = useState(false)
+  const [commitSheetOpen, setCommitSheetOpen] = useState(false)
   const [discardTarget, setDiscardTarget] = useState<string | null>(null)
+  const [prevMoreSignal, setPrevMoreSignal] = useState(moreSignal)
 
-  const diffUrl = expandedDiff
-    ? `/api/projects/${encodedProject}/git/diff?repo=${encodeURIComponent(repo.name)}&path=${encodeURIComponent(expandedDiff.path)}&_r=${reloadTick}`
+  if (moreSignal !== prevMoreSignal) {
+    setPrevMoreSignal(moreSignal)
+    if (moreSignal > 0) setMoreSheetOpen(true)
+  }
+
+  const diffFile = diffFilePath ? files.find((file) => file.path === diffFilePath) : undefined
+  const diffUrl = diffFilePath
+    ? `/api/projects/${encodedProject}/git/diff?repo=${encodeURIComponent(repo.name)}&path=${encodeURIComponent(diffFilePath)}&_r=${reloadTick}`
     : null
   const diff = useApi<GitFileDiff>(diffUrl)
 
+  useEffect(() => {
+    if (!diffFilePath || discardTarget) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDiffFilePath(null)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [diffFilePath, discardTarget])
+
+  const selectedMap: Record<string, boolean> =
+    selectedOverride ?? Object.fromEntries(files.filter((file) => file.staged).map((file) => [file.path, true]))
+
   const busy = statusState.kind === 'busy'
   const busyAction = statusState.kind === 'busy' ? statusState.action : null
-  const selectedFiles = files.filter((file) => selected[file.path]).map((file) => file.path)
+  const selectedFiles = files.filter((file) => selectedMap[file.path]).map((file) => file.path)
   const allSelected = files.length > 0 && selectedFiles.length === files.length
   const trimmedMessage = message.trim()
   const title = repoDisplayName(repo.name, projectName)
+  const commitCountLabel = `${selectedFiles.length} ${selectedFiles.length === 1 ? 'file' : 'files'}`
 
   const clearFeedback = () => {
     if (statusState.kind !== 'idle' || statusState.notice) {
@@ -110,25 +176,19 @@ export default function RepoCard({
   }
 
   const toggleSelect = (path: string) => {
-    setSelected((prev) => ({ ...prev, [path]: !prev[path] }))
+    setSelectedOverride({ ...selectedMap, [path]: !selectedMap[path] })
     clearFeedback()
   }
 
   const toggleSelectAll = () => {
     if (allSelected) {
-      setSelected({})
+      setSelectedOverride({})
     } else {
       const next: Record<string, boolean> = {}
       for (const file of files) next[file.path] = true
-      setSelected(next)
+      setSelectedOverride(next)
     }
     clearFeedback()
-  }
-
-  const toggleExpandFile = (path: string, section: 'staged' | 'unstaged') => {
-    setExpandedDiff((current) =>
-      current && current.path === path && current.section === section ? null : { path, section },
-    )
   }
 
   const performSync = () => {
@@ -209,12 +269,10 @@ export default function RepoCard({
         repo: repo.name,
         files: [target],
       })
-      if (expandedDiff?.path === target) setExpandedDiff(null)
-      setSelected((prev) => {
-        const next = { ...prev }
-        delete next[target]
-        return next
-      })
+      if (diffFilePath === target) setDiffFilePath(null)
+      const next = { ...selectedMap }
+      delete next[target]
+      setSelectedOverride(next)
       onRefresh()
       return result.output || `Discarded ${target}.`
     })
@@ -222,7 +280,6 @@ export default function RepoCard({
   }
 
   const suggestMessage = () => {
-    if (selectedFiles.length === 0) toggleSelectAll()
     const messageFiles = selectedFiles.length > 0 ? selectedFiles : files.map((file) => file.path)
     void runAction('message', async () => {
       const result = await apiPost<GitMessageResult>(`/api/projects/${encodedProject}/git/message`, {
@@ -234,47 +291,55 @@ export default function RepoCard({
     })
   }
 
-  const performCommit = async () => {
-    const ok = await runAction('commit', async () => {
-      const result = await apiPost<GitOutputResult>(`/api/projects/${encodedProject}/git/commit`, {
+  const performCommit = async (andPush: boolean) => {
+    const ok = await runAction(andPush ? 'push' : 'commit', async () => {
+      const commitResult = await apiPost<GitOutputResult>(`/api/projects/${encodedProject}/git/commit`, {
         repo: repo.name,
         message: trimmedMessage,
         files: selectedFiles,
       })
-      setMessage('')
-      setSelected({})
-      if (expandedDiff && selectedFiles.includes(expandedDiff.path)) {
-        setExpandedDiff(null)
+      if (andPush) {
+        const pushResult = await apiPost<GitOutputResult>(`/api/projects/${encodedProject}/git/sync`, {
+          repo: repo.name,
+          action: 'push',
+        })
+        setMessage('')
+        setSelectedOverride(null)
+        if (diffFilePath && selectedFiles.includes(diffFilePath)) setDiffFilePath(null)
+        onRefresh()
+        return pushResult.output || 'Committed and pushed.'
       }
+      setMessage('')
+      setSelectedOverride(null)
+      if (diffFilePath && selectedFiles.includes(diffFilePath)) setDiffFilePath(null)
       onRefresh()
-      return result.output || 'Committed.'
+      return commitResult.output || 'Committed.'
     })
-    if (ok) setCommitConfirmOpen(false)
+    if (ok) setCommitSheetOpen(false)
   }
 
   const renderSyncLabel = () => {
     if (!repo.hasRemote && !repo.upstream) return <span>No remote</span>
     if (!repo.upstream) return <span>Publish</span>
-    if (repo.behind > 0 || repo.ahead > 0) {
-      return (
-        <>
-          <span>Sync</span>
-          <span className="changes-ab">
-            {repo.behind > 0 && <span>↓{repo.behind}</span>}
-            {repo.ahead > 0 && <span>↑{repo.ahead}</span>}
-          </span>
-        </>
-      )
-    }
+    if (repo.behind > 0 && repo.ahead > 0) return <span>Sync ↓{repo.behind} ↑{repo.ahead}</span>
+    if (repo.behind > 0) return <span>Pull ↓{repo.behind}</span>
+    if (repo.ahead > 0) return <span>Push ↑{repo.ahead}</span>
     return <span>Fetch</span>
   }
 
-  const renderFileRow = (file: GitFileStatus, section: 'staged' | 'unstaged') => {
-    const isExpanded = expandedDiff?.path === file.path && expandedDiff.section === section
-    const isChecked = Boolean(selected[file.path])
-    const statusText = statusLabels[file.status] ?? file.status
+  const renderFileRow = (file: GitFileStatus) => {
+    const { fileName, folder } = splitFilePath(file.path)
+    const isChecked = Boolean(selectedMap[file.path])
+    const subParts = [folder || 'root']
+    if (file.staged && file.unstaged) subParts.push('staged + modified')
+    else if (file.staged) subParts.push('staged')
+    else if (file.status === 'untracked') subParts.push('new')
+    else if (file.status === 'deleted') subParts.push('deleted')
+    else if (file.status === 'conflicted') subParts.push('conflicted')
+    if (file.oldPath) subParts.push(`from ${file.oldPath}`)
+
     return (
-      <li key={`${section}:${file.path}`} className="changes-file">
+      <li key={file.path} className="changes-file">
         <div className="changes-file-row">
           <button
             type="button"
@@ -285,284 +350,312 @@ export default function RepoCard({
             disabled={busy}
             onClick={() => toggleSelect(file.path)}
           >
-            {isChecked && <Check size={15} strokeWidth={2.6} aria-hidden="true" />}
+            {isChecked && <Check size={14} strokeWidth={3} aria-hidden="true" />}
           </button>
 
           <button
             type="button"
-            className="changes-file-toggle"
-            aria-expanded={isExpanded}
-            onClick={() => toggleExpandFile(file.path, section)}
+            className="changes-file-open"
+            onClick={() => {
+              clearFeedback()
+              setDiffFilePath(file.path)
+            }}
           >
             <div className="changes-file-main">
-              <div className="changes-file-name truncate">{file.path}</div>
-              <div className="changes-file-sub">
-                {statusText}
-                {file.oldPath ? ` · from ${file.oldPath}` : ''}
-              </div>
+              <div className="changes-file-name truncate">{fileName}</div>
+              <div className="changes-file-sub truncate">{subParts.join(' · ')}</div>
             </div>
             <span className="changes-file-stats">
               {file.binary ? (
                 <span className="hint">binary</span>
               ) : (
                 <>
-                  <span className="added-count">+{file.added}</span>{' '}
-                  <span className="removed-count">−{file.removed}</span>
+                  <span className="changes-plus">+{file.added}</span>
+                  <span className="changes-minus">−{file.removed}</span>
                 </>
               )}
             </span>
-            <span className="changes-chevron" aria-hidden="true">
-              {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-            </span>
           </button>
-
-          <div className="changes-file-actions">
-            {section === 'staged' ? (
-              <button
-                type="button"
-                className="changes-file-action-btn"
-                disabled={busy}
-                onClick={() => performStage([file.path], false)}
-                aria-label={`Unstage ${file.path}`}
-                title="Unstage"
-              >
-                {busyAction === 'unstage' ? (
-                  <Loader2 size={15} className="changes-spin" aria-hidden="true" />
-                ) : (
-                  <Minus size={15} strokeWidth={2} aria-hidden="true" />
-                )}
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="changes-file-action-btn is-danger"
-                  disabled={busy}
-                  onClick={() => {
-                    clearFeedback()
-                    setDiscardTarget(file.path)
-                  }}
-                  aria-label={`Discard changes in ${file.path}`}
-                  title="Discard changes"
-                >
-                  <Undo2 size={15} strokeWidth={1.75} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="changes-file-action-btn"
-                  disabled={busy}
-                  onClick={() => performStage([file.path], true)}
-                  aria-label={`Stage ${file.path}`}
-                  title="Stage"
-                >
-                  {busyAction === 'stage' ? (
-                    <Loader2 size={15} className="changes-spin" aria-hidden="true" />
-                  ) : (
-                    <Plus size={15} strokeWidth={2} aria-hidden="true" />
-                  )}
-                </button>
-              </>
-            )}
-          </div>
         </div>
-
-        {isExpanded && (
-          <div className="changes-diff-wrap">
-            {diff.loading && !diff.data && <p className="changes-summary">Loading diff…</p>}
-            {diff.error && <p className="form-error">{diff.error.message}</p>}
-            {diff.data && diff.data.path === file.path && (
-              <>
-                {diff.data.summary && <p className="changes-summary">{diff.data.summary}</p>}
-                {diff.data.hunks && diff.data.hunks.length > 0 && <Diff hunks={diff.data.hunks} />}
-              </>
-            )}
-          </div>
-        )}
       </li>
     )
   }
 
+  const diffParts = diffFilePath ? splitFilePath(diffFilePath) : null
+  const diffAdded = diff?.data?.added ?? diffFile?.added ?? 0
+  const diffRemoved = diff?.data?.removed ?? diffFile?.removed ?? 0
+  const diffIsBinary = diff?.data?.binary ?? diffFile?.binary ?? false
+
   return (
     <section id={repoDomId(repo.name)} className="changes-repo-section" aria-label={title}>
-      <div className="changes-info-chips">
-        <button
-          type="button"
-          className="changes-info-chip"
-          disabled={busy}
-          onClick={() => {
-            clearFeedback()
-            setBranchSheetOpen(true)
-          }}
-          aria-label={`Switch branch in ${title} (current: ${repo.branch || 'HEAD'})`}
-        >
-          <GitBranch size={16} strokeWidth={1.8} aria-hidden="true" />
-          <span className="truncate">{repo.branch || 'HEAD'}</span>
-          {(repo.behind > 0 || repo.ahead > 0) && (
-            <span className="changes-ab">
-              {repo.behind > 0 && <span>↓{repo.behind}</span>}
-              {repo.ahead > 0 && <span>↑{repo.ahead}</span>}
-            </span>
-          )}
-        </button>
+      <div className="changes-scroll">
+        <div className="changes-toolbar">
+          <button
+            type="button"
+            className="chip chip-sm changes-toolbar-chip"
+            disabled={busy}
+            onClick={() => {
+              clearFeedback()
+              setBranchSheetOpen(true)
+            }}
+            aria-label={`Switch branch in ${title} (current: ${repo.branch || 'HEAD'})`}
+          >
+            <GitBranch size={14} strokeWidth={1.9} aria-hidden="true" />
+            <span className="truncate">{repo.branch || 'HEAD'}</span>
+            <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+          </button>
 
-        <button
-          type="button"
-          className="changes-info-chip"
-          disabled={busy || (!repo.hasRemote && !repo.upstream)}
-          onClick={performSync}
-          aria-label={`Sync ${title}`}
-        >
-          {busyAction === 'sync' ? (
-            <Loader2 size={15} className="changes-spin" aria-hidden="true" />
-          ) : !repo.upstream ? (
-            <Upload size={15} strokeWidth={1.8} aria-hidden="true" />
-          ) : (
-            <ArrowDownUp size={15} strokeWidth={1.8} aria-hidden="true" />
-          )}
-          {renderSyncLabel()}
-        </button>
+          <button
+            type="button"
+            className="chip chip-sm changes-toolbar-chip"
+            disabled={busy || (!repo.hasRemote && !repo.upstream)}
+            onClick={performSync}
+            aria-label={`Sync ${title}`}
+          >
+            {busyAction === 'sync' ? (
+              <Loader2 size={13} className="changes-spin" aria-hidden="true" />
+            ) : !repo.upstream ? (
+              <Upload size={13} strokeWidth={1.9} aria-hidden="true" />
+            ) : repo.behind > 0 && repo.ahead > 0 ? (
+              <ArrowDownUp size={13} strokeWidth={1.9} aria-hidden="true" />
+            ) : repo.ahead > 0 ? (
+              <Upload size={13} strokeWidth={1.9} aria-hidden="true" />
+            ) : (
+              <ArrowDown size={13} strokeWidth={2} aria-hidden="true" />
+            )}
+            {renderSyncLabel()}
+          </button>
 
-        {projectPath && (
-          <span className="changes-info-chip is-static truncate" title={projectPath}>
-            <Folder size={15} strokeWidth={1.8} aria-hidden="true" />
-            <span className="truncate">{repo.name === '.' ? projectPath : repo.name}</span>
+          <span className="changes-summary-count">
+            {isClean
+              ? 'Clean'
+              : `${files.length} ${files.length === 1 ? 'file' : 'files'} · ${stagedFiles.length} staged`}
           </span>
+        </div>
+
+        {statusState.kind === 'error' && !commitSheetOpen && !discardTarget && (
+          <p className="form-error changes-repo-feedback">{statusState.message}</p>
+        )}
+        {statusState.kind === 'idle' && statusState.notice && (
+          <p className="form-success changes-repo-feedback">{statusState.notice}</p>
         )}
 
-        <button
-          type="button"
-          className="changes-info-chip changes-more-chip"
-          disabled={busy}
-          onClick={() => {
-            clearFeedback()
-            setMoreSheetOpen(true)
-          }}
-          aria-label={`More git actions for ${title}`}
-          title="More git actions"
-        >
-          <Ellipsis size={16} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+        {isClean ? (
+          <div className="changes-clean-card">
+            Working tree is clean with no uncommitted changes.
+          </div>
+        ) : (
+          <>
+            <div className="section-label changes-files-header">
+              <span>Files</span>
+              <button
+                type="button"
+                className="section-label-action"
+                disabled={busy}
+                onClick={toggleSelectAll}
+              >
+                {allSelected ? 'Deselect all' : 'Select all'}
+              </button>
+            </div>
+
+            <ul className="changes-files-list">{files.map(renderFileRow)}</ul>
+          </>
+        )}
       </div>
 
-      {statusState.kind === 'error' && (
-        <p className="form-error changes-repo-feedback">{statusState.message}</p>
-      )}
-      {statusState.kind === 'idle' && statusState.notice && (
-        <p className="form-success changes-repo-feedback">{statusState.notice}</p>
-      )}
+      <footer className="changes-bottom-bar">
+        <button
+          type="button"
+          className="btn btn-secondary changes-history-btn"
+          onClick={() => setHistoryOpen(true)}
+        >
+          <GitBranch size={17} strokeWidth={1.9} aria-hidden="true" />
+          <span>History</span>
+        </button>
+        {!isClean && (
+          <button
+            type="button"
+            className="btn btn-primary changes-commit-btn"
+            disabled={selectedFiles.length === 0 || busy}
+            onClick={() => {
+              clearFeedback()
+              setCommitSheetOpen(true)
+            }}
+          >
+            Commit {commitCountLabel}
+          </button>
+        )}
+      </footer>
 
-      {isClean ? (
-        <div className="changes-clean-card">
-          Working tree is clean with no uncommitted changes.
-        </div>
-      ) : (
-        <>
-          <div className="changes-section-bar">
-            <span className="changes-section-heading">
-              Files · {selectedFiles.length} selected
-            </span>
-            <button
-              type="button"
-              className="changes-text-btn"
-              disabled={busy}
-              onClick={toggleSelectAll}
-            >
-              {allSelected ? 'Deselect all' : 'Select all'}
-            </button>
-          </div>
-
-          {stagedFiles.length > 0 && (
-            <div className="changes-group">
-              <div className="changes-group-header">
-                <span className="changes-group-label">Staged · {stagedFiles.length}</span>
-                <button
-                  type="button"
-                  className="changes-text-btn"
-                  disabled={busy}
-                  onClick={() => performStage(stagedFiles.map((file) => file.path), false)}
-                  aria-label={`Unstage all files in ${title}`}
-                >
-                  Unstage all
-                </button>
+      {diffFilePath &&
+        diffParts &&
+        createPortal(
+          <div className="changes-fullscreen" role="dialog" aria-modal="true" aria-label={diffParts.fileName}>
+            <header className="changes-fullscreen-header">
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setDiffFilePath(null)}
+                aria-label="Back to changes"
+              >
+                <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
+              </button>
+              <div className="changes-fullscreen-head-main">
+                <h2 className="changes-fullscreen-title truncate">{diffParts.fileName}</h2>
+                <div className="changes-fullscreen-sub truncate">{diffParts.folder || 'root'}</div>
               </div>
-              <ul className="changes-files-card">{stagedFiles.map((file) => renderFileRow(file, 'staged'))}</ul>
-            </div>
-          )}
-
-          {unstagedFiles.length > 0 && (
-            <div className="changes-group">
-              {stagedFiles.length > 0 && (
-                <div className="changes-group-header">
-                  <span className="changes-group-label">Changes · {unstagedFiles.length}</span>
-                  <button
-                    type="button"
-                    className="changes-text-btn"
-                    disabled={busy}
-                    onClick={() => performStage(unstagedFiles.map((file) => file.path), true)}
-                    aria-label={`Stage all files in ${title}`}
-                  >
-                    Stage all
-                  </button>
+              {!diffIsBinary && (
+                <div className="changes-file-stats changes-diff-head-stats">
+                  <span className="changes-plus">+{diffAdded}</span>
+                  <span className="changes-minus">−{diffRemoved}</span>
                 </div>
               )}
-              <ul className="changes-files-card">{unstagedFiles.map((file) => renderFileRow(file, 'unstaged'))}</ul>
-            </div>
-          )}
+            </header>
 
-          <div className="changes-commit-card" aria-label={`Commit changes in ${title}`}>
-            <div className="changes-commit-label">Commit message</div>
+            <div className="changes-fullscreen-body changes-diff-scroll">
+              {diff.loading && !diff.data && <p className="hint changes-state-pad">Loading diff…</p>}
+              {diff.error && <p className="form-error changes-state-pad">{diff.error.message}</p>}
+              {diff.data && (
+                <>
+                  {diff.data.summary && <p className="hint changes-state-pad">{diff.data.summary}</p>}
+                  {diff.data.hunks && diff.data.hunks.length > 0 ? (
+                    <NumberedDiff hunks={diff.data.hunks} />
+                  ) : (
+                    !diff.data.summary && <p className="hint changes-state-pad">No line diff available.</p>
+                  )}
+                </>
+              )}
+            </div>
+
+            <footer className="changes-fullscreen-footer">
+              <button
+                type="button"
+                className="btn btn-secondary changes-diff-discard-btn"
+                disabled={busy}
+                onClick={() => {
+                  clearFeedback()
+                  setDiscardTarget(diffFilePath)
+                }}
+              >
+                <Undo2 size={17} strokeWidth={1.9} aria-hidden="true" />
+                <span>Discard</span>
+              </button>
+              {diffFile?.staged && !diffFile.unstaged ? (
+                <button
+                  type="button"
+                  className="btn btn-primary changes-diff-stage-btn"
+                  disabled={busy}
+                  onClick={() => performStage([diffFilePath], false)}
+                >
+                  {busyAction === 'unstage' ? (
+                    <Loader2 size={17} className="changes-spin" aria-hidden="true" />
+                  ) : (
+                    <Minus size={17} strokeWidth={2.2} aria-hidden="true" />
+                  )}
+                  <span>Unstage file</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary changes-diff-stage-btn"
+                  disabled={busy}
+                  onClick={() => performStage([diffFilePath], true)}
+                >
+                  {busyAction === 'stage' ? (
+                    <Loader2 size={17} className="changes-spin" aria-hidden="true" />
+                  ) : (
+                    <Plus size={17} strokeWidth={2.2} aria-hidden="true" />
+                  )}
+                  <span>Stage file</span>
+                </button>
+              )}
+            </footer>
+          </div>,
+          document.body,
+        )}
+
+      {historyOpen && (
+        <CommitGraph
+          projectId={projectId}
+          repoName={repo.name}
+          branch={repo.branch}
+          reloadTick={reloadTick}
+          onClose={() => setHistoryOpen(false)}
+          onOpenBranches={() => setBranchSheetOpen(true)}
+        />
+      )}
+
+      {commitSheetOpen && (
+        <Sheet title={`Commit ${commitCountLabel}`} onClose={() => !busy && setCommitSheetOpen(false)}>
+          <div className="changes-commit-sheet">
             <textarea
-              className="changes-commit-input"
-              rows={2}
+              className="changes-commit-textarea"
+              rows={4}
               placeholder="Describe your changes…"
               aria-label={`Commit message for ${title}`}
               value={message}
               disabled={busy}
+              autoFocus
               onChange={(event) => setMessage(event.target.value)}
             />
-          </div>
 
-          <div className="changes-commit-buttons">
-            {claudeReady && <button
-              type="button"
-              className="changes-btn-secondary"
-              disabled={busy}
-              onClick={suggestMessage}
-              title="Draft a commit message with Claude"
-              aria-label={`Write commit message for ${title}`}
-            >
-              {busyAction === 'message' ? (
-                <Loader2 size={18} className="changes-spin" aria-hidden="true" />
-              ) : (
-                <Sparkles size={18} strokeWidth={1.8} aria-hidden="true" />
+            <div className="changes-commit-meta-actions">
+              {claudeReady && (
+                <button
+                  type="button"
+                  className="btn btn-secondary changes-commit-meta-btn"
+                  disabled={busy}
+                  onClick={suggestMessage}
+                >
+                  {busyAction === 'message' ? (
+                    <Loader2 size={17} className="changes-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles size={17} strokeWidth={1.9} aria-hidden="true" />
+                  )}
+                  <span>{busyAction === 'message' ? 'Writing…' : 'Write message'}</span>
+                </button>
               )}
-              <span>{busyAction === 'message' ? 'Writing…' : 'Write message'}</span>
-            </button>}
+              <button
+                type="button"
+                className="btn btn-secondary changes-commit-meta-btn"
+                disabled={busy}
+                onClick={() => setBranchSheetOpen(true)}
+              >
+                <GitBranch size={17} strokeWidth={1.9} aria-hidden="true" />
+                <span className="truncate">{repo.branch || 'HEAD'}</span>
+                <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+
+            {statusState.kind === 'error' && <p className="form-error">{statusState.message}</p>}
+
             <button
               type="button"
-              className="changes-btn-primary"
-              disabled={selectedFiles.length === 0 || !trimmedMessage || busy}
-              onClick={() => {
-                clearFeedback()
-                setCommitConfirmOpen(true)
-              }}
+              className="btn btn-primary btn-block changes-commit-submit"
+              disabled={!trimmedMessage || selectedFiles.length === 0 || busy}
+              onClick={() => void performCommit(false)}
             >
               {busyAction === 'commit' ? (
                 <>
-                  <Loader2 size={18} className="changes-spin" aria-hidden="true" />
+                  <Loader2 size={17} className="changes-spin" aria-hidden="true" />
                   <span>Committing…</span>
                 </>
               ) : (
-                <span>
-                  Commit {selectedFiles.length} {selectedFiles.length === 1 ? 'file' : 'files'}
-                </span>
+                <span>Commit {commitCountLabel}</span>
               )}
             </button>
-          </div>
-        </>
-      )}
 
-      <CommitGraph projectId={projectId} repoName={repo.name} reloadTick={reloadTick} />
+            <button
+              type="button"
+              className="changes-commit-push-link"
+              disabled={!trimmedMessage || selectedFiles.length === 0 || busy || !repo.hasRemote}
+              onClick={() => void performCommit(true)}
+            >
+              {busyAction === 'push' ? 'Committing and pushing…' : 'Commit and push'}
+            </button>
+          </div>
+        </Sheet>
+      )}
 
       {branchSheetOpen && (
         <BranchSheet
@@ -580,13 +673,79 @@ export default function RepoCard({
       {moreSheetOpen && (
         <Sheet title={`Actions · ${title}`} onClose={() => !busy && setMoreSheetOpen(false)}>
           <div className="changes-sheet-stack">
+            {repoCount > 1 && (
+              <button
+                type="button"
+                className="sheet-option"
+                disabled={busy}
+                onClick={() => {
+                  setMoreSheetOpen(false)
+                  onOpenRepoPicker()
+                }}
+              >
+                <FolderGit2 size={17} strokeWidth={1.75} aria-hidden="true" />
+                <span className="sheet-option-text">
+                  <span className="sheet-option-label">Switch repository</span>
+                  <span className="sheet-option-description">{repoCount} repositories in this project</span>
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="sheet-option"
+              disabled={busy}
+              onClick={() => {
+                setMoreSheetOpen(false)
+                onRefresh()
+              }}
+            >
+              <RefreshCw size={17} strokeWidth={1.75} aria-hidden="true" />
+              <span className="sheet-option-text">
+                <span className="sheet-option-label">Refresh status</span>
+                <span className="sheet-option-description">Reload files, branch, and remote state</span>
+              </span>
+            </button>
+            {unstagedFiles.length > 0 && (
+              <button
+                type="button"
+                className="sheet-option"
+                disabled={busy}
+                onClick={() => {
+                  setMoreSheetOpen(false)
+                  performStage(unstagedFiles.map((file) => file.path), true)
+                }}
+              >
+                <Plus size={17} strokeWidth={1.75} aria-hidden="true" />
+                <span className="sheet-option-text">
+                  <span className="sheet-option-label">Stage all ({unstagedFiles.length})</span>
+                  <span className="sheet-option-description">Stage every changed file for commit</span>
+                </span>
+              </button>
+            )}
+            {stagedFiles.length > 0 && (
+              <button
+                type="button"
+                className="sheet-option"
+                disabled={busy}
+                onClick={() => {
+                  setMoreSheetOpen(false)
+                  performStage(stagedFiles.map((file) => file.path), false)
+                }}
+              >
+                <Minus size={17} strokeWidth={1.75} aria-hidden="true" />
+                <span className="sheet-option-text">
+                  <span className="sheet-option-label">Unstage all ({stagedFiles.length})</span>
+                  <span className="sheet-option-description">Move all staged files back to unstaged</span>
+                </span>
+              </button>
+            )}
             <button
               type="button"
               className="sheet-option"
               disabled={busy || !repo.hasRemote}
               onClick={() => performSingleSync('fetch')}
             >
-              <RefreshCw size={17} strokeWidth={1.75} aria-hidden="true" />
+              <ArrowDown size={17} strokeWidth={1.75} aria-hidden="true" />
               <span className="sheet-option-text">
                 <span className="sheet-option-label">Fetch</span>
                 <span className="sheet-option-description">Fetch all remotes and prune deleted branches</span>
@@ -598,10 +757,12 @@ export default function RepoCard({
               disabled={busy || !repo.upstream}
               onClick={() => performSingleSync('pull')}
             >
-              <Download size={17} strokeWidth={1.75} aria-hidden="true" />
+              <ArrowDown size={17} strokeWidth={1.75} aria-hidden="true" />
               <span className="sheet-option-text">
                 <span className="sheet-option-label">Pull</span>
-                <span className="sheet-option-description">Fast-forward pull from {repo.upstream || 'upstream'}</span>
+                <span className="sheet-option-description">
+                  Fast-forward pull from {repo.upstream || 'upstream'}
+                </span>
               </span>
             </button>
             <button
@@ -612,7 +773,9 @@ export default function RepoCard({
             >
               <Upload size={17} strokeWidth={1.75} aria-hidden="true" />
               <span className="sheet-option-text">
-                <span className="sheet-option-label">{repo.upstream ? 'Push' : 'Push (set upstream)'}</span>
+                <span className="sheet-option-label">
+                  {repo.upstream ? 'Push' : 'Push (set upstream)'}
+                </span>
                 <span className="sheet-option-description">
                   {repo.upstream ? `Push commits to ${repo.upstream}` : 'Push and track remote branch'}
                 </span>
@@ -660,7 +823,7 @@ export default function RepoCard({
             <div className="changes-confirm-actions">
               <button
                 type="button"
-                className="secondary-button"
+                className="btn btn-secondary"
                 disabled={busy}
                 onClick={() => setDiscardTarget(null)}
               >
@@ -668,7 +831,7 @@ export default function RepoCard({
               </button>
               <button
                 type="button"
-                className="primary-button changes-danger-button"
+                className="btn btn-danger"
                 disabled={busy}
                 onClick={() => void performDiscard()}
               >
@@ -679,48 +842,6 @@ export default function RepoCard({
                   </>
                 ) : (
                   <span>Discard</span>
-                )}
-              </button>
-            </div>
-          </div>
-        </Sheet>
-      )}
-
-      {commitConfirmOpen && (
-        <Sheet title="Confirm commit" onClose={() => !busy && setCommitConfirmOpen(false)}>
-          <div className="changes-confirm-body">
-            <p className="hint">
-              Commit {selectedFiles.length} {selectedFiles.length === 1 ? 'file' : 'files'} in <strong>{title}</strong>?
-            </p>
-            <p className="changes-confirm-message">{trimmedMessage}</p>
-            <ul className="changes-confirm-files">
-              {selectedFiles.map((filePath) => (
-                <li key={filePath}>{filePath}</li>
-              ))}
-            </ul>
-            {statusState.kind === 'error' && <p className="form-error">{statusState.message}</p>}
-            <div className="changes-confirm-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy}
-                onClick={() => setCommitConfirmOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="primary-button"
-                disabled={busy}
-                onClick={() => void performCommit()}
-              >
-                {busyAction === 'commit' ? (
-                  <>
-                    <Loader2 size={15} className="changes-spin" aria-hidden="true" />
-                    <span>Committing…</span>
-                  </>
-                ) : (
-                  <span>Commit</span>
                 )}
               </button>
             </div>

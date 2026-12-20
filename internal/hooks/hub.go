@@ -62,14 +62,18 @@ type Input struct {
 
 // Permission is a tool call (or an AskUserQuestion) waiting for an answer from Tether.
 type Permission struct {
-	ID          string          `json:"id"`
-	Project     string          `json:"project"`
-	Session     string          `json:"session"`
-	ProjectName string          `json:"projectName"`
-	ToolName    string          `json:"toolName"`
-	ToolInput   json.RawMessage `json:"toolInput"`
-	Suggestions []Suggestion    `json:"suggestions"`
-	CreatedAt   time.Time       `json:"createdAt"`
+	ID           string          `json:"id"`
+	Project      string          `json:"project"`
+	Session      string          `json:"session"`
+	ProjectName  string          `json:"projectName"`
+	SessionTitle string          `json:"sessionTitle"`
+	Agent        string          `json:"agent"`
+	ToolName     string          `json:"toolName"`
+	ToolInput    json.RawMessage `json:"toolInput"`
+	Suggestions  []Suggestion    `json:"suggestions"`
+	CreatedAt    time.Time       `json:"createdAt"`
+	// DraftAnswers are AskUserQuestion answers saved for later, keyed by question text, until the request is answered.
+	DraftAnswers map[string]string `json:"draftAnswers,omitempty"`
 
 	inputKey string
 	done     chan struct{}
@@ -273,18 +277,28 @@ func (hub *Hub) HoldForPhone(ctx context.Context, input Input) (decision Decisio
 	return hub.hold(ctx, current, input)
 }
 
+// agentOf names the add-on that runs a chat; chats without a recorded agent are Claude Code's own.
+func (hub *Hub) agentOf(current session) string {
+	if agentID, _ := hub.library.SessionAgent(current.project, current.id); agentID != "" {
+		return agentID
+	}
+	return "claude"
+}
+
 func (hub *Hub) hold(ctx context.Context, current session, input Input) (decision Decision, ok bool) {
 	permission := &Permission{
-		ID:          randomID(),
-		Project:     current.project,
-		Session:     current.id,
-		ProjectName: current.name,
-		ToolName:    input.ToolName,
-		ToolInput:   input.ToolInput,
-		Suggestions: suggestionsOf(input.PermissionSuggestions),
-		CreatedAt:   hub.now(),
-		inputKey:    inputKey(input.ToolName, input.ToolInput),
-		done:        make(chan struct{}),
+		ID:           randomID(),
+		Project:      current.project,
+		Session:      current.id,
+		ProjectName:  current.name,
+		SessionTitle: hub.library.SessionTitle(current.project, current.id),
+		Agent:        hub.agentOf(current),
+		ToolName:     input.ToolName,
+		ToolInput:    input.ToolInput,
+		Suggestions:  suggestionsOf(input.PermissionSuggestions),
+		CreatedAt:    hub.now(),
+		inputKey:     inputKey(input.ToolName, input.ToolInput),
+		done:         make(chan struct{}),
 	}
 	hub.mutex.Lock()
 	var staleIDs []string
@@ -325,6 +339,28 @@ func (hub *Hub) hold(ctx context.Context, current session, input Input) (decisio
 }
 
 var ErrNoSuchPermission = errors.New("this request was already answered or withdrawn")
+
+// SaveDraft keeps unfinished answers to a held AskUserQuestion so any device can finish them later.
+func (hub *Hub) SaveDraft(id string, answers map[string]string) error {
+	hub.mutex.Lock()
+	permission, ok := hub.permissions[id]
+	if !ok {
+		hub.mutex.Unlock()
+		return ErrNoSuchPermission
+	}
+	if permission.ToolName != "AskUserQuestion" {
+		hub.mutex.Unlock()
+		return ReplyError("only questions can be saved for later")
+	}
+	draft := make(map[string]string, len(answers))
+	for question, answer := range answers {
+		draft[question] = answer
+	}
+	permission.DraftAnswers = draft
+	hub.mutex.Unlock()
+	hub.broadcast()
+	return nil
+}
 
 // Answer resolves a held request with an answer from the computer.
 func (hub *Hub) Answer(id string, reply Reply) error {

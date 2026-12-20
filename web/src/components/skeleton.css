@@ -1,33 +1,60 @@
 .skeleton {
-  border-radius: 7px;
-  background: var(--border);
-  animation: skeleton-pulse 1.5s ease-in-out infinite;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2));
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
 }
 
-@keyframes skeleton-pulse {
-  0%,
-  100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 0.45;
+@keyframes skeleton-shimmer {
+  to {
+    background-position: -200% 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
-    opacity: 0.7;
+    background: var(--surface-2);
   }
+}
+
+.skeleton-home {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 8px 0;
+}
+
+.skeleton-chip-bar {
+  height: 34px;
+  width: 70%;
+  border-radius: 17px;
+}
+
+.skeleton-banner {
+  height: 68px;
+  width: 100%;
+  border-radius: 18px;
 }
 
 .skeleton-list {
   display: flex;
   flex-direction: column;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
+  gap: 18px;
+  padding: 8px 0;
+}
+
+.skeleton-item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skeleton-tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  flex-shrink: 0;
 }
 
 .skeleton-history {
@@ -36,33 +63,22 @@
   gap: 8px;
 }
 
-.skeleton-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-
-.skeleton-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-}
-
-.skeleton-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-
 .skeleton-row-main {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.skeleton-title-sm {
+  height: 14px;
+  width: 55%;
+}
+
+.skeleton-subtitle-lg {
+  height: 11px;
+  width: 80%;
 }
 
 .skeleton-title {
@@ -105,7 +121,7 @@
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--tool-background);
+  background: var(--surface-2);
 }
 
 .skeleton-line {

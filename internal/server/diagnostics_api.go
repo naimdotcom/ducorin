@@ -14,6 +14,7 @@ import (
 	"tether/internal/agent"
 	"time"
 
+	"tether/internal/auth"
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
@@ -46,6 +47,7 @@ type DiagnosticCheck struct {
 
 type DiagnosticsReport struct {
 	GeneratedAt    time.Time            `json:"generatedAt"`
+	Hostname       string               `json:"hostname"`
 	Checks         []DiagnosticCheck    `json:"checks"`
 	RecentFailures []notify.SendFailure `json:"recentFailures"`
 	LogTail        []string             `json:"logTail"`
@@ -87,6 +89,7 @@ func (api *diagnosticsAPI) handleDiagnostics(writer http.ResponseWriter, request
 
 	writeJSON(writer, request, DiagnosticsReport{
 		GeneratedAt:    time.Now(),
+		Hostname:       auth.ComputerName(),
 		Checks:         checks,
 		RecentFailures: failures,
 		LogTail:        logLines,

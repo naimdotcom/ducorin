@@ -5,6 +5,7 @@ export type Project = {
   lastActive: string
   sessionCount: number
   muted?: boolean
+  agents: string[]
 }
 
 export type SessionSummary = {
@@ -62,9 +63,12 @@ export type PermissionRequest = {
   project: string
   session: string
   projectName: string
+  sessionTitle?: string
+  agent: string
   toolName: string
   toolInput: Record<string, unknown> | null
   suggestions: { label: string }[] // Claude Code's "don't ask again" options, in its order
+  draftAnswers?: Record<string, string>
   createdAt: string
 }
 
@@ -315,6 +319,16 @@ export type GitCommitFile = {
   added: number
   removed: number
   binary?: boolean
+}
+
+export type DiagnosticCheckSummary = {
+  id: string
+  status: 'ok' | 'warning' | 'problem'
+}
+
+export type DiagnosticsSummary = {
+  hostname: string
+  checks: DiagnosticCheckSummary[]
 }
 
 export type GitCommitDetail = {

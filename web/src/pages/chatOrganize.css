@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 8px 12px 6px;
+  padding: 8px 16px 12px;
 }
 
 .rename-input {
@@ -17,15 +17,15 @@
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--input-background);
+  background: var(--surface-2);
   color: var(--foreground);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .rename-input:focus {
-  outline: 1px solid var(--link);
-  border-color: var(--link);
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
 }
 
 .rename-actions {
@@ -34,7 +34,88 @@
   gap: 8px;
 }
 
-.rename-actions .primary-button,
-.rename-actions .secondary-button {
-  border-radius: 12px;
+.chat-menu-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.chat-menu-sheet .add-sheet-tile.is-selected .add-sheet-icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.chat-menu-stop-group {
+  margin-top: 2px;
+}
+
+.chat-menu-stop-row:hover {
+  background: var(--error-soft);
+}
+
+.chat-menu-stop-icon,
+.chat-menu-stop-title {
+  color: var(--error);
+}
+
+.chat-error-state {
+  flex: 1;
+  min-height: 55dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.chat-error-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: var(--error-soft);
+  color: var(--error);
+  margin-bottom: 4px;
+}
+
+.chat-error-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+
+.chat-error-text {
+  margin: 0;
+  max-width: 300px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.chat-error-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.chat-error-details {
+  margin: 8px 0 0;
+  max-width: min(440px, 100%);
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
 }

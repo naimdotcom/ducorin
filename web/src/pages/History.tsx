@@ -1,7 +1,8 @@
 import { ChevronLeft, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'wouter'
 import { useApi } from '../api'
-import DrawerButton from '../components/DrawerButton'
+import AgentBadge from '../components/AgentBadge'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import ReloadButton from '../components/ReloadButton'
@@ -16,6 +17,7 @@ type ApprovalHistoryEntry = {
   projectId: string
   projectName: string
   sessionId: string
+  agent?: string
   toolName: string
   inputSummary: string
   outcome: ApprovalOutcome | string
@@ -24,9 +26,11 @@ type ApprovalHistoryEntry = {
   answeredAt: string
 }
 
+type FilterOutcome = 'all' | 'allowed' | 'denied' | 'withdrawn'
+
 const outcomeLabels: Record<string, string> = {
   allowed: 'Allowed',
-  allowed_always: 'Allowed always',
+  allowed_always: 'Always allowed',
   denied: 'Denied',
   withdrawn: 'Withdrawn',
   stopped: 'Stopped',
@@ -45,75 +49,110 @@ function outcomeClass(outcome: string): string {
   }
 }
 
-function formatWaitTime(askedIso: string, answeredIso: string): string {
-  const ms = Math.max(0, new Date(answeredIso).getTime() - new Date(askedIso).getTime())
-  if (ms < 1000) return `${Math.round(ms)}ms`
-  const seconds = Math.round(ms / 1000)
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) {
-    const rem = seconds % 60
-    return rem > 0 ? `${minutes}m ${rem}s` : `${minutes}m`
-  }
-  const hours = Math.floor(minutes / 60)
-  const remMinutes = minutes % 60
-  return remMinutes > 0 ? `${hours}h ${remMinutes}m` : `${hours}h`
+function matchesFilter(outcome: string, filter: FilterOutcome): boolean {
+  if (filter === 'all') return true
+  if (filter === 'allowed') return outcome === 'allowed' || outcome === 'allowed_always'
+  if (filter === 'denied') return outcome === 'denied' || outcome === 'stopped'
+  return outcome === 'withdrawn'
+}
+
+function entryHeadline(entry: ApprovalHistoryEntry): string {
+  if (entry.inputSummary.trim()) return entry.inputSummary
+  return entry.toolName === 'AskUserQuestion' ? 'Question' : entry.toolName
 }
 
 export default function History() {
   const history = useApi<ApprovalHistoryEntry[]>('/api/history')
+  const [filter, setFilter] = useState<FilterOutcome>('all')
+
+  const entries = history.data ?? []
+  const filtered = entries.filter((entry) => matchesFilter(entry.outcome, filter))
 
   return (
-    <main className="page">
-      <header className="page-header">
-        <DrawerButton />
-        <IconLink href="/settings" label="Settings">
-          <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
+    <main className="page history-page">
+      <header className="page-header history-header">
+        <IconLink href="/you" label="You">
+          <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
         </IconLink>
-        <h1>Approval history</h1>
+        <div className="history-header-text">
+          <h1>Approval history</h1>
+          <div className="history-header-sub">Every decision</div>
+        </div>
         <ReloadButton />
       </header>
 
-      {history.error && <p className="form-error">{history.error.message}</p>}
-      {!history.data && !history.error && <HistorySkeleton />}
-      {history.data?.length === 0 && (
-        <EmptyState
-          icon={<ShieldCheck size={22} strokeWidth={1.75} />}
-          description="No permission requests have been recorded yet."
-          action={
-            <Link className="secondary-button" href="/">
-              Browse projects
-            </Link>
-          }
-        />
+      <div className="chips-row history-filters" role="tablist" aria-label="Filter approvals">
+        {(
+          [
+            ['all', 'All'],
+            ['allowed', 'Allowed'],
+            ['denied', 'Denied'],
+            ['withdrawn', 'Withdrawn'],
+          ] as [FilterOutcome, string][]
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={filter === value}
+            className={`chip${filter === value ? ' is-active' : ''}`}
+            onClick={() => setFilter(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {history.error && <p className="form-error history-pad">{history.error.message}</p>}
+      {!history.data && !history.error && (
+        <div className="history-pad">
+          <HistorySkeleton />
+        </div>
+      )}
+      {history.data && filtered.length === 0 && (
+        <div className="history-pad">
+          <EmptyState
+            icon={<ShieldCheck size={22} strokeWidth={1.75} />}
+            description={
+              entries.length === 0
+                ? 'No permission requests have been recorded yet.'
+                : 'No decisions match this filter.'
+            }
+            action={
+              entries.length === 0 ? (
+                <Link className="btn btn-secondary" href="/">
+                  Browse projects
+                </Link>
+              ) : (
+                <button type="button" className="btn btn-secondary" onClick={() => setFilter('all')}>
+                  Show all
+                </button>
+              )
+            }
+          />
+        </div>
       )}
 
-      {history.data && history.data.length > 0 && (
-        <ul className="history-list">
-          {history.data.map((entry) => (
-            <li key={entry.id} className="history-item">
-              <div className="history-top">
-                <strong className="history-tool">
-                  {entry.toolName === 'AskUserQuestion' ? 'Question' : entry.toolName}
-                </strong>
+      {filtered.length > 0 && (
+        <ul className="ui-list">
+          {filtered.map((entry) => (
+            <li key={entry.id}>
+              <Link
+                className={`ui-row history-row${entry.agent ? '' : ' ui-row-flush'}`}
+                href={`/p/${encodeURIComponent(entry.projectId)}/s/${encodeURIComponent(entry.sessionId)}`}
+                title={entry.answeredBy ? `Answered by ${entry.answeredBy} · ${formatDate(entry.answeredAt)}` : formatDate(entry.answeredAt)}
+              >
+                {entry.agent && <AgentBadge agent={entry.agent} size={30} />}
+                <div className="ui-row-main">
+                  <div className="history-command truncate">{entryHeadline(entry)}</div>
+                  <div className="ui-row-sub">
+                    {entry.projectName || entry.projectId} · {formatAgo(entry.answeredAt)}
+                  </div>
+                </div>
                 <span className={`history-outcome ${outcomeClass(entry.outcome)}`}>
                   {outcomeLabels[entry.outcome] ?? entry.outcome}
                 </span>
-              </div>
-
-              {entry.inputSummary && <p className="history-summary">{entry.inputSummary}</p>}
-
-              <div className="history-meta">
-                <Link
-                  className="history-project truncate"
-                  href={`/p/${encodeURIComponent(entry.projectId)}/s/${encodeURIComponent(entry.sessionId)}`}
-                >
-                  {entry.projectName || entry.projectId}
-                </Link>
-                {entry.answeredBy && <span>by {entry.answeredBy}</span>}
-                <span>waited {formatWaitTime(entry.askedAt, entry.answeredAt)}</span>
-                <span title={formatDate(entry.answeredAt)}>{formatAgo(entry.answeredAt)}</span>
-              </div>
+              </Link>
             </li>
           ))}
         </ul>

@@ -130,8 +130,8 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
       fix: (
         <>
           <span>Turn one on, or install its program.</span>
-          <Link className="setup-checklist-link" href="/settings">
-            Open Settings
+          <Link className="setup-checklist-link" href="/settings/agents">
+            Open Agents
           </Link>
         </>
       ),
@@ -180,8 +180,8 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
           ) : (
             <>
               <span>Connect Claude Code from Settings on your computer.</span>
-              <Link className="setup-checklist-link" href="/settings">
-                Open Settings
+              <Link className="setup-checklist-link" href="/settings/agents">
+                Open Agents
               </Link>
             </>
           ),
@@ -223,7 +223,7 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
                 ? 'Open Tether over HTTPS so your browser allows notifications.'
                 : 'Open Tether on your phone over HTTPS and enable notifications.'}
           </span>
-          <Link className="setup-checklist-link" href="/settings">
+          <Link className="setup-checklist-link" href="/settings/notifications">
             Notification settings
           </Link>
         </>
@@ -284,7 +284,7 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
         ))}
       </ul>
 
-      {actionError && <p className="form-error" style={{ marginTop: 10 }}>{actionError}</p>}
+      {actionError && <p className="form-error setup-checklist-error">{actionError}</p>}
 
       {alwaysShow && dismissed && !allDone && (
         <div className="setup-checklist-footer">

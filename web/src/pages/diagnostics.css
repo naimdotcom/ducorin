@@ -1,130 +1,76 @@
 .diagnostics-page {
-  padding-bottom: 24px;
+  max-width: 580px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
 }
 
-.diagnostics-message {
-  margin: 14px 0 0;
-}
-
-.diagnostics-summary {
-  margin: 14px 0 0;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.diagnostics-summary-head {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-weight: 650;
-}
-
-.diagnostics-summary-head span {
-  color: var(--muted);
-}
-
-.diagnostics-progress {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--tool-background);
-}
-
-.diagnostics-progress span {
-  display: block;
-  height: 100%;
-  background: var(--ok);
-}
-
-.diagnostics-section-label {
-  margin: 0;
-  padding: 18px 0 8px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.diagnostics-checks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.diagnostics-check {
-  min-height: 56px;
-  box-sizing: border-box;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
+.diagnostics-header {
   align-items: center;
-  gap: 12px;
 }
 
-.diagnostics-check:last-child {
-  border-bottom: 0;
-}
-
-.diagnostics-check-main {
+.diagnostics-header-text {
   flex: 1;
   min-width: 0;
 }
 
-.diagnostics-check-title {
-  font-size: 15px;
-  font-weight: 550;
-  color: var(--strong);
+.diagnostics-header-text h1 {
+  margin: 0;
 }
 
-.diagnostics-badge {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  box-sizing: border-box;
-  padding: 0 9px;
-  border-radius: 11px;
+.diagnostics-header-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.diagnostics-message {
+  margin-top: 14px;
+}
+
+.diagnostics-section-label {
+  padding: 18px 4px 8px;
+  color: var(--muted);
   font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.diagnostics-badge-ok {
-  background: var(--diff-added);
-  color: var(--diff-added-text);
-}
-
-.diagnostics-badge-warning {
-  background: var(--tool-background);
-  color: var(--warning);
-}
-
-.diagnostics-badge-problem {
-  background: var(--diff-removed);
-  color: var(--diff-removed-text);
+.diagnostics-check-wrap + .diagnostics-check-wrap {
+  border-top: 1px solid var(--border);
 }
 
 .diagnostics-detail {
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
   overflow-wrap: anywhere;
 }
 
-.diagnostics-hint {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
+.diagnostics-fix-btn,
+.diagnostics-fix-label {
+  flex: none;
+  border: 0;
+  background: transparent;
+  padding: 6px 4px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.diagnostics-fix-btn {
+  cursor: pointer;
+}
+
+.diagnostics-fix-panel {
+  padding: 0 16px 14px 56px;
+}
+
+.diagnostics-fix-link {
+  display: inline-block;
+  margin-top: 4px;
+  padding-left: 0;
 }
 
 .diagnostics-actions {
@@ -133,38 +79,30 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 14px 0;
+  margin-top: 16px;
 }
 
-.diagnostics-failures {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
+.diagnostics-include-logs {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+  font-size: 13.5px;
+  color: var(--muted);
+  cursor: pointer;
 }
 
-.diagnostics-failure-item {
-  font-size: 13px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-  overflow-wrap: anywhere;
-}
-
-.diagnostics-failure-item:last-child {
-  padding-bottom: 0;
-  border-bottom: none;
+.diagnostics-log-sheet {
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
 }
 
 .diagnostics-log {
   margin: 0;
-  padding: 10px 12px;
-  max-height: 300px;
+  padding: 12px;
+  max-height: 60dvh;
   overflow: auto;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--code-background);
+  background: var(--background);
   color: var(--foreground);
   font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   font-size: 12px;

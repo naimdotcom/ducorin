@@ -479,3 +479,50 @@ func TestRepeatedIdenticalPermissionReplacesOldCard(t *testing.T) {
 		t.Errorf("second request: got %+v", got)
 	}
 }
+
+func TestQuestionDraftIsKeptUntilAnswered(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	if err := os.MkdirAll(filepath.Dir(transcript), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(transcript, []byte(`{"type":"ai-title","aiTitle":"Plan the admin backend"}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	question := permissionInput(transcript)
+	question.ToolName = "AskUserQuestion"
+	question.ToolInput = json.RawMessage(`{"questions":[{"question":"Which framework?","header":"Framework","options":[{"label":"React"},{"label":"Vue"}],"multiSelect":false}]}`)
+	result := requestInBackground(hub, question)
+	permission := waitForPermission(t, hub)
+	if permission.Agent != "claude" {
+		t.Errorf("agent = %q, want claude for a chat with no recorded agent", permission.Agent)
+	}
+	if permission.SessionTitle != "Plan the admin backend" {
+		t.Errorf("session title = %q, want the chat's title", permission.SessionTitle)
+	}
+
+	if err := hub.SaveDraft(permission.ID, map[string]string{"Which framework?": "Vue"}); err != nil {
+		t.Fatal(err)
+	}
+	if draft := hub.Snapshot().Permissions[0].DraftAnswers; draft["Which framework?"] != "Vue" {
+		t.Fatalf("draft = %v, want the saved answer", draft)
+	}
+	if err := hub.Answer(permission.ID, Reply{Choice: ChoiceAllow, Answers: map[string]string{"Which framework?": "Vue"}}); err != nil {
+		t.Fatal(err)
+	}
+	<-result
+	if err := hub.SaveDraft(permission.ID, map[string]string{}); err != ErrNoSuchPermission {
+		t.Errorf("draft after answer: err = %v, want ErrNoSuchPermission", err)
+	}
+}
+
+func TestDraftRefusedForCommands(t *testing.T) {
+	hub, transcript := newTestHub(t)
+	result := requestInBackground(hub, permissionInput(transcript))
+	permission := waitForPermission(t, hub)
+	var replyError ReplyError
+	if err := hub.SaveDraft(permission.ID, map[string]string{"x": "y"}); !errors.As(err, &replyError) {
+		t.Fatalf("draft on a command: err = %v, want ReplyError", err)
+	}
+	hub.Answer(permission.ID, Reply{Choice: ChoiceDeny})
+	<-result
+}

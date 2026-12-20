@@ -105,7 +105,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 	if services.Addons != nil {
 		(&addonsAPI{catalog: services.Addons, program: services.AgentProgram, changed: services.AgentsChanged}).register(mux)
 	}
-	(&historyAPI{store: services.Store}).register(mux)
+	(&historyAPI{store: services.Store, library: services.Library}).register(mux)
 	(&stopAllAPI{auth: services.Auth, hub: services.Hub, runner: services.Runner}).register(mux)
 	(&notifyAPI{notifier: services.Notifier, auth: services.Auth, certificates: services.Certificates}).register(mux)
 	(&usageAPI{library: services.Library, runner: services.Runner}).register(mux)

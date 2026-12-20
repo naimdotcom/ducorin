@@ -1,0 +1,245 @@
+.addons-header {
+  align-items: center;
+}
+
+.addons-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.addons-header-text h1 {
+  margin: 0;
+}
+
+.addons-header-sub {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.addon-list-row {
+  align-items: center;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.ui-group .addon-list-row + .addon-list-row::before {
+  left: 72px;
+}
+
+.addon-command {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 12.5px;
+}
+
+.addon-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 2px;
+}
+
+.addon-problem-text {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--error);
+}
+
+.addon-inline-link {
+  padding: 0;
+  font-size: 12.5px;
+}
+
+.addon-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.addon-remove-btn:hover {
+  color: var(--error);
+}
+
+.addons-note {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.addons-failure {
+  margin-top: 10px;
+}
+
+.addons-add-btn {
+  margin-top: 16px;
+  min-height: 48px;
+}
+
+.addons-chevron {
+  transition: transform 0.15s ease;
+}
+
+.addons-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.addon-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
+}
+
+.addon-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 124px;
+  padding: 18px 16px;
+  border: 2px dashed var(--border-strong);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.addon-dropzone:hover:not(:disabled) {
+  border-color: var(--muted);
+  background: var(--surface-2);
+}
+
+.addon-dropzone:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.addon-dropzone-title {
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.addon-dropzone-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.addon-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+}
+
+.addon-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.addon-preview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.addon-preview-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.addon-preview-code {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.addon-preview-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.addon-preview-check.is-ok {
+  color: var(--ok);
+}
+
+.addon-preview-path {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.addon-preview-note {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.addon-paste-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.addon-text {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.addon-confirm-btn {
+  min-height: 48px;
+}
+
+.addon-text-action {
+  border: 0;
+  background: transparent;
+  padding: 8px 4px;
+  min-height: 36px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+
+.addon-text-action:hover:not(:disabled) {
+  color: var(--foreground);
+}
+
+.addon-text-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -1,4 +1,4 @@
-import { GitBranch, Loader2, Plus, Search } from 'lucide-react'
+import { Check, Loader2, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorMessage, useApi } from '../api'
 import Sheet from '../chat/Sheet'
@@ -24,6 +24,7 @@ export default function BranchSheet({ projectId, repoName, reloadTick, onClose, 
   const [busyBranch, setBusyBranch] = useState<string | null>(null)
   const [checkoutError, setCheckoutError] = useState<string>()
 
+  const currentBranch = branches.data?.current || 'HEAD'
   const trimmedQuery = query.trim().toLowerCase()
   const localBranches = (branches.data?.local ?? []).filter((branch) =>
     branch.name.toLowerCase().includes(trimmedQuery),
@@ -67,82 +68,22 @@ export default function BranchSheet({ projectId, repoName, reloadTick, onClose, 
           <input
             type="search"
             className="changes-search-input"
-            placeholder="Filter branches…"
-            aria-label="Filter branches"
+            placeholder="Find or create branch"
+            aria-label="Find or create branch"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             disabled={busy}
           />
         </div>
 
-        {!creating ? (
-          <button
-            type="button"
-            className="sheet-option changes-create-branch-row"
-            onClick={openCreateForm}
-            disabled={busy}
-            aria-label="Create new branch"
-          >
-            <Plus size={18} strokeWidth={1.8} aria-hidden="true" />
-            <span className="sheet-option-text">
-              <span className="sheet-option-label">Create new branch</span>
-              {query.trim() && <span className="sheet-option-description">Named “{query.trim()}”</span>}
-            </span>
-          </button>
-        ) : (
-          <form
-            className="changes-create-branch-form"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void checkoutBranch(newBranchName, true)
-            }}
-          >
-            <input
-              type="text"
-              className="changes-text-input"
-              placeholder="New branch name"
-              aria-label="New branch name"
-              value={newBranchName}
-              onChange={(event) => setNewBranchName(event.target.value)}
-              disabled={busy}
-              autoFocus
-            />
-            <div className="changes-confirm-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setCreating(false)}
-                disabled={busy}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="primary-button"
-                disabled={busy || !newBranchName.trim()}
-                aria-label="Create and switch to branch"
-              >
-                {busy && busyBranch === newBranchName.trim() ? (
-                  <>
-                    <Loader2 size={15} className="changes-spin" aria-hidden="true" />
-                    <span>Creating…</span>
-                  </>
-                ) : (
-                  <span>Create</span>
-                )}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {checkoutError && <p className="form-error">{checkoutError}</p>}
-        {branches.error && <p className="form-error">{branches.error.message}</p>}
+        {checkoutError && <p className="form-error changes-sheet-note">{checkoutError}</p>}
+        {branches.error && <p className="form-error changes-sheet-note">{branches.error.message}</p>}
         {branches.loading && !branches.data && <p className="hint changes-sheet-note">Loading branches…</p>}
 
         {branches.data && (
           <>
             {branches.data.detached && (
-              <p className="hint changes-sheet-note">HEAD is detached at {branches.data.current || 'commit'}.</p>
+              <p className="hint changes-sheet-note">HEAD is detached at {currentBranch}.</p>
             )}
 
             <div className="changes-branch-section">
@@ -151,31 +92,42 @@ export default function BranchSheet({ projectId, repoName, reloadTick, onClose, 
               ) : (
                 localBranches.map((branch) => {
                   const isBusy = busyBranch === branch.name
-                  const syncSummary = [
-                    branch.behind > 0 ? `${branch.behind} behind` : '',
-                    branch.ahead > 0 ? `${branch.ahead} ahead` : '',
-                  ]
-                    .filter(Boolean)
-                    .join(', ')
-                  const rightMeta = syncSummary || (branch.date ? formatAgo(branch.date) : '')
+                  const subtitleParts: string[] = []
+                  if (branch.current) {
+                    subtitleParts.push('current')
+                    if (branch.ahead > 0) subtitleParts.push(`${branch.ahead} ahead`)
+                    if (branch.behind > 0) subtitleParts.push(`${branch.behind} behind`)
+                  } else if (branch.upstream) {
+                    subtitleParts.push(branch.upstream)
+                  } else {
+                    if (branch.ahead > 0) subtitleParts.push(`${branch.ahead} ahead`)
+                    if (branch.behind > 0) subtitleParts.push(`${branch.behind} behind`)
+                    if (branch.date) subtitleParts.push(formatAgo(branch.date))
+                  }
+                  const subtitle = subtitleParts.join(' · ')
 
                   return (
                     <button
                       key={branch.name}
                       type="button"
-                      className="changes-branch-row"
+                      className={`changes-branch-row${branch.current ? ' is-selected' : ''}`}
                       onClick={() => void checkoutBranch(branch.name)}
                       disabled={busy || branch.current}
                       aria-label={`Switch to local branch ${branch.name}${branch.current ? ' (current)' : ''}`}
                     >
-                      <GitBranch size={18} strokeWidth={1.8} className="changes-branch-icon" aria-hidden="true" />
-                      <span className="changes-branch-name truncate">{branch.name}</span>
+                      <div className="ui-row-main">
+                        <div className="ui-row-title truncate">{branch.name}</div>
+                        {subtitle && <div className="ui-row-sub truncate">{subtitle}</div>}
+                      </div>
                       {isBusy ? (
-                        <Loader2 size={16} className="changes-spin" aria-hidden="true" />
-                      ) : branch.current ? (
-                        <span className="changes-branch-current">current</span>
+                        <Loader2 size={18} className="changes-spin" aria-hidden="true" />
                       ) : (
-                        rightMeta && <span className="changes-branch-meta">{rightMeta}</span>
+                        <span
+                          className={`changes-radio${branch.current ? ' is-checked' : ''}`}
+                          aria-hidden="true"
+                        >
+                          {branch.current && <Check size={14} strokeWidth={3} />}
+                        </span>
                       )}
                     </button>
                   )
@@ -197,13 +149,79 @@ export default function BranchSheet({ projectId, repoName, reloadTick, onClose, 
                       disabled={busy}
                       aria-label={`Track remote branch ${branch.name}`}
                     >
-                      <GitBranch size={18} strokeWidth={1.8} className="changes-branch-icon" aria-hidden="true" />
-                      <span className="changes-branch-name truncate">{branch.name}</span>
-                      {isBusy && <Loader2 size={16} className="changes-spin" aria-hidden="true" />}
+                      <div className="ui-row-main">
+                        <div className="ui-row-title truncate">{branch.name}</div>
+                        <div className="ui-row-sub">remote</div>
+                      </div>
+                      {isBusy ? (
+                        <Loader2 size={18} className="changes-spin" aria-hidden="true" />
+                      ) : (
+                        <span className="changes-radio" aria-hidden="true" />
+                      )}
                     </button>
                   )
                 })}
               </div>
+            )}
+
+            {!creating ? (
+              <button
+                type="button"
+                className="changes-new-branch-btn"
+                onClick={openCreateForm}
+                disabled={busy}
+              >
+                <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
+                <span>
+                  {query.trim()
+                    ? `New branch “${query.trim()}” from ${currentBranch}`
+                    : `New branch from ${currentBranch}`}
+                </span>
+              </button>
+            ) : (
+              <form
+                className="changes-create-branch-form"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void checkoutBranch(newBranchName, true)
+                }}
+              >
+                <input
+                  type="text"
+                  className="changes-text-input"
+                  placeholder="New branch name"
+                  aria-label="New branch name"
+                  value={newBranchName}
+                  onChange={(event) => setNewBranchName(event.target.value)}
+                  disabled={busy}
+                  autoFocus
+                />
+                <div className="changes-confirm-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setCreating(false)}
+                    disabled={busy}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={busy || !newBranchName.trim()}
+                    aria-label="Create and switch to branch"
+                  >
+                    {busy && busyBranch === newBranchName.trim() ? (
+                      <>
+                        <Loader2 size={15} className="changes-spin" aria-hidden="true" />
+                        <span>Creating…</span>
+                      </>
+                    ) : (
+                      <span>Create branch</span>
+                    )}
+                  </button>
+                </div>
+              </form>
             )}
           </>
         )}

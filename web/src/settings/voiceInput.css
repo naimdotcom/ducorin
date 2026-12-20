@@ -1,51 +1,21 @@
-.voice-picker-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--tool-background);
-}
-
-.voice-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--foreground);
-  font-size: 14px;
+.voice-row {
   cursor: pointer;
 }
 
-.voice-option-selected {
+.voice-radio {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  box-sizing: border-box;
+  color: var(--button-text);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.voice-radio.is-selected {
+  background: var(--accent);
   border-color: var(--accent);
-}
-
-.voice-option-disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.voice-option input[type='radio'] {
-  accent-color: var(--accent);
-  margin: 0;
-}
-
-.voice-option-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.voice-option-name {
-  font-weight: 550;
-}
-
-.voice-option-note {
-  font-size: 12px;
-  color: var(--muted);
 }

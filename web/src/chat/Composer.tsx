@@ -1,17 +1,31 @@
-import { ArrowUp, Bookmark, ChevronDown, Clock, Mic, Paperclip, Search, Shield, Sparkles } from 'lucide-react'
+import {
+  ArrowUp,
+  AtSign,
+  Bookmark,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Command,
+  Image as ImageIcon,
+  Mic,
+  Plus,
+  Search,
+  Sparkles,
+  Square,
+} from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react'
 import { errorMessage, useApi } from '../api'
 import type { Agent, Capabilities, OutgoingMessage, RunSettings, SessionStatus, SlashCommand } from '../types'
 import { preloadWhistleIfCached, resolveVoiceEngine, useDictation, type SpeechStatus } from '../voice'
 import { maxImages, prepareImage, type PendingImage } from './images'
 import './micRing.css'
-import PromptsSheet from './PromptsSheet'
+import PromptsSheet, { type SavedPrompt } from './PromptsSheet'
 import { effortLabel, modeLabel, modelLabel, modelValue, offeredModes, selectedModel } from './runSettings'
-import Sheet, { SheetOption } from './Sheet'
+import Sheet from './Sheet'
 import { agentName, offers } from './useAgent'
 
 type SendState = { kind: 'ready' } | { kind: 'sending' } | { kind: 'failed'; message: string }
-type Panel = 'none' | 'mode' | 'model' | 'prompts'
+type Panel = 'none' | 'settings' | 'add' | 'prompts' | 'new_prompt'
 
 export type ComposerNote = { kind: 'warning' | 'error'; text: string }
 
@@ -27,25 +41,25 @@ type Props = {
   notes: ComposerNote[]
   // blocked stops sending, e.g. while VS Code works on the same chat.
   blocked: boolean
-  queueCount?: number
-  onQueueClick?: () => void
-  onCompact?: () => void
+  showSettingsRow?: boolean
+  placeholder?: string
   onSettingsChange: (settings: RunSettings) => Promise<unknown>
   submit: (message: OutgoingMessage) => Promise<unknown>
-  // stop is given while Tether's Claude is working on this chat.
+  // stop is given while Tether's agent is working on this chat.
   stop?: () => Promise<unknown>
   onNewChat: () => void
 }
 
-// Commands the phone answers itself instead of sending them to Claude.
+// Commands the phone answers itself instead of sending them to the agent.
 const localCommands: SlashCommand[] = [
-  { name: 'model', description: 'Choose the model and effort', argumentHint: '' },
-  { name: 'mode', description: 'Choose when the agent asks for permission', argumentHint: '' },
+  { name: 'model', description: 'Choose model and effort', argumentHint: '' },
+  { name: 'mode', description: 'Change permission mode', argumentHint: '' },
   { name: 'clear', description: 'Start a new chat', argumentHint: '' },
 ]
 
 // On a touch keyboard Enter makes a new line and the button sends; with a real keyboard Enter sends.
 const touchKeyboard = matchMedia('(pointer: coarse)').matches
+const collapsedModelCount = 4
 
 function fitHeight(input: HTMLTextAreaElement | null) {
   if (!input) return
@@ -73,7 +87,23 @@ function joinSpoken(typed: string, spoken: string): string {
 }
 
 export default function Composer(props: Props) {
-  const { projectId, agent, draftKey, settings, activeModel, context, status, notes, blocked, queueCount, onQueueClick, onCompact, onSettingsChange, submit, onNewChat } = props
+  const {
+    projectId,
+    agent,
+    draftKey,
+    settings,
+    activeModel,
+    context,
+    status,
+    notes,
+    blocked,
+    showSettingsRow = true,
+    placeholder,
+    onSettingsChange,
+    submit,
+    stop,
+    onNewChat,
+  } = props
   const projectPath = `/api/projects/${encodeURIComponent(projectId)}`
   const [text, setText] = useState(() => localStorage.getItem(draftKey) ?? '')
   const [caret, setCaret] = useState(() => text.length)
@@ -81,6 +111,7 @@ export default function Composer(props: Props) {
   const [state, setState] = useState<SendState>({ kind: 'ready' })
   const [panel, setPanel] = useState<Panel>('none')
   const [modelQuery, setModelQuery] = useState('')
+  const [modelsExpanded, setModelsExpanded] = useState(false)
   const [capabilitiesWanted, setCapabilitiesWanted] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -91,12 +122,13 @@ export default function Composer(props: Props) {
   const effortChoices = agent.features.effort?.choices ?? []
   const imageLimit = agent.features.images?.maxCount || maxImages
   const speech = useApi<SpeechStatus>('/api/speech')
-  // Until the Mac says whether Whistle is there, a tap must not silently fall back to the browser engine.
+  // Until the computer says whether Whistle is there, a tap must not silently fall back to the browser engine.
   const voiceEngine = speech.loading && !speech.data ? null : resolveVoiceEngine(speech.data)
   // An agent that reports its own modes has to be asked before the mode in use can be named.
   const needed = capabilitiesWanted || agent.features.modes?.from === 'agent'
   const agentQuery = `?agent=${encodeURIComponent(agent.id)}`
   const capabilities = useApi<Capabilities>(needed ? `${projectPath}/capabilities${agentQuery}` : null)
+  const savedPrompts = useApi<SavedPrompt[]>(panel === 'add' ? '/api/prompts' : null)
   const models = capabilities.data?.models
   const modeChoices = capabilities.data?.modes ?? agent.features.modes?.choices ?? []
 
@@ -106,7 +138,9 @@ export default function Composer(props: Props) {
   const files = useApi<string[]>(mentionQuery === null ? null : `${projectPath}/files?q=${encodeURIComponent(mentionQuery)}`)
   // The phone's own commands open a picker, so each needs the feature it picks from.
   const usableLocalCommands = localCommands.filter(
-    (command) => (command.name !== 'model' || offers(agent, 'models')) && (command.name !== 'mode' || offers(agent, 'modes')),
+    (command) =>
+      (command.name !== 'model' || offers(agent, 'models') || offers(agent, 'effort')) &&
+      (command.name !== 'mode' || offers(agent, 'modes')),
   )
   const commands = slashQuery === null ? [] : matchCommands([...usableLocalCommands, ...(capabilities.data?.commands ?? [])], slashQuery)
 
@@ -149,10 +183,11 @@ export default function Composer(props: Props) {
     changeText(value, start + insert.length)
   }
 
-  const openPanel = (next: Panel) => {
+  const openSettings = () => {
     setCapabilitiesWanted(true)
-    if (next === 'model') setModelQuery('')
-    setPanel(next)
+    setModelQuery('')
+    setModelsExpanded(false)
+    setPanel('settings')
   }
 
   const chooseCommand = (command: SlashCommand) => {
@@ -161,7 +196,7 @@ export default function Composer(props: Props) {
       onNewChat()
     } else if (command.name === 'model' || command.name === 'mode') {
       changeText('')
-      openPanel(command.name)
+      openSettings()
     } else {
       replaceBeforeCaret(caret, `/${command.name} `)
     }
@@ -182,7 +217,6 @@ export default function Composer(props: Props) {
     replaceBeforeCaret(0, needsSeparator ? `\n${body}` : body)
   }
 
-  // The @ and / buttons type the character, so the same suggestions open as when typing it.
   const typeTrigger = (character: '@' | '/') => {
     if (character === '/') {
       pendingCaret.current = 1
@@ -231,7 +265,6 @@ export default function Composer(props: Props) {
       setImages([])
       changeText('')
       setState({ kind: 'ready' })
-      // Hiding the keyboard shows the reply coming in.
       if (touchKeyboard) input.current?.blur()
     } catch (caught) {
       setState({ kind: 'failed', message: errorMessage(caught) })
@@ -243,6 +276,7 @@ export default function Composer(props: Props) {
   }
 
   const isDictating = dictation.state.kind === 'loading' || dictation.state.kind === 'listening'
+  const isTranscribing = dictation.state.kind === 'transcribing'
 
   const toggleDictation = () => {
     if (!isDictating) typedBeforeDictation.current = text
@@ -252,8 +286,38 @@ export default function Composer(props: Props) {
   const busy = status === 'working' || status === 'needs_you'
   const model = selectedModel(models, settings.model)
   const efforts = agent.protocol === 'command' ? effortChoices.map((choice) => choice.id) : (model?.supportedEffortLevels ?? [])
+  const availableModes = offeredModes(modeChoices, model, settings.mode)
+  const activeModeId = settings.mode || (availableModes[0]?.id ?? '')
+  const activeModeChoice = availableModes.find((choice) => choice.id === activeModeId)
   const contextPercent = context && context.window > 0 ? Math.min(100, Math.round((context.used / context.window) * 100)) : undefined
   const suggestionsOpen = slashQuery !== null || mentionQuery !== null
+
+  const summaryParts: string[] = []
+  if (offers(agent, 'models')) summaryParts.push(modelLabel(settings, models, activeModel))
+  if (offers(agent, 'effort') && settings.effort) summaryParts.push(effortLabel(settings.effort, effortChoices))
+  if (offers(agent, 'modes')) summaryParts.push(modeLabel(settings.mode, modeChoices))
+  const hasSettingsChip = showSettingsRow && summaryParts.length > 0
+
+  const filteredModels = (models ?? []).filter((option) => {
+    const query = modelQuery.trim().toLowerCase()
+    if (!query) return true
+    return (
+      option.displayName.toLowerCase().includes(query) ||
+      option.description.toLowerCase().includes(query) ||
+      option.value.toLowerCase().includes(query)
+    )
+  })
+  const visibleModels = (() => {
+    if (modelsExpanded || modelQuery.trim() !== '' || filteredModels.length <= collapsedModelCount) {
+      return filteredModels
+    }
+    const top = filteredModels.slice(0, collapsedModelCount)
+    if (model && !top.includes(model)) {
+      return [model, ...filteredModels.filter((option) => option !== model).slice(0, collapsedModelCount - 1)]
+    }
+    return top
+  })()
+  const hiddenModelCount = filteredModels.length - visibleModels.length
 
   const pickFirstSuggestion = () => {
     if (slashQuery !== null && commands[0]) chooseCommand(commands[0])
@@ -261,6 +325,22 @@ export default function Composer(props: Props) {
     else return false
     return true
   }
+
+  const showMicAction = isDictating || isTranscribing || (!hasContent && !(busy && stop) && voiceEngine !== null)
+  const showStopAction = !isDictating && !isTranscribing && !hasContent && busy && Boolean(stop)
+
+  const inputPlaceholder =
+    state.kind === 'sending'
+      ? 'Sending…'
+      : dictation.state.kind === 'loading'
+        ? 'Loading voice model…'
+        : dictation.state.kind === 'listening'
+          ? dictation.state.processing
+            ? 'Listening… (processing)'
+            : 'Listening…'
+          : isTranscribing
+            ? 'Transcribing…'
+            : (placeholder ?? `Message ${agentName(agent)}…`)
 
   return (
     <div className="composer">
@@ -310,6 +390,16 @@ export default function Composer(props: Props) {
               <span className="suggestion-description">{path}</span>
             </button>
           ))}
+          {slashQuery !== null && commands.length > 0 && (
+            <div className="suggestion-footer">
+              {commands.length} {commands.length === 1 ? 'command' : 'commands'} · keep typing to filter
+            </div>
+          )}
+          {mentionQuery !== null && files.data && files.data.length > 0 && (
+            <div className="suggestion-footer">
+              {files.data.length} {files.data.length === 1 ? 'file' : 'files'} · keep typing to filter
+            </div>
+          )}
         </div>
       )}
 
@@ -326,66 +416,44 @@ export default function Composer(props: Props) {
         </div>
       )}
 
-      <div className="composer-chips">
-        {offers(agent, 'models') && (
-          <button type="button" className="composer-chip" onClick={() => openPanel('model')}>
-            <Sparkles size={16} strokeWidth={1.8} aria-hidden="true" />
-            <span>{modelLabel(settings, models, activeModel)}</span>
-            <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        )}
-        {offers(agent, 'effort') && (
-          <button type="button" className="composer-chip" onClick={() => openPanel('model')}>
-            <span>{settings.effort ? `${effortLabel(settings.effort, effortChoices)} effort` : 'Default effort'}</span>
-          </button>
-        )}
-        {offers(agent, 'modes') && (
-          <button type="button" className={`composer-chip meta-mode-${settings.mode || 'unset'}`} onClick={() => openPanel('mode')}>
-            <Shield size={16} strokeWidth={1.8} aria-hidden="true" />
-            <span>{modeLabel(settings.mode, modeChoices)}</span>
-          </button>
-        )}
-        {queueCount !== undefined && queueCount > 0 && (
-          <button type="button" className="composer-chip" onClick={onQueueClick}>
-            <Clock size={16} strokeWidth={1.8} aria-hidden="true" />
-            <span>Queue {queueCount}</span>
-          </button>
-        )}
-        <div className="composer-pill-tools">
-          {offers(agent, 'fileMentions') && (
-            <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('@')} aria-label="Mention a file" title="Mention a file">
-              @
+      {(hasSettingsChip || (showSettingsRow && contextPercent !== undefined)) && (
+        <div className="composer-meta-row">
+          {hasSettingsChip ? (
+            <button type="button" className="composer-settings-chip" onClick={openSettings}>
+              <Sparkles size={13} strokeWidth={1.9} aria-hidden="true" />
+              <span className="truncate">{summaryParts.join(' · ')}</span>
+              <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
             </button>
+          ) : (
+            <span />
           )}
-          <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('/')} aria-label="Commands" title="Commands">
-            /
-          </button>
-          <button type="button" className="pill-tool-button" onClick={() => setPanel('prompts')} aria-label="Saved prompts" title="Saved prompts">
-            <Bookmark size={16} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      {contextPercent !== undefined && context && (
-        <div className="composer-context" title={`${context.used.toLocaleString()} of ${context.window.toLocaleString()} tokens`}>
-          <div className="context-bar-track">
-            <div className={`context-bar-fill${contextPercent >= 80 ? ' context-bar-high' : ''}`} style={{ width: `${contextPercent}%` }} />
-          </div>
-          <span className={contextPercent >= 80 ? 'context-high' : undefined}>{contextPercent}% context</span>
-          {onCompact && (
-            <button type="button" className="context-compact-button" onClick={onCompact} disabled={blocked}>
-              Compact
-            </button>
+          {contextPercent !== undefined && context && (
+            <div
+              className="composer-context-inline"
+              title={`${context.used.toLocaleString()} of ${context.window.toLocaleString()} tokens used`}
+            >
+              <div className="context-bar-track">
+                <div
+                  className={`context-bar-fill${contextPercent >= 80 ? ' context-bar-high' : ''}`}
+                  style={{ width: `${contextPercent}%` }}
+                />
+              </div>
+              <span className={contextPercent >= 80 ? 'context-high' : undefined}>{contextPercent}%</span>
+            </div>
           )}
         </div>
       )}
 
       <div className="composer-input-row">
-        {offers(agent, 'images') && (
-          <button type="button" className="tool-button" onClick={() => fileInput.current?.click()} aria-label="Attach image" title="Attach image">
-            <Paperclip size={22} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        )}
+        <button
+          type="button"
+          className="tool-button composer-plus-btn"
+          onClick={() => setPanel('add')}
+          aria-label="Add to message"
+          title="Add to message"
+        >
+          <Plus size={22} strokeWidth={1.85} aria-hidden="true" />
+        </button>
         <input
           ref={fileInput}
           type="file"
@@ -402,19 +470,7 @@ export default function Composer(props: Props) {
             ref={input}
             className="composer-input"
             rows={1}
-            placeholder={
-              state.kind === 'sending'
-                ? 'Sending…'
-                : dictation.state.kind === 'loading'
-                  ? 'Loading voice model…'
-                  : dictation.state.kind === 'listening'
-                    ? dictation.state.processing
-                      ? 'Listening… (processing)'
-                      : 'Listening…'
-                    : dictation.state.kind === 'transcribing'
-                      ? 'Transcribing…'
-                      : `Message ${agentName(agent)}…`
-            }
+            placeholder={inputPlaceholder}
             value={text}
             onChange={(event) => {
               // Typing ends dictation: the engine would otherwise repeat words it had not confirmed yet.
@@ -434,114 +490,274 @@ export default function Composer(props: Props) {
             }}
             enterKeyHint={touchKeyboard ? 'enter' : 'send'}
           />
-          {voiceEngine !== null && (
-            <button
-              ref={micButton}
-              type="button"
-              className={`pill-tool-button${isDictating ? ' tool-listening' : ''}${dictation.state.kind === 'listening' ? ' tool-mic-listening' : ''}`}
-              onClick={toggleDictation}
-              disabled={dictation.state.kind === 'transcribing'}
-              aria-label={
-                isDictating
-                  ? 'Stop dictation'
-                  : dictation.state.kind === 'transcribing'
-                    ? 'Transcribing'
-                    : 'Dictate'
-              }
-              aria-pressed={isDictating}
-              title={dictation.state.kind === 'transcribing' ? 'Transcribing…' : 'Dictate'}
-            >
-              <Mic size={18} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          )}
         </div>
-        <button type="button" className="composer-button" onClick={send} disabled={!canSend} aria-label={busy ? 'Queue message' : 'Send'} title={busy ? 'Queue message' : 'Send'}>
-          <ArrowUp size={22} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+        {showMicAction ? (
+          <button
+            ref={micButton}
+            type="button"
+            className={`composer-action-btn composer-mic-btn${isDictating ? ' tool-listening' : ''}${dictation.state.kind === 'listening' ? ' tool-mic-listening' : ''}`}
+            onClick={toggleDictation}
+            disabled={isTranscribing}
+            aria-label={isDictating ? 'Stop dictation' : isTranscribing ? 'Transcribing' : 'Dictate'}
+            aria-pressed={isDictating}
+            title={isTranscribing ? 'Transcribing…' : 'Dictate'}
+          >
+            <Mic size={20} strokeWidth={1.85} aria-hidden="true" />
+          </button>
+        ) : showStopAction ? (
+          <button
+            type="button"
+            className="composer-action-btn composer-stop-btn"
+            onClick={() => stop?.()}
+            aria-label="Stop agent"
+            title="Stop agent"
+          >
+            <Square size={15} strokeWidth={2.1} aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="composer-action-btn composer-send-btn"
+            onClick={send}
+            disabled={!canSend}
+            aria-label={busy ? 'Queue message' : 'Send'}
+            title={busy ? 'Queue message' : 'Send'}
+          >
+            <ArrowUp size={20} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
-      {panel === 'prompts' && <PromptsSheet draft={text} onInsert={insertPrompt} onClose={() => setPanel('none')} />}
-
-      {panel === 'mode' && (
-        <Sheet title="Permission mode" onClose={() => setPanel('none')}>
-          {offeredModes(modeChoices, model, settings.mode).map((mode) => (
-            <SheetOption
-              key={mode.id}
-              label={mode.label}
-              description={mode.description}
-              selected={settings.mode === mode.id}
+      {panel === 'add' && (
+        <Sheet title="Add to message" onClose={() => setPanel('none')}>
+          <div className="add-sheet-grid">
+            <button
+              type="button"
+              className="add-sheet-tile"
+              disabled={!offers(agent, 'images')}
               onClick={() => {
-                changeSettings({ mode: mode.id })
                 setPanel('none')
+                fileInput.current?.click()
               }}
-            />
-          ))}
-          <p className="sheet-note">Turning permission checks off is only possible on the Mac.</p>
+            >
+              <span className="add-sheet-icon">
+                <ImageIcon size={22} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="add-sheet-label">Photo</span>
+            </button>
+            <button
+              type="button"
+              className="add-sheet-tile"
+              disabled={!offers(agent, 'fileMentions')}
+              onClick={() => {
+                setPanel('none')
+                typeTrigger('@')
+              }}
+            >
+              <span className="add-sheet-icon">
+                <AtSign size={22} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="add-sheet-label">File</span>
+            </button>
+            <button
+              type="button"
+              className="add-sheet-tile"
+              onClick={() => {
+                setPanel('none')
+                typeTrigger('/')
+              }}
+            >
+              <span className="add-sheet-icon">
+                <Command size={22} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="add-sheet-label">Command</span>
+            </button>
+            <button
+              type="button"
+              className="add-sheet-tile"
+              onClick={() => setPanel('prompts')}
+            >
+              <span className="add-sheet-icon">
+                <Bookmark size={22} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="add-sheet-label">Saved</span>
+            </button>
+          </div>
+
+          <div className="section-label sheet-section-label">Saved prompts</div>
+          <div className="ui-group sheet-group">
+            {savedPrompts.loading && !savedPrompts.data && (
+              <div className="ui-row ui-row-flush">
+                <span className="ui-row-sub">Loading saved prompts…</span>
+              </div>
+            )}
+            {savedPrompts.error && (
+              <div className="ui-row ui-row-flush">
+                <span className="ui-row-sub form-error">{savedPrompts.error.message}</span>
+              </div>
+            )}
+            {savedPrompts.data?.map((prompt) => (
+              <button
+                key={prompt.id}
+                type="button"
+                className="ui-row ui-row-flush ui-row-no-icon"
+                onClick={() => {
+                  insertPrompt(prompt.body)
+                  setPanel('none')
+                }}
+              >
+                <div className="ui-row-main">
+                  <div className="ui-row-title">{prompt.title}</div>
+                  <div className="ui-row-sub">{prompt.body}</div>
+                </div>
+              </button>
+            ))}
+            <button
+              type="button"
+              className="ui-row ui-row-flush add-sheet-new-prompt"
+              onClick={() => setPanel('new_prompt')}
+            >
+              <Plus size={18} strokeWidth={2} aria-hidden="true" />
+              <span>New prompt</span>
+            </button>
+          </div>
         </Sheet>
       )}
 
-      {panel === 'model' && (
+      {(panel === 'prompts' || panel === 'new_prompt') && (
+        <PromptsSheet
+          draft={text}
+          initialCreate={panel === 'new_prompt'}
+          onInsert={insertPrompt}
+          onClose={() => setPanel('none')}
+        />
+      )}
+
+      {panel === 'settings' && (
         <Sheet
-          title="Switch model for this chat"
+          title="Chat settings"
           onClose={() => setPanel('none')}
           tall
           footer={
-            models && models.length > 0 ? (
-              <>
-                {models.length} models on your plan
-                <br />
-                The new model applies from your next message
-              </>
-            ) : undefined
+            <button type="button" className="btn btn-primary btn-block" onClick={() => setPanel('none')}>
+              Done
+            </button>
           }
         >
-          <div className="sheet-search">
-            <Search size={18} strokeWidth={1.8} aria-hidden="true" />
-            <input
-              type="search"
-              className="sheet-search-input"
-              value={modelQuery}
-              onChange={(event) => setModelQuery(event.target.value)}
-              placeholder={models ? `Search ${models.length} models` : 'Search models'}
-              aria-label="Search models"
-            />
-          </div>
-          {capabilities.loading && !models && <p className="sheet-note">Loading models…</p>}
-          {capabilities.error && <p className="sheet-note form-error">{capabilities.error.message}</p>}
-          {models
-            ?.filter((option) => {
-              const q = modelQuery.trim().toLowerCase()
-              if (!q) return true
-              return option.displayName.toLowerCase().includes(q) || option.description.toLowerCase().includes(q) || option.value.toLowerCase().includes(q)
-            })
-            .map((option) => (
-              <SheetOption
-                key={option.value}
-                label={option.displayName}
-                description={option.description}
-                selected={option === model}
-                onClick={() => {
-                  const keepsEffort = option.supportedEffortLevels?.includes(settings.effort) ?? false
-                  changeSettings({ model: modelValue(option), effort: keepsEffort ? settings.effort : '' })
-                }}
-              />
-            ))}
-          {efforts.length > 0 && (
-            <>
-              <h3 className="sheet-section">Effort</h3>
-              <div className="effort-row">
-                {['', ...efforts].map((effort) => (
-                  <button
-                    type="button"
-                    key={effort || 'default'}
-                    className={`effort-chip${settings.effort === effort ? ' effort-chip-selected' : ''}`}
-                    onClick={() => changeSettings({ effort })}
-                  >
-                    {effort === '' ? 'Default' : effortLabel(effort, effortChoices)}
-                  </button>
-                ))}
+          {offers(agent, 'models') && (
+            <div className="settings-sheet-section">
+              <div className="section-label sheet-section-label">Model</div>
+              {(modelsExpanded || modelQuery !== '') && models && models.length > collapsedModelCount && (
+                <div className="sheet-search settings-sheet-search">
+                  <Search size={16} strokeWidth={1.8} aria-hidden="true" />
+                  <input
+                    type="search"
+                    className="sheet-search-input"
+                    value={modelQuery}
+                    onChange={(event) => setModelQuery(event.target.value)}
+                    placeholder={`Search ${models.length} models`}
+                    aria-label="Search models"
+                  />
+                </div>
+              )}
+              {capabilities.loading && !models && <p className="sheet-note">Loading models…</p>}
+              {capabilities.error && <p className="sheet-note form-error">{capabilities.error.message}</p>}
+              {models && models.length > 0 && (
+                <div className="ui-group sheet-group">
+                  {visibleModels.map((option) => {
+                    const isSelected = option === model
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className="ui-row ui-row-flush ui-row-no-icon settings-model-row"
+                        onClick={() => {
+                          const keepsEffort = option.supportedEffortLevels?.includes(settings.effort) ?? false
+                          changeSettings({ model: modelValue(option), effort: keepsEffort ? settings.effort : '' })
+                        }}
+                      >
+                        <div className="ui-row-main">
+                          <div className="ui-row-title">{option.displayName}</div>
+                          {option.description && <div className="ui-row-sub">{option.description}</div>}
+                        </div>
+                        {isSelected && <Check size={18} strokeWidth={2.4} className="settings-model-check" aria-hidden="true" />}
+                      </button>
+                    )
+                  })}
+                  {modelQuery.trim() === '' && filteredModels.length > collapsedModelCount && (
+                    <button
+                      type="button"
+                      className="ui-row ui-row-flush ui-row-no-icon settings-model-more"
+                      onClick={() => setModelsExpanded((expanded) => !expanded)}
+                    >
+                      <span className="ui-row-main">
+                        <span className="ui-row-sub">
+                          {modelsExpanded ? 'Show fewer' : `Show ${hiddenModelCount} more`}
+                        </span>
+                      </span>
+                      {modelsExpanded ? (
+                        <ChevronUp size={16} strokeWidth={2} className="ui-row-chevron" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown size={16} strokeWidth={2} className="ui-row-chevron" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {offers(agent, 'effort') && efforts.length > 0 && (
+            <div className="settings-sheet-section">
+              <div className="section-label sheet-section-label">Effort</div>
+              <div className="sheet-segmented-wrap">
+                <div className="segmented" role="group" aria-label="Effort">
+                  {efforts.map((effort) => {
+                    const active = settings.effort === effort
+                    return (
+                      <button
+                        type="button"
+                        key={effort}
+                        aria-pressed={active}
+                        className={`segmented-item${active ? ' is-active' : ''}`}
+                        onClick={() => changeSettings({ effort: active ? '' : effort })}
+                      >
+                        {effortLabel(effort, effortChoices)}
+                      </button>
+                    )
+                  })}
+                </div>
+                {settings.effort === '' && <p className="settings-sheet-hint">Using agent default effort.</p>}
               </div>
-            </>
+            </div>
+          )}
+
+          {offers(agent, 'modes') && availableModes.length > 0 && (
+            <div className="settings-sheet-section">
+              <div className="section-label sheet-section-label">Permission mode</div>
+              <div className="sheet-segmented-wrap">
+                <div className="segmented" role="group" aria-label="Permission mode">
+                  {availableModes.map((mode) => {
+                    const active = activeModeId === mode.id
+                    return (
+                      <button
+                        type="button"
+                        key={mode.id}
+                        aria-pressed={active}
+                        className={`segmented-item settings-mode-item${active ? ' is-active' : ''}`}
+                        onClick={() => changeSettings({ mode: mode.id })}
+                      >
+                        {mode.label}
+                      </button>
+                    )
+                  })}
+                </div>
+                {activeModeChoice?.description && (
+                  <p className="settings-sheet-hint">{activeModeChoice.description}</p>
+                )}
+                <p className="settings-sheet-hint">Turning permission checks off is only possible on the Mac.</p>
+              </div>
+            </div>
           )}
         </Sheet>
       )}

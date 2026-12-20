@@ -27,7 +27,7 @@ func (library *Library) added() map[string]Project {
 	}
 	for _, each := range saved {
 		id := folderID(each.Path)
-		projects[id] = Project{ID: id, Path: each.Path, Name: filepath.Base(each.Path), LastActive: each.AddedAt}
+		projects[id] = Project{ID: id, Path: each.Path, Name: filepath.Base(each.Path), LastActive: each.AddedAt, Agents: []string{}}
 	}
 	return projects
 }

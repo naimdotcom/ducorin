@@ -1,4 +1,14 @@
-import { ChevronDown, FileText, Folder, Sparkles, X } from 'lucide-react'
+import {
+  Bookmark,
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  Plus,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useLocation } from 'wouter'
 import { apiPost, useApi } from '../api'
@@ -10,6 +20,7 @@ import {
   effortLabel,
   loadNewChatAgent,
   loadNewChatSettings,
+  modeLabel,
   modelLabel,
   modelValue,
   offeredModes,
@@ -18,36 +29,67 @@ import {
   selectedModel,
 } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
-import { offers, useAgents } from '../chat/useAgent'
-import NoAgent from '../components/NoAgent'
-import DrawerButton from '../components/DrawerButton'
+import { agentName, claudeAgentId, offers, useAgents } from '../chat/useAgent'
+import AgentBadge from '../components/AgentBadge'
 import IconLink from '../components/IconLink'
-import type { Capabilities, OutgoingMessage, Project, RunSettings } from '../types'
+import NoAgent from '../components/NoAgent'
+import { useAttention } from '../live'
+import type { Agent, Capabilities, OutgoingMessage, Project, RunSettings } from '../types'
 import './newChat.css'
 
-type PickerPanel = 'none' | 'project' | 'model' | 'prompts'
+type PickerPanel = 'none' | 'project' | 'model' | 'effort' | 'mode' | 'prompts' | 'new_prompt'
+
+function runningCountForAgent(
+  attention: ReturnType<typeof useAttention>['data'],
+  agentId: string,
+): number {
+  if (!attention) return 0
+  let count = 0
+  for (const [key, isRunning] of Object.entries(attention.tether)) {
+    if (!isRunning) continue
+    const status = attention.sessions[key]
+    if (status === 'idle') continue
+    const runAgent = attention.runs[key]?.agent || claudeAgentId
+    if (runAgent === agentId) count += 1
+  }
+  return count
+}
+
+function agentStateLabel(agent: Agent, runningCount: number): { text: string; tone: 'ready' | 'busy' | 'off' } {
+  if (agent.state === 'notInstalled') return { text: 'Not installed', tone: 'off' }
+  if (agent.state === 'off') return { text: 'Turned off', tone: 'off' }
+  if (agent.state === 'removed') return { text: 'Removed', tone: 'off' }
+  if (runningCount > 0) return { text: `${runningCount} running`, tone: 'busy' }
+  return { text: 'Ready', tone: 'ready' }
+}
 
 export default function NewChat({ projectId }: { projectId: string }) {
-  const projectPath = `/p/${encodeURIComponent(projectId)}`
+  const encodedProject = encodeURIComponent(projectId)
+  const projectPath = `/p/${encodedProject}`
   const draftKey = `tether.draft.${projectId}/new`
   const projects = useApi<Project[]>('/api/projects')
   const prompts = useApi<SavedPrompt[]>('/api/prompts')
+  const attention = useAttention()
+  const allAgents = (useAgents().data ?? []).filter((each) => each.state !== 'removed')
+  const readyAgents = allAgents.filter((each) => each.state === 'ready')
   const project = projects.data?.find((each) => each.id === projectId)
-  const agents = (useAgents().data ?? []).filter((each) => each.state === 'ready')
   const [picked, setPicked] = useState<string>()
   const wanted = picked ?? loadNewChatAgent(projectId)
-  const agent = agents.find((each) => each.id === wanted) ?? agents.find((each) => each.default)
+  const agent = readyAgents.find((each) => each.id === wanted) ?? readyAgents.find((each) => each.default) ?? readyAgents[0]
   const [edited, setEdited] = useState<Record<string, RunSettings>>({})
   const settings = agent ? (edited[agent.id] ?? loadNewChatSettings(agent.id)) : defaultSettings
   const capabilities = useApi<Capabilities>(
-    agent ? `/api/projects/${encodeURIComponent(projectId)}/capabilities?agent=${encodeURIComponent(agent.id)}` : null,
+    agent ? `/api/projects/${encodedProject}/capabilities?agent=${encodeURIComponent(agent.id)}` : null,
   )
   const [panel, setPanel] = useState<PickerPanel>('none')
   const [draftRevision, setDraftRevision] = useState(0)
   const [, navigate] = useLocation()
 
   const submit = async (message: OutgoingMessage) => {
-    const created = await apiPost<{ sessionId: string }>(`/api/projects/${encodeURIComponent(projectId)}/sessions`, { ...message, settings: { ...settings, agent: agent?.id } })
+    const created = await apiPost<{ sessionId: string }>(`/api/projects/${encodedProject}/sessions`, {
+      ...message,
+      settings: { ...settings, agent: agent?.id },
+    })
     navigate(`${projectPath}/s/${encodeURIComponent(created.sessionId)}`, { replace: true })
   }
 
@@ -79,17 +121,19 @@ export default function NewChat({ projectId }: { projectId: string }) {
         ? selected.supportedEffortLevels
         : ['low', 'medium', 'high']
   const modeChoices = capabilities.data?.modes ?? agent?.features.modes?.choices ?? []
-  const effectiveMode = settings.mode || (modeChoices[0]?.id ?? 'default')
-  const modeSegments = offeredModes(modeChoices, selected, settings.mode)
+  const availableModes = offeredModes(modeChoices, selected, settings.mode)
+  const effectiveMode = settings.mode || (availableModes[0]?.id ?? 'default')
+
+  const hasSetupRows =
+    agent && (offers(agent, 'models') || offers(agent, 'effort') || offers(agent, 'modes'))
 
   return (
-    <main className="page chat-page">
-      <header className="page-header">
-        <DrawerButton />
+    <main className="page chat-page new-chat-page">
+      <header className="chat-header new-chat-header">
         <IconLink href={projectPath} label="Close">
-          <X size={22} strokeWidth={1.8} aria-hidden="true" />
+          <X size={22} strokeWidth={1.9} aria-hidden="true" />
         </IconLink>
-        <h1>New chat</h1>
+        <h1 className="new-chat-title">New chat</h1>
         <button
           type="button"
           className="icon-button"
@@ -97,125 +141,122 @@ export default function NewChat({ projectId }: { projectId: string }) {
           aria-label="Saved prompts"
           title="Saved prompts"
         >
-          <FileText size={22} strokeWidth={1.8} aria-hidden="true" />
+          <Bookmark size={21} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </header>
 
       <div className="new-chat-body">
-        <div className="new-chat-section-label">Project</div>
-        <button type="button" className="new-chat-card" onClick={() => setPanel('project')}>
-          <Folder size={22} strokeWidth={1.8} aria-hidden="true" />
-          <div className="new-chat-card-text">
-            <div className="new-chat-card-title">{project?.name ?? 'Select project'}</div>
-            {project?.path && <div className="new-chat-card-sub">{project.path}</div>}
-          </div>
-          <ChevronDown size={18} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+        <div className="section-label new-chat-section-label">Project</div>
+        <div className="ui-group">
+          <button type="button" className="ui-row" onClick={() => setPanel('project')}>
+            <span className="ui-row-icon" aria-hidden="true">
+              <Folder size={20} strokeWidth={1.8} />
+            </span>
+            <div className="ui-row-main">
+              <div className="ui-row-title">{project?.name ?? 'Select project'}</div>
+              {project?.path && <div className="ui-row-sub">{project.path}</div>}
+            </div>
+            <ChevronDown size={18} strokeWidth={1.9} className="ui-row-chevron" aria-hidden="true" />
+          </button>
+        </div>
 
-        {agents.length > 1 && (
+        <NoAgent />
+
+        {allAgents.length > 0 && (
           <>
-            <div className="new-chat-section-label">Agent</div>
-            <div className="new-chat-segmented" role="group" aria-label="Agent">
-              {agents.map((each) => (
-                <button
-                  key={each.id}
-                  type="button"
-                  className={`new-chat-segment${agent?.id === each.id ? ' new-chat-segment-active' : ''}`}
-                  aria-pressed={agent?.id === each.id}
-                  onClick={() => {
-                    setPicked(each.id)
-                    saveNewChatAgent(projectId, each.id)
-                  }}
-                >
-                  {each.name}
-                </button>
-              ))}
+            <div className="section-label new-chat-section-label">Agent</div>
+            <div className="new-chat-agent-grid" role="group" aria-label="Agent">
+              {allAgents.map((each) => {
+                const isReady = each.state === 'ready'
+                const isSelected = agent?.id === each.id
+                const running = runningCountForAgent(attention.data, each.id)
+                const stateInfo = agentStateLabel(each, running)
+                return (
+                  <button
+                    key={each.id}
+                    type="button"
+                    className={`new-chat-agent-tile${isSelected ? ' is-selected' : ''}${!isReady ? ' is-disabled' : ''}`}
+                    aria-pressed={isSelected}
+                    disabled={!isReady}
+                    onClick={() => {
+                      setPicked(each.id)
+                      saveNewChatAgent(projectId, each.id)
+                    }}
+                  >
+                    <AgentBadge agent={each.id} size={30} />
+                    <span className="new-chat-agent-name truncate">{each.name}</span>
+                    <span className={`new-chat-agent-state is-${stateInfo.tone}`}>{stateInfo.text}</span>
+                  </button>
+                )
+              })}
             </div>
           </>
         )}
 
-        <NoAgent />
-        {agent && <div className="new-chat-section-label">Model · Effort · Permissions</div>}
-        <div className="new-chat-stack">
-          {agent && offers(agent, 'models') && (
-            <button type="button" className="new-chat-card new-chat-card-tall" onClick={() => setPanel('model')}>
-              <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
-              <div className="new-chat-card-text">
-                <div className="new-chat-card-title new-chat-card-title-bold">{modelLabel(settings, models)}</div>
-                <div className="new-chat-card-sub">
-                  {selected?.description ? `${selected.description} · ` : ''}
-                  {models ? `${models.length} models available` : 'Tap to choose model'}
-                </div>
-              </div>
-              <ChevronDown size={18} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          )}
+        {hasSetupRows && agent && (
+          <>
+            <div className="section-label new-chat-section-label">Setup</div>
+            <div className="ui-group">
+              {offers(agent, 'models') && (
+                <button type="button" className="ui-row" onClick={() => setPanel('model')}>
+                  <span className="ui-row-icon" aria-hidden="true">
+                    <Sparkles size={19} strokeWidth={1.8} />
+                  </span>
+                  <div className="ui-row-main">
+                    <div className="ui-row-title">Model</div>
+                    <div className="ui-row-sub">{modelLabel(settings, models)}</div>
+                  </div>
+                  <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
+                </button>
+              )}
 
-          {agent && offers(agent, 'effort') && (
-            <div className="new-chat-segmented" role="group" aria-label="Effort">
-              {efforts.map((effort) => {
-                const active = settings.effort === effort
-                return (
-                  <button
-                    key={effort}
-                    type="button"
-                    className={`new-chat-segment${active ? ' new-chat-segment-active' : ''}`}
-                    aria-pressed={active}
-                    onClick={() => updateSettings({ effort: active ? '' : effort })}
-                  >
-                    {effortLabel(effort, effortChoices)}
-                  </button>
-                )
-              })}
+              {offers(agent, 'effort') && (
+                <button type="button" className="ui-row" onClick={() => setPanel('effort')}>
+                  <span className="ui-row-icon" aria-hidden="true">
+                    <SlidersHorizontal size={19} strokeWidth={1.8} />
+                  </span>
+                  <div className="ui-row-main">
+                    <div className="ui-row-title">Effort</div>
+                    <div className="ui-row-sub">
+                      {settings.effort ? effortLabel(settings.effort, effortChoices) : 'Default'}
+                    </div>
+                  </div>
+                  <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
+                </button>
+              )}
+
+              {offers(agent, 'modes') && (
+                <button type="button" className="ui-row" onClick={() => setPanel('mode')}>
+                  <span className="ui-row-icon" aria-hidden="true">
+                    <Shield size={19} strokeWidth={1.8} />
+                  </span>
+                  <div className="ui-row-main">
+                    <div className="ui-row-title">Permissions</div>
+                    <div className="ui-row-sub">{modeLabel(settings.mode, modeChoices)}</div>
+                  </div>
+                  <ChevronRight size={18} strokeWidth={1.8} className="ui-row-chevron" aria-hidden="true" />
+                </button>
+              )}
             </div>
-          )}
+          </>
+        )}
 
-          {agent && offers(agent, 'modes') && (
-            <div className="new-chat-segmented" role="group" aria-label="Permissions">
-              {modeSegments.map((mode) => {
-                const active = effectiveMode === mode.id
-                return (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    className={`new-chat-segment${active ? ' new-chat-segment-active' : ''}`}
-                    aria-pressed={active}
-                    onClick={() => updateSettings({ mode: mode.id })}
-                  >
-                    {mode.label}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="new-chat-section-label">Saved prompts</div>
-        <div className="new-chat-prompts-card">
-          {prompts.data && prompts.data.length > 0 ? (
-            prompts.data.slice(0, 5).map((prompt) => (
-              <button
-                key={prompt.id}
-                type="button"
-                className="new-chat-prompt-row"
-                onClick={() => insertPromptIntoDraft(prompt.body)}
-              >
-                <FileText size={18} strokeWidth={1.8} aria-hidden="true" />
-                <span className="new-chat-prompt-title">{prompt.title}</span>
-              </button>
-            ))
-          ) : (
+        <div className="section-label new-chat-section-label">Start from a saved prompt</div>
+        <div className="chips-row chips-row-wrap new-chat-prompt-chips">
+          {prompts.data?.map((prompt) => (
             <button
+              key={prompt.id}
               type="button"
-              className="new-chat-prompt-row new-chat-prompt-row-muted"
-              onClick={() => setPanel('prompts')}
+              className="chip"
+              onClick={() => insertPromptIntoDraft(prompt.body)}
             >
-              <FileText size={18} strokeWidth={1.8} aria-hidden="true" />
-              <span className="new-chat-prompt-title">
-                {prompts.loading ? 'Loading saved prompts…' : 'Create or manage saved prompts'}
-              </span>
+              {prompt.title}
             </button>
-          )}
+          ))}
+          <button type="button" className="chip" onClick={() => setPanel('new_prompt')}>
+            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+            <span>New</span>
+          </button>
         </div>
       </div>
 
@@ -230,6 +271,8 @@ export default function NewChat({ projectId }: { projectId: string }) {
             status={undefined}
             notes={[]}
             blocked={false}
+            showSettingsRow={false}
+            placeholder={`What should ${agentName(agent)} do?`}
             onSettingsChange={changeSettings}
             submit={submit}
             onNewChat={() => {}}
@@ -275,9 +318,57 @@ export default function NewChat({ projectId }: { projectId: string }) {
         </Sheet>
       )}
 
-      {panel === 'prompts' && (
+      {panel === 'effort' && (
+        <Sheet title="Effort" onClose={() => setPanel('none')}>
+          <SheetOption
+            label="Default"
+            description="Use the agent’s default reasoning effort."
+            selected={settings.effort === ''}
+            onClick={() => {
+              updateSettings({ effort: '' })
+              setPanel('none')
+            }}
+          />
+          {efforts.map((effort) => {
+            const choice = effortChoices.find((each) => each.id === effort)
+            return (
+              <SheetOption
+                key={effort}
+                label={effortLabel(effort, effortChoices)}
+                description={choice?.description}
+                selected={settings.effort === effort}
+                onClick={() => {
+                  updateSettings({ effort })
+                  setPanel('none')
+                }}
+              />
+            )
+          })}
+        </Sheet>
+      )}
+
+      {panel === 'mode' && (
+        <Sheet title="Permissions" onClose={() => setPanel('none')}>
+          {availableModes.map((mode) => (
+            <SheetOption
+              key={mode.id}
+              label={mode.label}
+              description={mode.description}
+              selected={effectiveMode === mode.id}
+              onClick={() => {
+                updateSettings({ mode: mode.id })
+                setPanel('none')
+              }}
+            />
+          ))}
+          <p className="sheet-note">Turning permission checks off is only possible on the Mac.</p>
+        </Sheet>
+      )}
+
+      {(panel === 'prompts' || panel === 'new_prompt') && (
         <PromptsSheet
           draft={localStorage.getItem(draftKey) ?? ''}
+          initialCreate={panel === 'new_prompt'}
           onInsert={(body) => {
             insertPromptIntoDraft(body)
             setPanel('none')

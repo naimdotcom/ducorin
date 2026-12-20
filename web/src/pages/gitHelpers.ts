@@ -54,3 +54,30 @@ export function repoDisplayName(repoName: string, projectName?: string): string 
 export function repoDomId(repoName: string): string {
   return `repo-${encodeURIComponent(repoName)}`
 }
+
+const lastChangesProjectKey = 'tether.changes.lastProject'
+
+export function readLastChangesProject(): string | null {
+  try {
+    return window.localStorage.getItem(lastChangesProjectKey)
+  } catch {
+    return null
+  }
+}
+
+export function writeLastChangesProject(projectId: string): void {
+  try {
+    window.localStorage.setItem(lastChangesProjectKey, projectId)
+  } catch {
+    // Ignore storage errors in private or restricted contexts.
+  }
+}
+
+export function shortAgo(iso: string): string {
+  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
+  if (seconds < 60) return 'now'
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`
+  if (seconds < 86400 * 7) return `${Math.floor(seconds / 86400)}d`
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}
