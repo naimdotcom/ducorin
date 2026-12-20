@@ -32,6 +32,7 @@
     "modes": {
       "from": "agent",
       "neverOffer": [
+        "agent-full-access",
         "full-access",
         "yolo",
         "bypass"

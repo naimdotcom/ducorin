@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"tether/internal/agent"
 	"bytes"
 	"context"
 	"io/fs"
@@ -9,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"tether/internal/agent"
 	"time"
 )
 

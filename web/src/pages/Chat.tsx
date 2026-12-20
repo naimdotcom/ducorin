@@ -9,7 +9,7 @@ import { defaultSettings, formatTokens } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
 import TaskQueue from '../chat/TaskQueue'
 import Transcript from '../chat/Transcript'
-import { offers, useDefaultAgent } from '../chat/useAgent'
+import { agentName, claudeAgentId, offers, useAgent } from '../chat/useAgent'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
 import { ChatSkeleton } from '../components/Skeleton'
@@ -38,7 +38,6 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const branch = gitStatus.data?.repos?.[0]?.branch
   const atBottom = useRef(true)
   const attention = useAttention()
-  const agent = useDefaultAgent()
   const [menu, setMenu] = useState<MenuState>({ kind: 'closed' })
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [, navigate] = useLocation()
@@ -49,6 +48,10 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const elsewhereAt = attention.data?.elsewhere[key]
   const problem = attention.data?.problems[key]
   const run = attention.data?.runs[key]
+  const agentId = run?.agent || session?.agent || claudeAgentId
+  const agent = useAgent(agentId)
+  const name = agentName(agent)
+  const isClaude = agentId === claudeAgentId
   const queue = attention.data?.queues?.[key]
   const busy = status === 'working' || status === 'needs_you'
   const canStop = tether && offers(agent, 'stop')
@@ -135,7 +138,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
         </button>
       </header>
       {transcript.error && !starting && <p className="form-error">{transcript.error}</p>}
-      {starting && <p className="hint">Starting Claude…</p>}
+      {starting && <p className="hint">Starting {name}…</p>}
       {transcript.loading && !starting && <ChatSkeleton />}
       <Transcript key={key} items={transcript.items} />
       {preview && (
@@ -157,6 +160,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
         <Composer
           key={key}
           projectId={projectId}
+          agentId={agentId}
           draftKey={`tether.draft.${key}`}
           settings={run ?? defaultSettings}
           activeModel={run?.activeModel}
@@ -166,9 +170,8 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
           blocked={blockedByElsewhere}
           queueCount={queue?.items.length ?? 0}
           onQueueClick={() => setQueueExpanded((open) => !open)}
-          onCompact={() => {
-            void submit({ text: '/compact', images: [] })
-          }}
+          // Compacting is Claude Code's own command; other agents list theirs under "/".
+          onCompact={isClaude ? () => void submit({ text: '/compact', images: [] }) : undefined}
           onSettingsChange={changeSettings}
           submit={submit}
           stop={canStop ? stop : undefined}
@@ -258,13 +261,15 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
                 description="View git status, diffs and commit changes."
                 onClick={() => navigate(`${projectPath}/changes`)}
               />
-              <SheetOption
-                label="Compact conversation"
-                description="Summarize the chat so far to free up context."
-                disabled={blockedByElsewhere}
-                onClick={() => runFromMenu(() => submit({ text: '/compact', images: [] }))}
-              />
-              {canStop && busy && <SheetOption label="Stop Claude" description="Stop the current turn, like Esc." onClick={() => runFromMenu(stop)} />}
+              {isClaude && (
+                <SheetOption
+                  label="Compact conversation"
+                  description="Summarize the chat so far to free up context."
+                  disabled={blockedByElsewhere}
+                  onClick={() => runFromMenu(() => submit({ text: '/compact', images: [] }))}
+                />
+              )}
+              {canStop && busy && <SheetOption label={`Stop ${name}`} description="Stop the current turn, like Esc." onClick={() => runFromMenu(stop)} />}
             </>
           )}
         </Sheet>

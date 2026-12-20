@@ -38,3 +38,6 @@ func FindProgram(name, path string) (string, error) {
 	}
 	return "", NotInstalled(name + " was not found on this computer")
 }
+
+// KillWithChildren leaves the default on Windows, which ends the program itself.
+func KillWithChildren(*exec.Cmd) {}

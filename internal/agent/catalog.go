@@ -135,11 +135,8 @@ func (catalog *Catalog) Check(data []byte) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, err
 	}
-	switch manifest.Protocol {
-	case "claude":
+	if manifest.Protocol == "claude" {
 		return Manifest{}, errors.New("only the built-in Claude Code can use protocol claude")
-	case "command":
-		return Manifest{}, errors.New("protocol command is not supported yet")
 	}
 	if isBuiltinID(manifest.ID) {
 		return Manifest{}, fmt.Errorf("id %q belongs to a built-in agent", manifest.ID)

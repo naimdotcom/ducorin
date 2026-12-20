@@ -19,7 +19,7 @@ var (
 	idPattern          = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 	bareProgramPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	envNamePattern     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	choiceIDPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._\[\]-]{0,79}$`)
+	choiceIDPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@/\[\]-]{0,79}$`)
 	argTokenPattern    = regexp.MustCompile(`\{[^}]*\}`)
 )
 
@@ -30,6 +30,15 @@ var allowedArgTokens = map[string]bool{
 	"{mode}":    true,
 	"{effort}":  true,
 	"{folder}":  true,
+}
+
+// Modes with these in their name skip approvals, so they stay hidden even when an add-on forgets to say so.
+var unsafeModeNames = []string{"full-access", "full_access", "fullaccess", "yolo", "bypass", "dangerously"}
+
+// ForbiddenMode reports whether Tether must never offer or start a mode.
+func ForbiddenMode(mode string, neverOffer []string) bool {
+	lower := strings.ToLower(mode)
+	return slices.Contains(neverOffer, mode) || slices.ContainsFunc(unsafeModeNames, func(name string) bool { return strings.Contains(lower, name) })
 }
 
 type Manifest struct {
@@ -235,7 +244,46 @@ func validateManifest(manifest Manifest) error {
 	if err := validateEnvironment(manifest.Environment); err != nil {
 		return err
 	}
-	return validateFeatures(manifest.Protocol, manifest.Features)
+	if err := validateFeatures(manifest.Protocol, manifest.Features); err != nil {
+		return err
+	}
+	return validatePlaceholders(manifest)
+}
+
+// validatePlaceholders checks that Tether has a value for everything the arguments ask for.
+func validatePlaceholders(manifest Manifest) error {
+	used := map[string]bool{}
+	for _, arg := range manifest.Command.Args {
+		for _, token := range argTokenPattern.FindAllString(arg, -1) {
+			used[token] = true
+		}
+	}
+	if manifest.Protocol != "command" {
+		if len(used) > 0 {
+			return fmt.Errorf("command.args: placeholders only work with protocol \"command\"")
+		}
+		return nil
+	}
+	features := manifest.Features
+	for _, entry := range []struct {
+		token, feature string
+		present        bool
+	}{
+		{"{model}", "models", features.Models != nil},
+		{"{mode}", "modes", features.Modes != nil},
+		{"{effort}", "effort", features.Effort != nil},
+	} {
+		if used[entry.token] && !entry.present {
+			return fmt.Errorf("command.args: %s needs features.%s with choices", entry.token, entry.feature)
+		}
+	}
+	if features.Resume && !used["{session}"] {
+		return fmt.Errorf("features.resume: protocol \"command\" needs {session} in command.args to continue a chat")
+	}
+	if features.Images != nil {
+		return fmt.Errorf("features.images: protocol \"command\" cannot send pictures")
+	}
+	return nil
 }
 
 func validateCommand(command Program) error {
@@ -365,6 +413,9 @@ func validateChoiceFeature(protocol, name string, feature *ChoiceFeature) error 
 		}
 		if slices.Contains(feature.NeverOffer, choice.ID) {
 			return fmt.Errorf("features.%s.choices: choice %q is in neverOffer", name, choice.ID)
+		}
+		if protocol == "command" && name == "modes" && ForbiddenMode(choice.ID, nil) {
+			return fmt.Errorf("features.modes.choices: %q skips approvals and is not allowed", choice.ID)
 		}
 		if protocol == "claude" && name == "modes" && (choice.ID == "bypassPermissions" || choice.ID == "dontAsk") {
 			return fmt.Errorf("features.modes.choices: %q is not allowed for protocol \"claude\"", choice.ID)

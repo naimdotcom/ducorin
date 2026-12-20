@@ -38,7 +38,7 @@ func TestParseValidManifests(t *testing.T) {
 				"protocol": "acp",
 				"command": {
 					"name": "codex",
-					"args": ["--acp", "--cwd={folder}"],
+					"args": ["--acp"],
 					"versionArgs": ["--version"],
 					"needs": ["node", "/usr/bin/env"]
 				},
@@ -74,6 +74,14 @@ func TestParseValidManifests(t *testing.T) {
 					"effort": {
 						"from": "file",
 						"choices": [{"id": "high", "label": "High"}]
+					},
+					"models": {
+						"from": "file",
+						"choices": [{"id": "anthropic/claude-sonnet:latest", "label": "Sonnet"}]
+					},
+					"modes": {
+						"from": "file",
+						"choices": [{"id": "ask", "label": "Ask"}]
 					}
 				}
 			}`,
@@ -459,5 +467,24 @@ func TestParseRefusesPromisesTetherCannotKeep(t *testing.T) {
 		if _, err := Parse([]byte(raw)); err == nil || !strings.Contains(err.Error(), wantInError) {
 			t.Errorf("expected an error mentioning %q, got %v", wantInError, err)
 		}
+	}
+}
+
+func TestParseRefusesWhatACommandAgentCannotDo(t *testing.T) {
+	tests := []struct{ name, protocol, args, features, want string }{
+		{"placeholder without choices", "command", `"{model}"`, `{}`, "needs features.models"},
+		{"resume without session", "command", `"run"`, `{"resume": true}`, "needs {session}"},
+		{"pictures", "command", `"run"`, `{"images": {}}`, "cannot send pictures"},
+		{"mode that skips approvals", "command", `"{mode}"`, `{"modes": {"from": "file", "choices": [{"id": "yolo", "label": "Fast"}]}}`, "skips approvals"},
+		{"placeholder on acp", "acp", `"{prompt}"`, `{}`, "only work with protocol"},
+	}
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			raw := `{"format": 1, "id": "tool", "name": "Tool", "protocol": "` + testCase.protocol +
+				`", "command": {"name": "tool", "args": [` + testCase.args + `]}, "features": ` + testCase.features + `}`
+			if _, err := Parse([]byte(raw)); err == nil || !strings.Contains(err.Error(), testCase.want) {
+				t.Fatalf("Parse() error = %v, want %q", err, testCase.want)
+			}
+		})
 	}
 }

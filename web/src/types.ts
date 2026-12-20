@@ -12,6 +12,7 @@ export type SessionSummary = {
   title: string
   customTitle?: string
   source: string
+  agent?: string // unset for Claude Code
   lastActive: string
   size: number
   pinned?: boolean
@@ -96,7 +97,7 @@ export type Attention = {
 }
 
 // How Tether runs a session; '' means Claude Code's own default (internal/runner/settings.go).
-export type RunSettings = { model: string; mode: string; effort: string }
+export type RunSettings = { model: string; mode: string; effort: string; agent?: string }
 
 // A session's settings and what Tether's Claude process last reported (internal/hooks/hub.go Run).
 export type Run = RunSettings & {
@@ -143,7 +144,7 @@ export type Agent = {
 }
 
 // What an agent offers in a project folder (internal/agent/agent.go).
-export type Capabilities = { commands: SlashCommand[]; models: ModelOption[] }
+export type Capabilities = { commands: SlashCommand[]; models: ModelOption[]; modes?: Choice[] }
 
 export type ImageAttachment = { mediaType: string; data: string }
 

@@ -2,12 +2,11 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"sync"
 )
 
 // ErrAgentOff is what a chat answers when its agent has been turned off or removed.
-var ErrAgentOff = errors.New("this chat's agent is turned off (Settings > Add-ons on your computer)")
+const ErrAgentOff = Refusal("this chat's agent is turned off (Settings > Add-ons on your computer)")
 
 // Multi is an Agent that stands for several.
 type Multi interface {

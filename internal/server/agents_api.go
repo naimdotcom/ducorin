@@ -8,6 +8,8 @@ import (
 
 type agentsAPI struct {
 	agent agent.Agent
+	// installed reports whether an agent's program is on this computer; nil means all are.
+	installed func(agent.Manifest) bool
 }
 
 func (api *agentsAPI) register(mux *http.ServeMux) {
@@ -26,9 +28,18 @@ type agentSummary struct {
 }
 
 func (api *agentsAPI) handleList(writer http.ResponseWriter, request *http.Request) {
+	var turnedOn []agent.Agent
+	if several, ok := api.agent.(agent.Multi); ok {
+		turnedOn = several.Agents()
+	} else if api.agent != nil {
+		turnedOn = []agent.Agent{api.agent}
+	}
 	agents := []agentSummary{}
-	if api.agent != nil {
-		manifest := api.agent.Manifest()
+	for _, each := range turnedOn {
+		manifest := each.Manifest()
+		if api.installed != nil && !api.installed(manifest) {
+			continue
+		}
 		agents = append(agents, agentSummary{
 			ID:                  manifest.ID,
 			Name:                manifest.Name,
@@ -36,7 +47,7 @@ func (api *agentsAPI) handleList(writer http.ResponseWriter, request *http.Reque
 			Protocol:            manifest.Protocol,
 			Features:            manifest.Features,
 			UnavailableFeatures: manifest.UnavailableFeatures(),
-			Default:             true,
+			Default:             len(agents) == 0,
 		})
 	}
 	writeJSON(writer, request, agents)

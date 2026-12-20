@@ -7,7 +7,7 @@ import Composer from '../chat/Composer'
 import PromptsSheet, { type SavedPrompt } from '../chat/PromptsSheet'
 import { effortLabel, loadNewChatSettings, modelLabel, modelValue, offeredModes, saveNewChatSettings, selectedModel } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
-import { offers, useDefaultAgent } from '../chat/useAgent'
+import { offers, useAgents } from '../chat/useAgent'
 import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import type { Capabilities, OutgoingMessage, Project, RunSettings } from '../types'
@@ -19,17 +19,20 @@ export default function NewChat({ projectId }: { projectId: string }) {
   const projectPath = `/p/${encodeURIComponent(projectId)}`
   const draftKey = `tether.draft.${projectId}/new`
   const projects = useApi<Project[]>('/api/projects')
-  const capabilities = useApi<Capabilities>(`/api/projects/${encodeURIComponent(projectId)}/capabilities`)
   const prompts = useApi<SavedPrompt[]>('/api/prompts')
-  const agent = useDefaultAgent()
   const project = projects.data?.find((each) => each.id === projectId)
   const [settings, setSettings] = useState(loadNewChatSettings)
+  const agents = useAgents().data ?? []
+  const agent = agents.find((each) => each.id === settings.agent) ?? agents.find((each) => each.default)
+  const capabilities = useApi<Capabilities>(
+    agent ? `/api/projects/${encodeURIComponent(projectId)}/capabilities?agent=${encodeURIComponent(agent.id)}` : null,
+  )
   const [panel, setPanel] = useState<PickerPanel>('none')
   const [draftRevision, setDraftRevision] = useState(0)
   const [, navigate] = useLocation()
 
   const submit = async (message: OutgoingMessage) => {
-    const created = await apiPost<{ sessionId: string }>(`/api/projects/${encodeURIComponent(projectId)}/sessions`, { ...message, settings })
+    const created = await apiPost<{ sessionId: string }>(`/api/projects/${encodeURIComponent(projectId)}/sessions`, { ...message, settings: { ...settings, agent: agent?.id } })
     navigate(`${projectPath}/s/${encodeURIComponent(created.sessionId)}`, { replace: true })
   }
 
@@ -52,9 +55,15 @@ export default function NewChat({ projectId }: { projectId: string }) {
   const models = capabilities.data?.models
   const selected = selectedModel(models, settings.model)
   const effortChoices = agent?.features.effort?.choices ?? []
-  const efforts = selected?.supportedEffortLevels?.length ? selected.supportedEffortLevels : ['low', 'medium', 'high']
-  const modeChoices = agent?.features.modes?.choices ?? []
-  const effectiveMode = settings.mode || 'default'
+  // A command agent's levels are in its file and apply to every model, or to none at all.
+  const efforts =
+    agent?.protocol === 'command'
+      ? effortChoices.map((choice) => choice.id)
+      : selected?.supportedEffortLevels?.length
+        ? selected.supportedEffortLevels
+        : ['low', 'medium', 'high']
+  const modeChoices = capabilities.data?.modes ?? agent?.features.modes?.choices ?? []
+  const effectiveMode = settings.mode || (modeChoices[0]?.id ?? 'default')
   const modeSegments = offeredModes(modeChoices, selected, settings.mode)
 
   return (
@@ -86,6 +95,26 @@ export default function NewChat({ projectId }: { projectId: string }) {
           </div>
           <ChevronDown size={18} strokeWidth={1.8} aria-hidden="true" />
         </button>
+
+        {agents.length > 1 && (
+          <>
+            <div className="new-chat-section-label">Agent</div>
+            <div className="new-chat-segmented" role="group" aria-label="Agent">
+              {agents.map((each) => (
+                <button
+                  key={each.id}
+                  type="button"
+                  className={`new-chat-segment${agent?.id === each.id ? ' new-chat-segment-active' : ''}`}
+                  aria-pressed={agent?.id === each.id}
+                  // Models, modes and effort levels differ between agents, so they start over.
+                  onClick={() => changeSettings({ agent: each.id, model: '', mode: '', effort: '' })}
+                >
+                  {each.name}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
         <div className="new-chat-section-label">Model · Effort · Permissions</div>
         <div className="new-chat-stack">
@@ -175,6 +204,7 @@ export default function NewChat({ projectId }: { projectId: string }) {
         <Composer
           key={`${draftKey}:${draftRevision}`}
           projectId={projectId}
+          agentId={agent?.id}
           draftKey={draftKey}
           settings={settings}
           status={undefined}

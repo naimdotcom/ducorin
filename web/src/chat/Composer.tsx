@@ -8,7 +8,7 @@ import './micRing.css'
 import PromptsSheet from './PromptsSheet'
 import { effortLabel, modeLabel, modelLabel, modelValue, offeredModes, selectedModel } from './runSettings'
 import Sheet, { SheetOption } from './Sheet'
-import { offers, useDefaultAgent } from './useAgent'
+import { agentName, offers, useAgent } from './useAgent'
 
 type SendState = { kind: 'ready' } | { kind: 'sending' } | { kind: 'failed'; message: string }
 type Panel = 'none' | 'mode' | 'model' | 'prompts'
@@ -17,6 +17,8 @@ export type ComposerNote = { kind: 'warning' | 'error'; text: string }
 
 type Props = {
   projectId: string
+  // agentId is who runs this chat; unset means the default agent.
+  agentId?: string
   draftKey: string
   settings: RunSettings
   activeModel?: string
@@ -71,7 +73,7 @@ function joinSpoken(typed: string, spoken: string): string {
 }
 
 export default function Composer(props: Props) {
-  const { projectId, draftKey, settings, activeModel, context, status, notes, blocked, queueCount, onQueueClick, onCompact, onSettingsChange, submit, onNewChat } = props
+  const { projectId, agentId, draftKey, settings, activeModel, context, status, notes, blocked, queueCount, onQueueClick, onCompact, onSettingsChange, submit, onNewChat } = props
   const projectPath = `/api/projects/${encodeURIComponent(projectId)}`
   const [text, setText] = useState(() => localStorage.getItem(draftKey) ?? '')
   const [caret, setCaret] = useState(() => text.length)
@@ -86,15 +88,18 @@ export default function Composer(props: Props) {
   const pendingCaret = useRef<number | null>(null)
   const typedBeforeDictation = useRef('')
 
-  const agent = useDefaultAgent()
-  const modeChoices = agent?.features.modes?.choices ?? []
+  const agent = useAgent(agentId)
   const effortChoices = agent?.features.effort?.choices ?? []
   const imageLimit = agent?.features.images?.maxCount || maxImages
   const speech = useApi<SpeechStatus>('/api/speech')
   // Until the Mac says whether Whistle is there, a tap must not silently fall back to the browser engine.
   const voiceEngine = speech.loading && !speech.data ? null : resolveVoiceEngine(speech.data)
-  const capabilities = useApi<Capabilities>(capabilitiesWanted ? `${projectPath}/capabilities` : null)
+  // An agent that reports its own modes has to be asked before the mode in use can be named.
+  const needed = capabilitiesWanted || agent?.features.modes?.from === 'agent'
+  const agentQuery = agentId ? `?agent=${encodeURIComponent(agentId)}` : ''
+  const capabilities = useApi<Capabilities>(needed ? `${projectPath}/capabilities${agentQuery}` : null)
   const models = capabilities.data?.models
+  const modeChoices = capabilities.data?.modes ?? agent?.features.modes?.choices ?? []
 
   const beforeCaret = text.slice(0, caret)
   const slashQuery = /^\/(\S*)$/.exec(beforeCaret)?.[1] ?? null
@@ -247,7 +252,7 @@ export default function Composer(props: Props) {
 
   const busy = status === 'working' || status === 'needs_you'
   const model = selectedModel(models, settings.model)
-  const efforts = model?.supportedEffortLevels ?? []
+  const efforts = agent?.protocol === 'command' ? effortChoices.map((choice) => choice.id) : (model?.supportedEffortLevels ?? [])
   const contextPercent = context && context.window > 0 ? Math.min(100, Math.round((context.used / context.window) * 100)) : undefined
   const suggestionsOpen = slashQuery !== null || mentionQuery !== null
 
@@ -409,7 +414,7 @@ export default function Composer(props: Props) {
                       : 'Listening…'
                     : dictation.state.kind === 'transcribing'
                       ? 'Transcribing…'
-                      : 'Message Claude…'
+                      : `Message ${agentName(agent)}…`
             }
             value={text}
             onChange={(event) => {

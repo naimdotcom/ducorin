@@ -72,6 +72,10 @@ type Services struct {
 	Speech             *speech.Manager
 	ClaudeSettingsPath string
 	LogPath            string
+	// Addons manages which agents exist; without it there is nothing to add or turn off.
+	Addons        *agent.Catalog
+	AgentProgram  func(agent.Manifest) (string, error)
+	AgentsChanged func()
 }
 
 func New(ui fs.FS, port int, services Services) *Server {
@@ -87,7 +91,17 @@ func New(ui fs.FS, port int, services Services) *Server {
 	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner}).register(mux)
 	(&hooksAPI{hub: services.Hub, auth: services.Auth, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
 	(&runnerAPI{runner: services.Runner}).register(mux)
-	(&agentsAPI{agent: services.Runner}).register(mux)
+	var installed func(agent.Manifest) bool
+	if services.AgentProgram != nil {
+		installed = func(manifest agent.Manifest) bool {
+			_, err := services.AgentProgram(manifest)
+			return err == nil
+		}
+	}
+	(&agentsAPI{agent: services.Runner, installed: installed}).register(mux)
+	if services.Addons != nil {
+		(&addonsAPI{catalog: services.Addons, program: services.AgentProgram, changed: services.AgentsChanged}).register(mux)
+	}
 	(&historyAPI{store: services.Store}).register(mux)
 	(&stopAllAPI{auth: services.Auth, hub: services.Hub, runner: services.Runner}).register(mux)
 	(&notifyAPI{notifier: services.Notifier, auth: services.Auth, certificates: services.Certificates}).register(mux)

@@ -95,6 +95,8 @@ type Snapshot struct {
 // Run is how Tether runs Claude for a session and what that process last reported.
 // Empty settings mean Claude Code's own default.
 type Run struct {
+	// Agent is who runs the chat; "" is Claude Code.
+	Agent         string `json:"agent,omitempty"`
 	Model         string `json:"model"`
 	Mode          string `json:"mode"`
 	Effort        string `json:"effort"`

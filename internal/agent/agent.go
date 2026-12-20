@@ -145,3 +145,8 @@ type PlanLimits struct {
 	RateLimitsAvailable bool       `json:"rate_limits_available"`
 	RateLimits          RateLimits `json:"rate_limits"`
 }
+
+// Refusal is an error whose message is meant for the person using the phone.
+type Refusal string
+
+func (refusal Refusal) Error() string { return string(refusal) }

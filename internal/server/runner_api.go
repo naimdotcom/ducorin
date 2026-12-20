@@ -85,7 +85,14 @@ func (api *runnerAPI) handleSettings(writer http.ResponseWriter, request *http.R
 }
 
 func (api *runnerAPI) handleCapabilities(writer http.ResponseWriter, request *http.Request) {
-	capabilities, err := api.runner.Capabilities(request.PathValue("project"))
+	project := request.PathValue("project")
+	var capabilities agent.Capabilities
+	var err error
+	if several, ok := api.runner.(agent.Multi); ok && request.URL.Query().Has("agent") {
+		capabilities, err = several.CapabilitiesOf(request.URL.Query().Get("agent"), project)
+	} else {
+		capabilities, err = api.runner.Capabilities(project)
+	}
 	if err != nil {
 		api.reply(writer, request, err)
 		return
@@ -103,6 +110,7 @@ func (api *runnerAPI) handleFiles(writer http.ResponseWriter, request *http.Requ
 }
 
 func (api *runnerAPI) reply(writer http.ResponseWriter, request *http.Request, err error) {
+	var refusal agent.Refusal
 	switch {
 	case err == nil:
 		writeJSON(writer, request, map[string]bool{"ok": true})
@@ -116,6 +124,8 @@ func (api *runnerAPI) reply(writer http.ResponseWriter, request *http.Request, e
 		writeMessage(writer, http.StatusConflict, err.Error())
 	case errors.Is(err, agent.ErrNotInstalled):
 		writeMessage(writer, http.StatusServiceUnavailable, err.Error())
+	case errors.As(err, &refusal):
+		writeMessage(writer, http.StatusConflict, refusal.Error())
 	default:
 		writeAPIError(writer, err)
 	}

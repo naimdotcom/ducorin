@@ -7,6 +7,8 @@ import { formatAgo } from '../format'
 import type { Hunk, PermissionReply, PermissionRequest } from '../types'
 import PlanView from './PlanView'
 import './permissionCard.css'
+import { agentName, claudeAgentId, useAgent } from '../chat/useAgent'
+import { useAttention } from '../live'
 
 // Long inputs are cut for the phone screen; the full call is in the transcript.
 const maxDetailLength = 2000
@@ -96,14 +98,17 @@ function useReply(request: PermissionRequest) {
 
 export default function PermissionCard({ request, showSession }: { request: PermissionRequest; showSession?: boolean }) {
   const isQuestion = request.toolName === 'AskUserQuestion'
+  const run = useAttention().data?.runs[`${request.project}/${request.session}`]
+  const agent = useAgent(run?.agent || claudeAgentId)
+  const name = agentName(agent)
   return (
     <section className="permission-card">
       <div className="permission-heading">
         <span className="permission-dot" />
-        <strong>{isQuestion ? `${request.projectName} asks you` : 'Claude needs your OK'}</strong>
+        <strong>{isQuestion ? `${request.projectName} asks you` : `${name} needs your OK`}</strong>
         <span className="hint">{formatAgo(request.createdAt)}</span>
       </div>
-      {isQuestion ? <QuestionForm request={request} /> : <ToolChoices request={request} />}
+      {isQuestion ? <QuestionForm request={request} /> : <ToolChoices request={request} name={name} canExplain={!run?.agent} />}
       {showSession && (
         <Link className="link-button permission-session" href={`/p/${encodeURIComponent(request.project)}/s/${encodeURIComponent(request.session)}`}>
           Open session
@@ -119,7 +124,7 @@ type ToolStep =
   | { kind: 'explaining'; message: string }
 
 // ToolChoices offers what Claude Code's own dialog offers: yes, yes and don't ask again, no, or no with a reason.
-function ToolChoices({ request }: { request: PermissionRequest }) {
+function ToolChoices({ request, name, canExplain }: { request: PermissionRequest; name: string; canExplain: boolean }) {
   const detail = describe(request)
   const { state, send } = useReply(request)
   const [step, setStep] = useState<ToolStep>({ kind: 'choosing', planChanges: '' })
@@ -163,13 +168,13 @@ function ToolChoices({ request }: { request: PermissionRequest }) {
           <textarea
             autoFocus
             rows={3}
-            placeholder="What should Claude do instead?"
+            placeholder={`What should ${name} do instead?`}
             value={step.message}
             onChange={(event) => setStep({ kind: 'explaining', message: event.target.value })}
           />
           <div className="permission-actions">
             <button type="submit" className="primary-button" disabled={sending || step.message.trim() === ''}>
-              Send to Claude
+              Send to {name}
             </button>
             <button
               type="button"
@@ -194,9 +199,12 @@ function ToolChoices({ request }: { request: PermissionRequest }) {
           <AnswerButton number={suggestions.length + 2} disabled={sending} onClick={() => send({ choice: 'deny' })}>
             No
           </AnswerButton>
-          <AnswerButton number={suggestions.length + 3} disabled={sending} onClick={() => setStep({ kind: 'explaining', message: '' })}>
-            No, and tell Claude what to do instead
-          </AnswerButton>
+          {/* Other agents take a yes or a no, with no room for a reason. */}
+          {canExplain && (
+            <AnswerButton number={suggestions.length + 3} disabled={sending} onClick={() => setStep({ kind: 'explaining', message: '' })}>
+              No, and tell {name} what to do instead
+            </AnswerButton>
+          )}
         </div>
       )}
     </>

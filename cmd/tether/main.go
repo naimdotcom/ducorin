@@ -10,7 +10,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"tether/internal/agent"
 	"tether/internal/agent/claude"
+	"tether/internal/agent/shared"
 	"tether/internal/auth"
 	"tether/internal/autostart"
 	"tether/internal/browser"
@@ -95,6 +97,12 @@ func main() {
 		log.Fatalf("watch sessions: %v", err)
 	}
 	library := sessions.NewLibrary(sessionsRoot)
+	chatsRoot := filepath.Join(configDir, "chats")
+	if err := os.MkdirAll(chatsRoot, 0o700); err != nil {
+		log.Fatalf("chats folder: %v", err)
+	}
+	library.AddRoot(chatsRoot)
+	watcher.AddRoot(chatsRoot)
 	library.SetStore(database)
 	library.SetHiddenFolders(settings.HiddenFolders)
 	notifier, err := notify.New(database, authenticator.ValidLoginsUsedAfter)
@@ -110,6 +118,9 @@ func main() {
 	// Claude processes end with Tether: their input closes when it exits, and Claude Code then exits too.
 	claudeRunner := claude.New(library, hub, settings.AllowedRoots, "")
 	claudeRunner.SetStore(database)
+	agents := newAgentSet(agent.NewCatalog(database), claudeRunner, shared.Host{
+		Library: library, Attention: hub, Store: database, ChatsRoot: chatsRoot, AllowedRoots: settings.AllowedRoots,
+	})
 	gitService := git.New(library, settings.AllowedRoots)
 	gitService.SetMessageGenerator(git.NewClaudeMessageGenerator(claudeRunner))
 	appServer := server.New(ui, settings.Port, server.Services{
@@ -118,7 +129,10 @@ func main() {
 		Library:            library,
 		Watcher:            watcher,
 		Hub:                hub,
-		Runner:             claudeRunner,
+		Runner:             agents.router,
+		Addons:             agents.catalog,
+		AgentProgram:       agents.program,
+		AgentsChanged:      agents.refresh,
 		Git:                gitService,
 		Notifier:           notifier,
 		Certificates:       network.NewCertificates(configDir),

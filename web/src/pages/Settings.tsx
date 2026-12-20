@@ -2,12 +2,13 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'wouter'
 import { apiDelete, apiPost, errorMessage, useApi } from '../api'
-import { offers, useDefaultAgent } from '../chat/useAgent'
+import { claudeAgentId, offers, useAgent } from '../chat/useAgent'
 import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import SetupChecklist from '../components/SetupChecklist'
 import StopAllButton from '../components/StopAllButton'
 import { formatAgo, formatDate, formatDuration } from '../format'
+import Addons from '../settings/Addons'
 import Appearance from '../settings/Appearance'
 import ClaudeCode from '../settings/ClaudeCode'
 import Notifications from '../settings/Notifications'
@@ -34,7 +35,7 @@ type SettingsProps = {
 }
 
 export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
-  const agent = useDefaultAgent()
+  const agent = useAgent(claudeAgentId)
   return (
     <main className="page settings-page">
       <header className="page-header">
@@ -67,6 +68,13 @@ export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
           <SetupChecklist local={local} alwaysShow />
         </div>
       </div>
+
+      {local && (
+        <div className="settings-group">
+          <h2 className="settings-group-heading">Add-ons</h2>
+          <Addons />
+        </div>
+      )}
 
       <div className="settings-group">
         <h2 className="settings-group-heading">Security</h2>

@@ -126,16 +126,16 @@ func TestCatalogCheckRefusals(t *testing.T) {
 			want: "only the built-in Claude Code can use protocol claude",
 		},
 		{
-			name: "command protocol",
+			name: "command that cannot resume",
 			raw: `{
 				"format": 1,
 				"id": "aider",
 				"name": "Aider",
 				"protocol": "command",
 				"command": {"name": "aider"},
-				"features": {"chat": {"streaming": false}}
+				"features": {"resume": true}
 			}`,
-			want: "protocol command is not supported yet",
+			want: "needs {session}",
 		},
 		{
 			name: "builtin id",

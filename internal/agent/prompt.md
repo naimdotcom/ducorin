@@ -3,8 +3,8 @@ Write a Tether agent add-on manifest (JSON) for the coding CLI I want to use.
 ## Rules
 
 1. **Read-only discovery only.** You may run read-only commands such as `which <cli>`, `<cli> --version`, and `<cli> --help` (or `<adapter> --help`) to inspect what is installed. Never install packages, log in, change settings or config files, or start a real chat session.
-2. **Only protocol `"acp"` is supported today.** Do not use `"claude"` or `"command"`.
-3. **Check the ACP registry.** Look the CLI up at https://agentclientprotocol.com/get-started/registry — many CLIs speak ACP through a separate adapter binary (for example, `opencode acp`, `gemini --experimental-acp`, or an `*-acp` npm package) rather than directly.
+2. **Prefer protocol `"acp"`.** Use `"command"` only when the CLI has no ACP mode and no adapter: it cannot ask me before running tools, show tool calls or take pictures. Never use `"claude"`.
+3. **Check the ACP registry.** Look the CLI up at https://agentclientprotocol.com/get-started/registry — many CLIs speak ACP through a separate adapter binary (for example, `opencode acp`, `gemini --acp`, or an `*-acp` npm package) rather than directly.
 4. **Never guess.** If a detail cannot be verified from `--help`, `--version`, or the registry, ask me instead of guessing.
 5. **Keep approvals and sandboxing intact.** Never put a flag or option in `command.args` that disables tool approvals or sandboxing (such as `--yolo`, `--dangerously-skip-permissions`, or `--full-access`).
 6. **No extra fields.** Only use fields defined in the manifest format below; unknown fields are rejected by Tether.
@@ -17,6 +17,7 @@ Write a Tether agent add-on manifest (JSON) for the coding CLI I want to use.
 - Which models do you use with it, and through which provider? (Tools like Kilo or OpenCode can run Claude, GPT, DeepSeek, or local models depending on your setup.)
 - What modes and thinking/reasoning levels does it support, and which mode skips approvals (so we can list it in `neverOffer`)?
 - Does it ask for confirmation before running tools?
+- Without ACP: how do I run one message without the interactive screen, is the answer printed as it arrives, and can a later run continue the same chat with an ID that I choose?
 - Does it support image attachments and slash commands?
 - Does it require a login or API key to be configured first (if so, mention it in `notes`)?
 
@@ -26,7 +27,7 @@ Write a Tether agent add-on manifest (JSON) for the coding CLI I want to use.
 - `id` (required): lowercase letters, digits, hyphens (`^[a-z0-9][a-z0-9-]{0,39}$`). Must not be `claude`, `codex`, or `antigravity`.
 - `name` (required): display name, 1 to 60 characters.
 - `icon` (optional): icon identifier matching `^[a-z0-9][a-z0-9-]{0,39}$`.
-- `protocol` (required): `"acp"`.
+- `protocol` (required): `"acp"` or `"command"`.
 - `command` (required):
   - `name` (required): bare program name (e.g. `"opencode"`) or absolute path.
   - `args` (optional): array of startup arguments (no shell metacharacters `$(`, `;`, `|`, `&`, `` ` ``, `>`, `<`).
@@ -49,7 +50,44 @@ Write a Tether agent add-on manifest (JSON) for the coding CLI I want to use.
   - `models`, `effort`, `modes`, `commands`: `{"from": "agent", "label": "...", "neverOffer": [...], "hide": [...]}` (or `"from": "file"` with a non-empty `choices` array of `{"id": "...", "label": "...", "description": "..."}`; any choice id in `neverOffer` must not appear in `choices`).
 - `notes` (optional): short setup note shown to the user (e.g. required login or API key).
 
-## Complete example
+## Protocol `"command"`
+
+Tether runs `command` once for each message, in the project folder, and shows what it prints on standard output as plain text.
+
+- Placeholders in `args`, each filled by Tether: `{prompt}`, `{session}`, `{model}`, `{mode}`, `{effort}`, `{folder}`. They work only with this protocol.
+- Without `{prompt}`, the message is sent on standard input. Prefer that when the CLI reads it.
+- `{session}` is a UUID that Tether makes for the chat and passes on every run. Set `"resume": true` only if the same arguments both start a chat with that ID and continue it. A flag that only continues "the last chat" does not count. Without `resume`, each chat takes one message.
+- `{model}`, `{mode}` and `{effort}` need `models`, `modes` or `effort` with `"from": "file"` and `choices`. The first choice is the default. Choice ids are passed to the CLI as they are (letters, digits and `. _ - : @ / [ ]`). `from: "agent"` is refused.
+- A mode that skips approvals or the sandbox must not be a choice.
+- Fill `choices` with the real ids: run the CLI's list command (such as `mytool models`) or ask me. Never leave `choices` empty; leave the whole feature and its placeholder out instead.
+- Set `"stop": true`: Tether stops a reply by ending the process, so every command agent can be stopped.
+- `images`, `permissions`, `questions` and `plans` are not possible. `stop`, `chat` and slash `commands` (from file) are.
+
+```json
+{
+  "format": 1,
+  "id": "mytool",
+  "name": "My Tool",
+  "protocol": "command",
+  "command": {
+    "name": "mytool",
+    "args": ["run", "--model", "{model}", "--session", "{session}"],
+    "versionArgs": ["--version"]
+  },
+  "features": {
+    "chat": { "streaming": true },
+    "stop": true,
+    "resume": true,
+    "models": {
+      "from": "file",
+      "choices": [{ "id": "openai/gpt-5", "label": "GPT-5" }]
+    }
+  },
+  "notes": "Log in once with `mytool login`."
+}
+```
+
+## Complete `"acp"` example
 
 ```json
 {
