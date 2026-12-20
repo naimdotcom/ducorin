@@ -1,8 +1,9 @@
-package runner
+package claude
 
 import (
 	"encoding/json"
 	"testing"
+	"tether/internal/agent"
 )
 
 func TestParsePlanLimits(t *testing.T) {
@@ -14,7 +15,7 @@ func TestParsePlanLimits(t *testing.T) {
 			"seven_day": {"utilization": 22, "resets_at": "2026-12-21T02:00:00+00:00"}
 		}
 	}`)
-	var limits PlanLimits
+	var limits agent.PlanLimits
 	if err := json.Unmarshal(raw, &limits); err != nil {
 		t.Fatal(err)
 	}

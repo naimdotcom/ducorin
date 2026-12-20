@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"tether/internal/agent/claude"
 	"tether/internal/auth"
 	"tether/internal/autostart"
 	"tether/internal/browser"
@@ -19,7 +20,6 @@ import (
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
-	"tether/internal/runner"
 	"tether/internal/secrets"
 	"tether/internal/server"
 	"tether/internal/sessions"
@@ -108,7 +108,7 @@ func main() {
 	hub := hooks.NewHub(library, notifier)
 	hub.SetStore(database)
 	// Claude processes end with Tether: their input closes when it exits, and Claude Code then exits too.
-	claudeRunner := runner.New(library, hub, settings.AllowedRoots, "")
+	claudeRunner := claude.New(library, hub, settings.AllowedRoots, "")
 	claudeRunner.SetStore(database)
 	gitService := git.New(library, settings.AllowedRoots)
 	gitService.SetMessageGenerator(git.NewClaudeMessageGenerator(claudeRunner))

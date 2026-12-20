@@ -68,6 +68,8 @@ type record struct {
 	IsSidechain        bool            `json:"isSidechain"`
 	Cwd                string          `json:"cwd"`
 	Entrypoint         string          `json:"entrypoint"`
+	Agent              string          `json:"agent"`
+	AgentSession       string          `json:"agentSession"`
 	AITitle            string          `json:"aiTitle"`
 	Level              string          `json:"level"`
 	Content            json.RawMessage `json:"content"`
@@ -106,7 +108,7 @@ var ignoredTypes = map[string]bool{
 	"api-request-shape": true, "data-flow-records": true, "data-flow-incomplete": true,
 	"session-owner": true, "atis-latch": true, "queue-operation": true, "file-history-snapshot": true,
 	"file-history-delta": true, "cost-state": true, "tools-used": true, "mode": true,
-	"last-prompt": true, "ai-title": true, "artifact-autoreact-ledger": true, "derived-from": true,
+	"last-prompt": true, "ai-title": true, "agent-session": true, "artifact-autoreact-ledger": true, "derived-from": true,
 }
 
 // ReadTranscript returns the chat items in a session file from byte offset `from`, and the offset to

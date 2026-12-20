@@ -42,10 +42,7 @@ func (library *Library) Search(ctx context.Context, query string) ([]SearchResul
 	if query == "" {
 		return []SearchResult{}, nil
 	}
-	entries, err := os.ReadDir(library.root)
-	if errors.Is(err, os.ErrNotExist) {
-		return []SearchResult{}, nil
-	}
+	ids, err := library.projectIDs()
 	if err != nil {
 		return nil, err
 	}
@@ -59,18 +56,15 @@ func (library *Library) Search(ctx context.Context, query string) ([]SearchResul
 	}
 
 	var candidates []searchCandidate
-	for _, entry := range entries {
+	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if !entry.IsDir() || !isSafeName(entry.Name()) {
-			continue
-		}
-		files, err := library.sessionFiles(filepath.Join(library.root, entry.Name()))
+		files, err := library.projectFiles(id)
 		if err != nil || len(files) == 0 {
 			continue
 		}
-		candidates = append(candidates, library.projectSearchCandidates(entry.Name(), files)...)
+		candidates = append(candidates, library.projectSearchCandidates(id, files)...)
 	}
 
 	return library.searchCandidates(ctx, candidates, query, true, func(projectID, sessionID string) store.ChatMetadata {
@@ -80,17 +74,13 @@ func (library *Library) Search(ctx context.Context, query string) ([]SearchResul
 
 // SearchProject searches chat titles and message text within a single project, newest-first.
 func (library *Library) SearchProject(ctx context.Context, projectID, query string) ([]SearchResult, error) {
-	dir, err := library.projectDir(projectID)
+	files, err := library.projectFiles(projectID)
 	if err != nil {
 		return nil, err
 	}
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return []SearchResult{}, nil
-	}
-	files, err := library.sessionFiles(dir)
-	if err != nil {
-		return nil, err
 	}
 	if len(files) == 0 {
 		return []SearchResult{}, nil

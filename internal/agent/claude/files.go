@@ -1,6 +1,7 @@
-package runner
+package claude
 
 import (
+	"tether/internal/agent"
 	"bytes"
 	"context"
 	"io/fs"
@@ -53,7 +54,7 @@ func (runner *Runner) listFiles(folder string) []string {
 	defer cancel()
 	command := exec.CommandContext(ctx, "git", "-C", folder, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	command.Env = runner.environment
-	hideConsoleWindow(command)
+	agent.HideConsoleWindow(command)
 	if output, err := command.Output(); err == nil {
 		var files []string
 		for _, name := range bytes.Split(output, []byte{0}) {

@@ -1,4 +1,4 @@
-package runner
+package claude
 
 import (
 	"bufio"
@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"tether/internal/agent"
 	"time"
 )
 
@@ -30,14 +31,8 @@ var hiddenCommands = func() map[string]bool {
 	return hidden
 }()
 
-// Capabilities are the slash commands and models Claude Code offers in a project folder.
-type Capabilities struct {
-	Commands []Command `json:"commands"`
-	Models   []Model   `json:"models"`
-}
-
 type cachedCapabilities struct {
-	capabilities Capabilities
+	capabilities agent.Capabilities
 	at           time.Time
 }
 
@@ -45,13 +40,13 @@ var errNoCapabilities = errors.New("Claude Code did not list its commands and mo
 
 // Capabilities asks Claude Code what it offers in a project's folder, from a short-lived process that
 // makes no API call and saves no session.
-func (runner *Runner) Capabilities(project string) (Capabilities, error) {
+func (runner *Runner) Capabilities(project string) (agent.Capabilities, error) {
 	if err := runner.setup(); err != nil {
-		return Capabilities{}, err
+		return agent.Capabilities{}, err
 	}
 	folder, err := runner.projectFolder(project)
 	if err != nil {
-		return Capabilities{}, err
+		return agent.Capabilities{}, err
 	}
 	runner.capabilitiesMutex.Lock()
 	defer runner.capabilitiesMutex.Unlock()
@@ -60,53 +55,34 @@ func (runner *Runner) Capabilities(project string) (Capabilities, error) {
 	}
 	capabilities, err := runner.askCapabilities(folder)
 	if err != nil {
-		return Capabilities{}, err
+		return agent.Capabilities{}, err
 	}
 	runner.capabilities[folder] = cachedCapabilities{capabilities: capabilities, at: time.Now()}
 	return capabilities, nil
 }
 
-func (runner *Runner) askCapabilities(folder string) (Capabilities, error) {
+func (runner *Runner) askCapabilities(folder string) (agent.Capabilities, error) {
 	raw, err := runner.probeClaude(folder, nil, nil)
 	if err != nil {
-		return Capabilities{}, err
+		return agent.Capabilities{}, err
 	}
 	var initialized initializeReply
 	if err := json.Unmarshal(raw, &initialized); err != nil {
-		return Capabilities{}, err
+		return agent.Capabilities{}, err
 	}
 	return visibleCapabilities(initialized), nil
 }
 
-// RateLimitWindow is one utilization window (5-hour or 7-day) from Claude Code's get_usage probe.
-type RateLimitWindow struct {
-	Utilization float64 `json:"utilization"`
-	ResetsAt    string  `json:"resets_at"`
-}
-
-// RateLimits holds the current subscription utilization windows.
-type RateLimits struct {
-	FiveHour *RateLimitWindow `json:"five_hour,omitempty"`
-	SevenDay *RateLimitWindow `json:"seven_day,omitempty"`
-}
-
-// PlanLimits is the response from Claude Code's get_usage control request.
-type PlanLimits struct {
-	SubscriptionType    string     `json:"subscription_type"`
-	RateLimitsAvailable bool       `json:"rate_limits_available"`
-	RateLimits          RateLimits `json:"rate_limits"`
-}
-
 type cachedUsage struct {
-	limits PlanLimits
+	limits agent.PlanLimits
 	at     time.Time
 }
 
 // UsageLimits asks Claude Code for the current subscription rate limits, cached briefly and with
 // hooks disabled so the probe never triggers notifications.
-func (runner *Runner) UsageLimits() (PlanLimits, error) {
+func (runner *Runner) UsageLimits() (agent.PlanLimits, error) {
 	if err := runner.setup(); err != nil {
-		return PlanLimits{}, err
+		return agent.PlanLimits{}, err
 	}
 	runner.usageMutex.Lock()
 	defer runner.usageMutex.Unlock()
@@ -123,11 +99,11 @@ func (runner *Runner) UsageLimits() (PlanLimits, error) {
 		subtypeOnly{Subtype: "get_usage"},
 	)
 	if err != nil {
-		return PlanLimits{}, err
+		return agent.PlanLimits{}, err
 	}
-	var limits PlanLimits
+	var limits agent.PlanLimits
 	if err := json.Unmarshal(raw, &limits); err != nil {
-		return PlanLimits{}, err
+		return agent.PlanLimits{}, err
 	}
 	runner.usageCache = &cachedUsage{limits: limits, at: time.Now()}
 	return limits, nil
@@ -143,7 +119,7 @@ func (runner *Runner) probeClaude(folder string, extraArgs []string, followUp an
 	command := exec.CommandContext(ctx, runner.claudePath, args...)
 	command.Dir = folder
 	command.Env = runner.environment
-	hideConsoleWindow(command)
+	agent.HideConsoleWindow(command)
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -198,10 +174,10 @@ func sendAndReadControl(stdin io.Writer, scanner *bufio.Scanner, payload any) (j
 	return nil, errNoCapabilities
 }
 
-func visibleCapabilities(initialized initializeReply) Capabilities {
-	capabilities := Capabilities{Commands: []Command{}, Models: initialized.Models}
+func visibleCapabilities(initialized initializeReply) agent.Capabilities {
+	capabilities := agent.Capabilities{Commands: []agent.Command{}, Models: initialized.Models}
 	if capabilities.Models == nil {
-		capabilities.Models = []Model{}
+		capabilities.Models = []agent.Model{}
 	}
 	for _, command := range initialized.Commands {
 		if strings.HasPrefix(command.Name, "_") || hiddenCommands[command.Name] {

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"tether/internal/runner"
+	"tether/internal/agent"
 )
 
 // A message can carry up to four phone photos as base64; the phone shrinks them first, so this is plenty.
@@ -13,7 +13,7 @@ const maxMessageBodyBytes = 32 << 20
 const maxSettingsBodyBytes = 4 << 10
 
 type runnerAPI struct {
-	runner RunnerService
+	runner agent.Agent
 }
 
 func (api *runnerAPI) register(mux *http.ServeMux) {
@@ -29,8 +29,8 @@ func (api *runnerAPI) register(mux *http.ServeMux) {
 }
 
 type newSessionRequest struct {
-	runner.Message
-	Settings runner.Settings `json:"settings"`
+	agent.Message
+	Settings agent.Settings `json:"settings"`
 }
 
 func (api *runnerAPI) handleNewSession(writer http.ResponseWriter, request *http.Request) {
@@ -47,7 +47,7 @@ func (api *runnerAPI) handleNewSession(writer http.ResponseWriter, request *http
 }
 
 func (api *runnerAPI) handleSend(writer http.ResponseWriter, request *http.Request) {
-	var body runner.Message
+	var body agent.Message
 	if !readJSON(writer, request, &body, maxMessageBodyBytes) {
 		return
 	}
@@ -76,7 +76,7 @@ func (api *runnerAPI) handleSendNext(writer http.ResponseWriter, request *http.R
 }
 
 func (api *runnerAPI) handleSettings(writer http.ResponseWriter, request *http.Request) {
-	var body runner.Settings
+	var body agent.Settings
 	if !readJSON(writer, request, &body, maxSettingsBodyBytes) {
 		return
 	}
@@ -106,15 +106,15 @@ func (api *runnerAPI) reply(writer http.ResponseWriter, request *http.Request, e
 	switch {
 	case err == nil:
 		writeJSON(writer, request, map[string]bool{"ok": true})
-	case errors.Is(err, runner.ErrEmptyMessage), errors.Is(err, runner.ErrInvalidImage), errors.Is(err, runner.ErrInvalidSettings):
+	case errors.Is(err, agent.ErrEmptyMessage), errors.Is(err, agent.ErrInvalidImage), errors.Is(err, agent.ErrInvalidSettings):
 		writeMessage(writer, http.StatusBadRequest, err.Error())
-	case errors.Is(err, runner.ErrOutsideRoots):
+	case errors.Is(err, agent.ErrOutsideRoots):
 		writeMessage(writer, http.StatusForbidden, err.Error())
-	case errors.Is(err, runner.ErrFolderMissing), errors.Is(err, runner.ErrQueueItemNotFound):
+	case errors.Is(err, agent.ErrFolderMissing), errors.Is(err, agent.ErrQueueItemNotFound):
 		writeMessage(writer, http.StatusNotFound, err.Error())
-	case errors.Is(err, runner.ErrNotRunning), errors.Is(err, runner.ErrStopping), errors.Is(err, runner.ErrStopped), errors.Is(err, runner.ErrQueueEmpty):
+	case errors.Is(err, agent.ErrNotRunning), errors.Is(err, agent.ErrStopping), errors.Is(err, agent.ErrStopped), errors.Is(err, agent.ErrQueueEmpty):
 		writeMessage(writer, http.StatusConflict, err.Error())
-	case errors.Is(err, runner.ErrClaudeNotFound):
+	case errors.Is(err, agent.ErrNotInstalled):
 		writeMessage(writer, http.StatusServiceUnavailable, err.Error())
 	default:
 		writeAPIError(writer, err)

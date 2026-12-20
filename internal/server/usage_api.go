@@ -6,13 +6,13 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/runner"
+	"tether/internal/agent"
 	"tether/internal/sessions"
 )
 
 type usageAPI struct {
 	library *sessions.Library
-	runner  RunnerService
+	runner  agent.Agent
 }
 
 func (api *usageAPI) register(mux *http.ServeMux) {
@@ -20,9 +20,9 @@ func (api *usageAPI) register(mux *http.ServeMux) {
 }
 
 type usageResponse struct {
-	PlanLimits     *runner.PlanLimits `json:"planLimits,omitempty"`
-	LimitsError    string             `json:"limitsError,omitempty"`
-	PlanMonthlyUSD float64            `json:"planMonthlyUsd,omitempty"`
+	PlanLimits     *agent.PlanLimits `json:"planLimits,omitempty"`
+	LimitsError    string            `json:"limitsError,omitempty"`
+	PlanMonthlyUSD float64           `json:"planMonthlyUsd,omitempty"`
 	sessions.UsageAnalytics
 }
 
@@ -30,7 +30,7 @@ func (api *usageAPI) handleUsage(writer http.ResponseWriter, request *http.Reque
 	var (
 		analytics    sessions.UsageAnalytics
 		analyticsErr error
-		limits       runner.PlanLimits
+		limits       agent.PlanLimits
 		limitsErr    error
 		group        sync.WaitGroup
 	)

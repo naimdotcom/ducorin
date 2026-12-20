@@ -1,4 +1,4 @@
-package runner
+package claude
 
 import (
 	"os"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"tether/internal/agent"
 	"tether/internal/hooks"
 	"tether/internal/sessions"
 	"tether/internal/store"
@@ -21,7 +22,7 @@ func TestConfigurePersistsAcrossRunnerRestart(t *testing.T) {
 	defer database.Close()
 
 	fixture.runner.SetStore(database)
-	if err := fixture.runner.Configure(testProject, testSession, Settings{Model: "sonnet", Mode: "acceptEdits", Effort: "high"}); err != nil {
+	if err := fixture.runner.Configure(testProject, testSession, agent.Settings{Model: "sonnet", Mode: "acceptEdits", Effort: "high"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -75,7 +76,7 @@ func TestNewSessionPersistsAcrossRunnerRestart(t *testing.T) {
 	defer database.Close()
 
 	fixture.runner.SetStore(database)
-	sessionID, err := fixture.runner.NewSession(testProject, Settings{Model: "opus", Mode: "acceptEdits", Effort: "medium"}, text("hello"))
+	sessionID, err := fixture.runner.NewSession(testProject, agent.Settings{Model: "opus", Mode: "acceptEdits", Effort: "medium"}, text("hello"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func TestUnofferedReportedModeIsNotPersisted(t *testing.T) {
 	defer database.Close()
 
 	fixture.runner.SetStore(database)
-	if err := fixture.runner.Configure(testProject, testSession, Settings{Model: "opus", Mode: "plan", Effort: "high"}); err != nil {
+	if err := fixture.runner.Configure(testProject, testSession, agent.Settings{Model: "opus", Mode: "plan", Effort: "high"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -146,10 +147,10 @@ func TestChoosingDefaultsPersistsOverEarlierChoice(t *testing.T) {
 	defer database.Close()
 
 	fixture.runner.SetStore(database)
-	if err := fixture.runner.Configure(testProject, testSession, Settings{Model: "opus", Mode: "plan", Effort: "high"}); err != nil {
+	if err := fixture.runner.Configure(testProject, testSession, agent.Settings{Model: "opus", Mode: "plan", Effort: "high"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := fixture.runner.Configure(testProject, testSession, Settings{}); err != nil {
+	if err := fixture.runner.Configure(testProject, testSession, agent.Settings{}); err != nil {
 		t.Fatal(err)
 	}
 

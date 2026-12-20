@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "id": "antigravity",
+  "name": "Antigravity",
+  "icon": "antigravity",
+  "protocol": "acp",
+  "command": {
+    "name": "agy",
+    "args": ["acp"],
+    "versionArgs": ["--version"],
+    "installHelp": "https://antigravity.google"
+  },
+  "features": {
+    "chat": {
+      "streaming": true
+    },
+    "images": {
+      "types": [
+        "image/png",
+        "image/jpeg"
+      ],
+      "maxCount": 4,
+      "maxMegabytes": 5
+    },
+    "stop": true,
+    "resume": true,
+    "models": {
+      "from": "agent"
+    },
+    "modes": {
+      "from": "agent",
+      "neverOffer": [
+        "yolo",
+        "bypass"
+      ]
+    },
+    "effort": {
+      "from": "agent",
+      "label": "Thinking"
+    },
+    "commands": {
+      "from": "agent"
+    },
+    "permissions": {
+      "alwaysAllow": false
+    }
+  }
+}

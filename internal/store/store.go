@@ -89,6 +89,13 @@ var migrations = []string{
 		updated_at INTEGER NOT NULL,
 		PRIMARY KEY (project_id, session_id)
 	);`,
+	`CREATE TABLE agents (
+		id       TEXT PRIMARY KEY,
+		manifest TEXT NOT NULL DEFAULT '',
+		enabled  INTEGER NOT NULL DEFAULT 1,
+		removed  INTEGER NOT NULL DEFAULT 0,
+		added_at INTEGER NOT NULL
+	);`,
 }
 
 type Store struct {

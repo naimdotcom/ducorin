@@ -1,4 +1,4 @@
-package runner
+package claude
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"tether/internal/agent"
 	"tether/internal/hooks"
 	"tether/internal/store"
 )
@@ -61,7 +62,7 @@ func TestAdoptNothingSavedAdoptsTranscript(t *testing.T) {
 func TestAdoptSavedPlusNewerTetherTurnSavedWins(t *testing.T) {
 	f := newFixture(t, insideRoot)
 	f.runner.SetStore(openTestDB(t))
-	if err := f.runner.Configure(testProject, testSession, Settings{Model: "opus", Mode: "acceptEdits", Effort: "high"}); err != nil {
+	if err := f.runner.Configure(testProject, testSession, agent.Settings{Model: "opus", Mode: "acceptEdits", Effort: "high"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +84,7 @@ func TestAdoptSavedPlusNewerTetherTurnSavedWins(t *testing.T) {
 func TestAdoptSavedPlusNewerVSCodeTurnTranscriptWins(t *testing.T) {
 	f := newFixture(t, insideRoot)
 	f.runner.SetStore(openTestDB(t))
-	if err := f.runner.Configure(testProject, testSession, Settings{Model: "opus", Mode: "acceptEdits", Effort: "high"}); err != nil {
+	if err := f.runner.Configure(testProject, testSession, agent.Settings{Model: "opus", Mode: "acceptEdits", Effort: "high"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -109,7 +110,7 @@ func TestAdoptSavedAllDefaultPlusOlderTurnsStaysDefault(t *testing.T) {
 		`{"type":"assistant","timestamp":"2020-01-01T00:00:00Z","entrypoint":"claude-vscode","effort":"high","requestedModel":"claude-sonnet-5-5","message":{"model":"claude-sonnet-5-5"}}`,
 	)
 	f.runner.SetStore(openTestDB(t))
-	if err := f.runner.Configure(testProject, testSession, Settings{}); err != nil {
+	if err := f.runner.Configure(testProject, testSession, agent.Settings{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -126,7 +127,7 @@ func TestAdoptRestartKeepsBehaviour(t *testing.T) {
 	f := newFixture(t, insideRoot)
 	db := openTestDB(t)
 	f.runner.SetStore(db)
-	if err := f.runner.Configure(testProject, testSession, Settings{}); err != nil {
+	if err := f.runner.Configure(testProject, testSession, agent.Settings{}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -1,21 +1,11 @@
-package runner
+package claude
 
 import (
-	"errors"
 	"regexp"
 
 	"tether/internal/agent"
 	"tether/internal/hooks"
 )
-
-// Settings are how Claude runs a session; an empty field keeps Claude Code's own default.
-type Settings struct {
-	Model  string `json:"model"`
-	Mode   string `json:"mode"`
-	Effort string `json:"effort"`
-}
-
-var ErrInvalidSettings = errors.New("unknown model, permission mode or effort level")
 
 var claudeManifest = agent.Claude()
 
@@ -38,15 +28,15 @@ func choiceIDSet(feature *agent.ChoiceFeature) map[string]bool {
 // Model names are aliases ("opus") or IDs ("claude-opus-4-8[1m]"); nothing that could read as an option.
 var modelPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._\[\]-]{0,79}$`)
 
-func (settings Settings) validate() error {
+func validateSettings(settings agent.Settings) error {
 	if settings.Model != "" && !modelPattern.MatchString(settings.Model) {
-		return ErrInvalidSettings
+		return agent.ErrInvalidSettings
 	}
 	if settings.Mode != "" && !allowedModes[settings.Mode] {
-		return ErrInvalidSettings
+		return agent.ErrInvalidSettings
 	}
 	if settings.Effort != "" && !allowedEfforts[settings.Effort] {
-		return ErrInvalidSettings
+		return agent.ErrInvalidSettings
 	}
 	return nil
 }

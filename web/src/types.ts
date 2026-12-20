@@ -116,7 +116,33 @@ export type ModelOption = {
   supportsAutoMode?: boolean
 }
 
-// What Claude Code offers in a project folder (internal/runner/capabilities.go).
+export type Choice = { id: string; label: string; description?: string }
+
+export type ChoiceFeature = { from: 'agent' | 'file'; label?: string; choices?: Choice[] }
+
+// What an agent's add-on file says it can do (internal/agent/manifest.go); a missing feature is off.
+export type AgentFeatures = {
+  images?: { types?: string[]; maxCount?: number; maxMegabytes?: number }
+  stop?: boolean
+  fileMentions?: boolean
+  outsideSessions?: boolean
+  models?: ChoiceFeature
+  effort?: ChoiceFeature
+  modes?: ChoiceFeature
+  commands?: ChoiceFeature
+}
+
+export type Agent = {
+  id: string
+  name: string
+  icon?: string
+  protocol: 'claude' | 'acp' | 'command'
+  features: AgentFeatures
+  unavailableFeatures?: string[]
+  default: boolean
+}
+
+// What an agent offers in a project folder (internal/agent/agent.go).
 export type Capabilities = { commands: SlashCommand[]; models: ModelOption[] }
 
 export type ImageAttachment = { mediaType: string; data: string }

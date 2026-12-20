@@ -2,6 +2,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'wouter'
 import { apiDelete, apiPost, errorMessage, useApi } from '../api'
+import { offers, useDefaultAgent } from '../chat/useAgent'
 import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import SetupChecklist from '../components/SetupChecklist'
@@ -33,6 +34,7 @@ type SettingsProps = {
 }
 
 export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
+  const agent = useDefaultAgent()
   return (
     <main className="page settings-page">
       <header className="page-header">
@@ -59,8 +61,8 @@ export default function Settings({ local, onSignedOut, theme }: SettingsProps) {
       </div>
 
       <div className="settings-group">
-        <h2 className="settings-group-heading">Claude Code</h2>
-        <ClaudeCode local={local} />
+        <h2 className="settings-group-heading">{agent?.name ?? 'Claude Code'}</h2>
+        {offers(agent, 'outsideSessions') && <ClaudeCode local={local} />}
         <div className="settings-checklist-wrap">
           <SetupChecklist local={local} alwaysShow />
         </div>

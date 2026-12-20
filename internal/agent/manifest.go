@@ -38,13 +38,13 @@ type Manifest struct {
 	Name        string      `json:"name"`
 	Icon        string      `json:"icon,omitempty"`
 	Protocol    string      `json:"protocol"`
-	Command     Command     `json:"command"`
+	Command     Program     `json:"command"`
 	Environment Environment `json:"environment,omitempty"`
 	Features    Features    `json:"features"`
 	Notes       string      `json:"notes,omitempty"`
 }
 
-type Command struct {
+type Program struct {
 	Name        string   `json:"name"`
 	Args        []string `json:"args,omitempty"`
 	VersionArgs []string `json:"versionArgs,omitempty"`
@@ -81,8 +81,9 @@ type UsageFeature struct {
 }
 
 type Choice struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
 }
 
 type ChoiceFeature struct {
@@ -237,7 +238,7 @@ func validateManifest(manifest Manifest) error {
 	return validateFeatures(manifest.Protocol, manifest.Features)
 }
 
-func validateCommand(command Command) error {
+func validateCommand(command Program) error {
 	if !validCommandName(command.Name) {
 		return fmt.Errorf("command.name: must be a bare program name or absolute path")
 	}

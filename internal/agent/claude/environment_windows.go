@@ -1,21 +1,11 @@
 //go:build windows
 
-package runner
+package claude
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
-	"syscall"
 )
-
-func hideConsoleWindow(command *exec.Cmd) {
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-}
-
-func loginShellPath() string {
-	return os.Getenv("PATH")
-}
 
 func findClaude(path string) (string, error) {
 	commandName := claudeManifest.Command.Name

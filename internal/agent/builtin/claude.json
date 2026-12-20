@@ -69,19 +69,23 @@
       "choices": [
         {
           "id": "default",
-          "label": "Ask before edits"
+          "label": "Ask first",
+          "description": "Claude asks before each file edit and command."
         },
         {
           "id": "acceptEdits",
-          "label": "Accept edits"
+          "label": "Auto-edit",
+          "description": "Claude edits files without asking; commands still ask."
         },
         {
           "id": "plan",
-          "label": "Plan"
+          "label": "Plan",
+          "description": "Claude explores and proposes a plan without changing anything."
         },
         {
           "id": "auto",
-          "label": "Auto"
+          "label": "Auto",
+          "description": "Claude decides which actions are safe to run without asking."
         }
       ],
       "neverOffer": [

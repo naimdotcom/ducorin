@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"tether/internal/agent"
 
 	"tether/internal/auth"
 	"tether/internal/hooks"
@@ -10,7 +11,7 @@ import (
 type stopAllAPI struct {
 	auth   *auth.Auth
 	hub    *hooks.Hub
-	runner RunnerService
+	runner agent.Agent
 }
 
 func (api *stopAllAPI) register(mux *http.ServeMux) {

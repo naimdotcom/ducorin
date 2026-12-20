@@ -5,8 +5,9 @@ import { apiPost, useApi } from '../api'
 import '../chat/chat.css'
 import Composer from '../chat/Composer'
 import PromptsSheet, { type SavedPrompt } from '../chat/PromptsSheet'
-import { effortLabels, loadNewChatSettings, modelLabel, modelValue, saveNewChatSettings, selectedModel } from '../chat/runSettings'
+import { effortLabel, loadNewChatSettings, modelLabel, modelValue, offeredModes, saveNewChatSettings, selectedModel } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
+import { offers, useDefaultAgent } from '../chat/useAgent'
 import DrawerButton from '../components/DrawerButton'
 import IconLink from '../components/IconLink'
 import type { Capabilities, OutgoingMessage, Project, RunSettings } from '../types'
@@ -14,18 +15,13 @@ import './newChat.css'
 
 type PickerPanel = 'none' | 'project' | 'model' | 'prompts'
 
-const permissionSegments = [
-  { value: 'default', label: 'Ask first' },
-  { value: 'acceptEdits', label: 'Auto-edit' },
-  { value: 'plan', label: 'Plan' },
-]
-
 export default function NewChat({ projectId }: { projectId: string }) {
   const projectPath = `/p/${encodeURIComponent(projectId)}`
   const draftKey = `tether.draft.${projectId}/new`
   const projects = useApi<Project[]>('/api/projects')
   const capabilities = useApi<Capabilities>(`/api/projects/${encodeURIComponent(projectId)}/capabilities`)
   const prompts = useApi<SavedPrompt[]>('/api/prompts')
+  const agent = useDefaultAgent()
   const project = projects.data?.find((each) => each.id === projectId)
   const [settings, setSettings] = useState(loadNewChatSettings)
   const [panel, setPanel] = useState<PickerPanel>('none')
@@ -55,10 +51,11 @@ export default function NewChat({ projectId }: { projectId: string }) {
 
   const models = capabilities.data?.models
   const selected = selectedModel(models, settings.model)
+  const effortChoices = agent?.features.effort?.choices ?? []
   const efforts = selected?.supportedEffortLevels?.length ? selected.supportedEffortLevels : ['low', 'medium', 'high']
+  const modeChoices = agent?.features.modes?.choices ?? []
   const effectiveMode = settings.mode || 'default'
-  const showAutoMode = (selected?.supportsAutoMode ?? false) || settings.mode === 'auto'
-  const modeSegments = showAutoMode ? [...permissionSegments, { value: 'auto', label: 'Auto' }] : permissionSegments
+  const modeSegments = offeredModes(modeChoices, selected, settings.mode)
 
   return (
     <main className="page chat-page">
@@ -92,51 +89,57 @@ export default function NewChat({ projectId }: { projectId: string }) {
 
         <div className="new-chat-section-label">Model · Effort · Permissions</div>
         <div className="new-chat-stack">
-          <button type="button" className="new-chat-card new-chat-card-tall" onClick={() => setPanel('model')}>
-            <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
-            <div className="new-chat-card-text">
-              <div className="new-chat-card-title new-chat-card-title-bold">{modelLabel(settings, models)}</div>
-              <div className="new-chat-card-sub">
-                {selected?.description ? `${selected.description} · ` : ''}
-                {models ? `${models.length} models available` : 'Tap to choose model'}
+          {offers(agent, 'models') && (
+            <button type="button" className="new-chat-card new-chat-card-tall" onClick={() => setPanel('model')}>
+              <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />
+              <div className="new-chat-card-text">
+                <div className="new-chat-card-title new-chat-card-title-bold">{modelLabel(settings, models)}</div>
+                <div className="new-chat-card-sub">
+                  {selected?.description ? `${selected.description} · ` : ''}
+                  {models ? `${models.length} models available` : 'Tap to choose model'}
+                </div>
               </div>
+              <ChevronDown size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
+
+          {offers(agent, 'effort') && (
+            <div className="new-chat-segmented" role="group" aria-label="Effort">
+              {efforts.map((effort) => {
+                const active = settings.effort === effort
+                return (
+                  <button
+                    key={effort}
+                    type="button"
+                    className={`new-chat-segment${active ? ' new-chat-segment-active' : ''}`}
+                    aria-pressed={active}
+                    onClick={() => updateSettings({ effort: active ? '' : effort })}
+                  >
+                    {effortLabel(effort, effortChoices)}
+                  </button>
+                )
+              })}
             </div>
-            <ChevronDown size={18} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          )}
 
-          <div className="new-chat-segmented" role="group" aria-label="Effort">
-            {efforts.map((effort) => {
-              const active = settings.effort === effort
-              return (
-                <button
-                  key={effort}
-                  type="button"
-                  className={`new-chat-segment${active ? ' new-chat-segment-active' : ''}`}
-                  aria-pressed={active}
-                  onClick={() => updateSettings({ effort: active ? '' : effort })}
-                >
-                  {effortLabels[effort] ?? effort}
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="new-chat-segmented" role="group" aria-label="Permissions">
-            {modeSegments.map((mode) => {
-              const active = effectiveMode === mode.value
-              return (
-                <button
-                  key={mode.value}
-                  type="button"
-                  className={`new-chat-segment${active ? ' new-chat-segment-active' : ''}`}
-                  aria-pressed={active}
-                  onClick={() => updateSettings({ mode: mode.value })}
-                >
-                  {mode.label}
-                </button>
-              )
-            })}
-          </div>
+          {offers(agent, 'modes') && (
+            <div className="new-chat-segmented" role="group" aria-label="Permissions">
+              {modeSegments.map((mode) => {
+                const active = effectiveMode === mode.id
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    className={`new-chat-segment${active ? ' new-chat-segment-active' : ''}`}
+                    aria-pressed={active}
+                    onClick={() => updateSettings({ mode: mode.id })}
+                  >
+                    {mode.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         <div className="new-chat-section-label">Saved prompts</div>

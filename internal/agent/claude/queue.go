@@ -1,19 +1,13 @@
-package runner
+package claude
 
 import (
-	"errors"
-
+	"tether/internal/agent"
 	"tether/internal/hooks"
-)
-
-var (
-	ErrQueueEmpty        = errors.New("there are no queued messages")
-	ErrQueueItemNotFound = errors.New("queued message not found")
 )
 
 type queuedMessage struct {
 	id      string
-	message Message
+	message agent.Message
 }
 
 type sessionQueue struct {
@@ -39,7 +33,7 @@ func (q *sessionQueue) snapshot() hooks.QueueState {
 	}
 }
 
-func (runner *Runner) enqueueLocked(key string, message Message) {
+func (runner *Runner) enqueueLocked(key string, message agent.Message) {
 	q := runner.queues[key]
 	if q == nil {
 		q = &sessionQueue{}
@@ -62,7 +56,7 @@ func (runner *Runner) RemoveQueued(project, session, itemID string) error {
 	q := runner.queues[key]
 	if q == nil {
 		runner.mutex.Unlock()
-		return ErrQueueItemNotFound
+		return agent.ErrQueueItemNotFound
 	}
 	found := false
 	for i, item := range q.items {
@@ -74,7 +68,7 @@ func (runner *Runner) RemoveQueued(project, session, itemID string) error {
 	}
 	if !found {
 		runner.mutex.Unlock()
-		return ErrQueueItemNotFound
+		return agent.ErrQueueItemNotFound
 	}
 	if len(q.items) == 0 {
 		delete(runner.queues, key)
@@ -107,12 +101,12 @@ func (runner *Runner) SendNext(project, session string) error {
 	q := runner.queues[key]
 	if q == nil || len(q.items) == 0 {
 		runner.mutex.Unlock()
-		return ErrQueueEmpty
+		return agent.ErrQueueEmpty
 	}
 	proc := runner.processes[key]
 	if proc != nil && proc.current() == stateStopping {
 		runner.mutex.Unlock()
-		return ErrStopping
+		return agent.ErrStopping
 	}
 	if proc != nil && proc.current() == stateWorking {
 		q.paused = false

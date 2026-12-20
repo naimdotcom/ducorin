@@ -1,5 +1,5 @@
-// Package runner starts and drives Claude Code processes, so the phone can send messages to a session.
-package runner
+// Package claude starts and drives Claude Code processes, so the phone can send messages to a session.
+package claude
 
 import (
 	"bufio"
@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"tether/internal/agent"
 	"tether/internal/hooks"
 	"tether/internal/sessions"
 	"tether/internal/store"
@@ -34,14 +35,7 @@ const (
 	maxPreviewBytes = 4096
 )
 
-var (
-	ErrOutsideRoots   = errors.New("this folder is outside the folders Tether may run Claude in (allowedRoots in Tether's config.json)")
-	ErrFolderMissing  = errors.New("the project folder no longer exists")
-	ErrNotRunning     = errors.New("Tether is not running Claude for this session")
-	ErrStopping       = errors.New("Claude is stopping for this session; try again in a moment")
-	ErrStopped        = errors.New("Claude stopped for this session; send the message again")
-	errUnknownRequest = "Tether does not handle this request"
-)
+var errUnknownRequest = "Tether does not handle this request"
 
 // Attention is where the runner reports what its sessions do and holds tool requests for the phone
 // (hooks.Hub in the app).
@@ -140,10 +134,13 @@ func (runner *Runner) SetStore(database *store.Store) {
 	}
 }
 
+// Manifest is the claude.json this driver runs with.
+func (runner *Runner) Manifest() agent.Manifest { return claudeManifest }
+
 // setup finds claude and the environment once, on first use, because asking the login shell takes a moment.
 func (runner *Runner) setup() error {
 	runner.setupOnce.Do(func() {
-		path := loginShellPath()
+		path := agent.LoginShellPath()
 		runner.environment = childEnvironment(path)
 		if runner.claudePath == "" {
 			runner.claudePath, runner.setupError = findClaude(path)
@@ -152,14 +149,14 @@ func (runner *Runner) setup() error {
 	return runner.setupError
 }
 
-// ClaudeVersion returns the resolved claude executable path and its --version output.
-func (runner *Runner) ClaudeVersion(ctx context.Context) (string, string, error) {
+// Version returns the resolved claude executable path and its --version output.
+func (runner *Runner) Version(ctx context.Context) (string, string, error) {
 	if err := runner.setup(); err != nil {
 		return runner.claudePath, "", err
 	}
 	command := exec.CommandContext(ctx, runner.claudePath, claudeManifest.Command.VersionArgs...)
 	command.Env = runner.environment
-	hideConsoleWindow(command)
+	agent.HideConsoleWindow(command)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		return runner.claudePath, "", err
@@ -177,8 +174,8 @@ func (runner *Runner) ClaudeCommand() (string, []string, error) {
 
 // Send gives Claude a message in a session, starting a process for it when none runs. While Claude is
 // working (or a paused queue already holds messages), the message is added to Tether's in-memory queue.
-func (runner *Runner) Send(project, session string, message Message) error {
-	if err := message.validate(); err != nil {
+func (runner *Runner) Send(project, session string, message agent.Message) error {
+	if err := message.Validate(); err != nil {
 		return err
 	}
 	if err := runner.setup(); err != nil {
@@ -190,7 +187,7 @@ func (runner *Runner) Send(project, session string, message Message) error {
 	proc := runner.processes[key]
 	if proc != nil && proc.current() == stateStopping {
 		runner.mutex.Unlock()
-		return ErrStopping
+		return agent.ErrStopping
 	}
 	q := runner.queues[key]
 	if (proc != nil && proc.current() == stateWorking) || (q != nil && len(q.items) > 0) {
@@ -222,11 +219,11 @@ func (runner *Runner) Send(project, session string, message Message) error {
 }
 
 // NewSession starts a new chat in a project with the given settings and first message, and returns its ID.
-func (runner *Runner) NewSession(project string, settings Settings, message Message) (string, error) {
-	if err := message.validate(); err != nil {
+func (runner *Runner) NewSession(project string, settings agent.Settings, message agent.Message) (string, error) {
+	if err := message.Validate(); err != nil {
 		return "", err
 	}
-	if err := settings.validate(); err != nil {
+	if err := validateSettings(settings); err != nil {
 		return "", err
 	}
 	session := newSessionID()
@@ -242,12 +239,12 @@ func (runner *Runner) NewSession(project string, settings Settings, message Mess
 	return session, runner.deliver(proc, message)
 }
 
-func (runner *Runner) deliver(proc *process, message Message) error {
+func (runner *Runner) deliver(proc *process, message agent.Message) error {
 	proc.move(eventTurnStarted)
 	return runner.deliverStarted(proc, message)
 }
 
-func (runner *Runner) deliverStarted(proc *process, message Message) error {
+func (runner *Runner) deliverStarted(proc *process, message agent.Message) error {
 	runner.attention.SetProblem(proc.project, proc.session, "")
 	runner.attention.SetActivity(proc.project, proc.session, hooks.StatusWorking)
 	return proc.write(newUserMessage(message))
@@ -255,8 +252,8 @@ func (runner *Runner) deliverStarted(proc *process, message Message) error {
 
 // Configure changes a session's model, permission mode and effort. A running process gets the change
 // at once; otherwise it applies when Claude next starts for the session.
-func (runner *Runner) Configure(project, session string, settings Settings) error {
-	if err := settings.validate(); err != nil {
+func (runner *Runner) Configure(project, session string, settings agent.Settings) error {
+	if err := validateSettings(settings); err != nil {
 		return err
 	}
 	runner.mutex.Lock()
@@ -318,7 +315,7 @@ func (runner *Runner) forget(project, session string) {
 	runner.attention.SetRun(project, session, hooks.Run{})
 }
 
-func (runner *Runner) saveSettings(project, session string, settings Settings) {
+func (runner *Runner) saveSettings(project, session string, settings agent.Settings) {
 	now := time.Now()
 	key := project + "/" + session
 	runner.mutex.Lock()
@@ -395,7 +392,7 @@ func (runner *Runner) Adopt(project, session string) {
 
 	// An older saved choice must not come back after a restart once a newer turn has replaced it.
 	if adopt && hasSaved {
-		runner.saveSettings(project, session, Settings{Model: run.Model, Mode: run.Mode, Effort: run.Effort})
+		runner.saveSettings(project, session, agent.Settings{Model: run.Model, Mode: run.Mode, Effort: run.Effort})
 	}
 	if changed {
 		runner.attention.SetRun(project, session, run)
@@ -430,7 +427,7 @@ func (runner *Runner) Interrupt(project, session string) error {
 	proc := runner.processes[key]
 	if proc == nil || proc.current() == stateStopping {
 		runner.mutex.Unlock()
-		return ErrNotRunning
+		return agent.ErrNotRunning
 	}
 	proc.interrupted = true
 	var queueSnapshot *hooks.QueueState
@@ -489,7 +486,7 @@ func (runner *Runner) processFor(project, session string, fresh bool) (*process,
 	if proc, ok := runner.processes[key]; ok {
 		runner.mutex.Unlock()
 		if proc.current() == stateStopping {
-			return nil, ErrStopping
+			return nil, agent.ErrStopping
 		}
 		return proc, nil
 	}
@@ -530,7 +527,7 @@ func (runner *Runner) start(project, session string, fresh bool, run hooks.Run) 
 	command := exec.Command(runner.claudePath, arguments...)
 	command.Dir = folder
 	command.Env = runner.environment
-	hideConsoleWindow(command)
+	agent.HideConsoleWindow(command)
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -572,25 +569,8 @@ func (runner *Runner) projectFolder(project string) (string, error) {
 	return runner.allowedFolder(folder)
 }
 
-// allowedFolder resolves symlinks first, so a link inside an allowed root can't point outside it.
 func (runner *Runner) allowedFolder(folder string) (string, error) {
-	real, err := filepath.EvalSymlinks(folder)
-	if errors.Is(err, os.ErrNotExist) {
-		return "", ErrFolderMissing
-	}
-	if err != nil {
-		return "", err
-	}
-	for _, root := range runner.allowedRoots {
-		realRoot, err := filepath.EvalSymlinks(root)
-		if err != nil {
-			continue
-		}
-		if real == realRoot || strings.HasPrefix(real, realRoot+string(filepath.Separator)) {
-			return real, nil
-		}
-	}
-	return "", ErrOutsideRoots
+	return agent.AllowedFolder(folder, runner.allowedRoots)
 }
 
 // follow reads the process's output until it ends, then cleans up after it.
@@ -620,11 +600,11 @@ func (runner *Runner) handle(proc *process, line []byte) {
 			runner.attention.SetActivity(proc.project, proc.session, hooks.StatusWorking)
 		}
 		// The mode changes by itself too, for example when Claude leaves plan mode.
-		var save *Settings
+		var save *agent.Settings
 		runner.update(proc.project, proc.session, func(run *hooks.Run) {
 			if message.PermissionMode != "" {
 				if message.PermissionMode != run.Mode && allowedModes[message.PermissionMode] {
-					save = &Settings{Model: run.Model, Mode: message.PermissionMode, Effort: run.Effort}
+					save = &agent.Settings{Model: run.Model, Mode: message.PermissionMode, Effort: run.Effort}
 				}
 				run.Mode = message.PermissionMode
 			}
@@ -883,7 +863,7 @@ func (proc *process) write(message any) error {
 	proc.writeMutex.Lock()
 	defer proc.writeMutex.Unlock()
 	if _, err := proc.stdin.Write(append(encoded, '\n')); err != nil {
-		return ErrStopped
+		return agent.ErrStopped
 	}
 	return nil
 }

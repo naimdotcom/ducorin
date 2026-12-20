@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "id": "codex",
+  "name": "Codex",
+  "icon": "codex",
+  "protocol": "acp",
+  "command": {
+    "name": "codex-acp",
+    "args": [],
+    "needs": [
+      "codex"
+    ],
+    "installHelp": "https://www.npmjs.com/package/@agentclientprotocol/codex-acp"
+  },
+  "features": {
+    "chat": {
+      "streaming": true
+    },
+    "images": {
+      "types": [
+        "image/png",
+        "image/jpeg"
+      ],
+      "maxCount": 4,
+      "maxMegabytes": 5
+    },
+    "stop": true,
+    "resume": true,
+    "models": {
+      "from": "agent"
+    },
+    "modes": {
+      "from": "agent",
+      "neverOffer": [
+        "full-access",
+        "yolo",
+        "bypass"
+      ]
+    },
+    "effort": {
+      "from": "agent",
+      "label": "Reasoning"
+    },
+    "commands": {
+      "from": "agent"
+    },
+    "permissions": {
+      "alwaysAllow": false
+    }
+  }
+}

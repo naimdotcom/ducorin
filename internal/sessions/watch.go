@@ -19,10 +19,10 @@ type Change struct {
 // Watcher reports changes to session files as they happen, so the phone updates live while
 // VS Code or the CLI writes a session.
 type Watcher struct {
-	root    string
 	watcher *fsnotify.Watcher
 
 	mutex       sync.Mutex
+	roots       map[string]bool
 	subscribers map[chan Change]struct{}
 }
 
@@ -33,8 +33,18 @@ func Watch(root string) (*Watcher, error) {
 	if err != nil {
 		return nil, err
 	}
-	watcher := &Watcher{root: root, watcher: fileWatcher, subscribers: map[chan Change]struct{}{}}
-	if err := fileWatcher.Add(root); err != nil {
+	watcher := &Watcher{watcher: fileWatcher, roots: map[string]bool{}, subscribers: map[chan Change]struct{}{}}
+	watcher.AddRoot(root)
+	go watcher.run()
+	return watcher, nil
+}
+
+// AddRoot also reports changes under another folder of the same layout.
+func (watcher *Watcher) AddRoot(root string) {
+	watcher.mutex.Lock()
+	watcher.roots[root] = true
+	watcher.mutex.Unlock()
+	if err := watcher.watcher.Add(root); err != nil {
 		log.Printf("watch %s: %v (live updates off until restart)", root, err)
 	}
 	entries, _ := os.ReadDir(root)
@@ -43,8 +53,12 @@ func Watch(root string) (*Watcher, error) {
 			watcher.addProject(filepath.Join(root, entry.Name()))
 		}
 	}
-	go watcher.run()
-	return watcher, nil
+}
+
+func (watcher *Watcher) isRoot(directory string) bool {
+	watcher.mutex.Lock()
+	defer watcher.mutex.Unlock()
+	return watcher.roots[directory]
 }
 
 func (watcher *Watcher) addProject(dir string) {
@@ -75,14 +89,14 @@ func (watcher *Watcher) handle(event fsnotify.Event) {
 		return
 	}
 	parent := filepath.Dir(event.Name)
-	if parent == watcher.root {
+	if watcher.isRoot(parent) {
 		if info, err := os.Lstat(event.Name); err == nil && info.IsDir() {
 			watcher.addProject(event.Name)
 			watcher.broadcast(Change{Project: filepath.Base(event.Name)})
 		}
 		return
 	}
-	if filepath.Dir(parent) != watcher.root || !strings.HasSuffix(event.Name, ".jsonl") {
+	if !watcher.isRoot(filepath.Dir(parent)) || !strings.HasSuffix(event.Name, ".jsonl") {
 		return
 	}
 	watcher.broadcast(Change{

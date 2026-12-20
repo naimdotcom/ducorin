@@ -1,4 +1,4 @@
-package runner
+package claude
 
 import (
 	"encoding/json"
@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"tether/internal/agent"
 	"tether/internal/hooks"
 	"tether/internal/sessions"
 )
@@ -18,7 +19,7 @@ var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89a
 
 func TestNewSessionStartsWithItsSettings(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	session, err := fixture.runner.NewSession(testProject, Settings{Model: "opus", Mode: "acceptEdits", Effort: "high"}, text("hello"))
+	session, err := fixture.runner.NewSession(testProject, agent.Settings{Model: "opus", Mode: "acceptEdits", Effort: "high"}, text("hello"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestConfigureRunningSessionSendsControlRequests(t *testing.T) {
 	eventually(t, "the turn to end", func() bool {
 		return fixture.attention.read(func(a *fakeAttention) bool { return a.tether && lastActivity(a) == hooks.StatusIdle })
 	})
-	if err := fixture.runner.Configure(testProject, testSession, Settings{Model: "haiku", Mode: "acceptEdits", Effort: "max"}); err != nil {
+	if err := fixture.runner.Configure(testProject, testSession, agent.Settings{Model: "haiku", Mode: "acceptEdits", Effort: "max"}); err != nil {
 		t.Fatal(err)
 	}
 	var controls []string
@@ -67,22 +68,22 @@ func TestConfigureRunningSessionSendsControlRequests(t *testing.T) {
 
 func TestConfigureRefusesUnsafeOrUnknown(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	for _, settings := range []Settings{{Mode: "bypassPermissions"}, {Mode: "dontAsk"}, {Model: "--dangerously-skip-permissions"}, {Effort: "huge"}} {
-		if err := fixture.runner.Configure(testProject, testSession, settings); !errors.Is(err, ErrInvalidSettings) {
+	for _, settings := range []agent.Settings{{Mode: "bypassPermissions"}, {Mode: "dontAsk"}, {Model: "--dangerously-skip-permissions"}, {Effort: "huge"}} {
+		if err := fixture.runner.Configure(testProject, testSession, settings); !errors.Is(err, agent.ErrInvalidSettings) {
 			t.Errorf("configure %+v = %v, want ErrInvalidSettings", settings, err)
 		}
 	}
-	if err := fixture.runner.Configure(testProject, "missing", Settings{}); !errors.Is(err, sessions.ErrNotFound) {
+	if err := fixture.runner.Configure(testProject, "missing", agent.Settings{}); !errors.Is(err, sessions.ErrNotFound) {
 		t.Errorf("configure unknown session = %v", err)
 	}
-	if _, err := fixture.runner.NewSession(testProject, Settings{Mode: "bypassPermissions"}, text("hi")); !errors.Is(err, ErrInvalidSettings) {
+	if _, err := fixture.runner.NewSession(testProject, agent.Settings{Mode: "bypassPermissions"}, text("hi")); !errors.Is(err, agent.ErrInvalidSettings) {
 		t.Errorf("new session with bypass = %v", err)
 	}
 }
 
 func TestConfigureStoppedSessionAppliesAtNextStart(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	if err := fixture.runner.Configure(testProject, testSession, Settings{Model: "sonnet", Effort: "low"}); err != nil {
+	if err := fixture.runner.Configure(testProject, testSession, agent.Settings{Model: "sonnet", Effort: "low"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := fixture.runner.Send(testProject, testSession, text("hello")); err != nil {
@@ -151,23 +152,23 @@ func TestFilesSkipDependenciesAndRankNames(t *testing.T) {
 }
 
 func TestMessageValidation(t *testing.T) {
-	picture := Image{MediaType: "image/png", Data: "iVBORw0KGgo="}
+	picture := agent.Image{MediaType: "image/png", Data: "iVBORw0KGgo="}
 	cases := []struct {
-		message Message
+		message agent.Message
 		want    error
 	}{
-		{Message{Images: []Image{picture}}, nil},
-		{Message{Text: "look", Images: []Image{{MediaType: "image/svg+xml", Data: "PHN2Zz4="}}}, ErrInvalidImage},
-		{Message{Text: "look", Images: []Image{{MediaType: "image/png", Data: "not base64!"}}}, ErrInvalidImage},
-		{Message{Text: "look", Images: []Image{picture, picture, picture, picture, picture}}, ErrInvalidImage},
-		{Message{Text: " "}, ErrEmptyMessage},
+		{agent.Message{Images: []agent.Image{picture}}, nil},
+		{agent.Message{Text: "look", Images: []agent.Image{{MediaType: "image/svg+xml", Data: "PHN2Zz4="}}}, agent.ErrInvalidImage},
+		{agent.Message{Text: "look", Images: []agent.Image{{MediaType: "image/png", Data: "not base64!"}}}, agent.ErrInvalidImage},
+		{agent.Message{Text: "look", Images: []agent.Image{picture, picture, picture, picture, picture}}, agent.ErrInvalidImage},
+		{agent.Message{Text: " "}, agent.ErrEmptyMessage},
 	}
 	for _, each := range cases {
-		if err := each.message.validate(); !errors.Is(err, each.want) {
+		if err := each.message.Validate(); !errors.Is(err, each.want) {
 			t.Errorf("validate %+v = %v, want %v", each.message, err, each.want)
 		}
 	}
-	encoded, _ := json.Marshal(newUserMessage(Message{Text: "what is this?", Images: []Image{picture}}))
+	encoded, _ := json.Marshal(newUserMessage(agent.Message{Text: "what is this?", Images: []agent.Image{picture}}))
 	if !strings.Contains(string(encoded), `"content":[{"type":"image","source":{"type":"base64","media_type":"image/png"`) ||
 		!strings.Contains(string(encoded), `{"type":"text","text":"what is this?"}`) {
 		t.Errorf("message with a picture = %s", encoded)

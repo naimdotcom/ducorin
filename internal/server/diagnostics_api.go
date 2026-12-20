@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"tether/internal/agent"
 	"time"
 
 	"tether/internal/hooks"
@@ -51,7 +52,7 @@ type DiagnosticsReport struct {
 
 type diagnosticsAPI struct {
 	server             *Server
-	runner             RunnerService
+	runner             agent.Agent
 	notifier           *notify.Notifier
 	certificates       *network.Certificates
 	claudeSettingsPath string
@@ -126,7 +127,7 @@ func (api *diagnosticsAPI) checkClaude(ctx context.Context) DiagnosticCheck {
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, claudeVersionTimeout)
 	defer cancel()
-	path, version, err := api.runner.ClaudeVersion(probeCtx)
+	path, version, err := api.runner.Version(probeCtx)
 	if err != nil {
 		return DiagnosticCheck{
 			ID:      "claude",

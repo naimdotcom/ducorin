@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
+	"tether/internal/agent"
 	"tether/internal/git"
 	"tether/internal/hooks"
-	"tether/internal/runner"
 	"tether/internal/sessions"
 )
 
@@ -38,9 +38,11 @@ func newDemoRunner(ctx context.Context, sessionsRoot string, library *sessions.L
 	}
 }
 
-func (r *demoRunner) NewSession(project string, settings runner.Settings, message runner.Message) (string, error) {
+func (r *demoRunner) Manifest() agent.Manifest { return agent.Claude() }
+
+func (r *demoRunner) NewSession(project string, settings agent.Settings, message agent.Message) (string, error) {
 	if strings.TrimSpace(message.Text) == "" && len(message.Images) == 0 {
-		return "", runner.ErrEmptyMessage
+		return "", agent.ErrEmptyMessage
 	}
 	dir := filepath.Join(r.sessionsRoot, project)
 	if _, err := os.Stat(dir); err != nil {
@@ -59,9 +61,9 @@ func (r *demoRunner) NewSession(project string, settings runner.Settings, messag
 	return sessionID, nil
 }
 
-func (r *demoRunner) Send(project, session string, message runner.Message) error {
+func (r *demoRunner) Send(project, session string, message agent.Message) error {
 	if strings.TrimSpace(message.Text) == "" && len(message.Images) == 0 {
-		return runner.ErrEmptyMessage
+		return agent.ErrEmptyMessage
 	}
 	path, err := r.library.SessionPath(project, session)
 	if err != nil {
@@ -109,16 +111,16 @@ func (r *demoRunner) Interrupt(_, _ string) error {
 }
 
 func (r *demoRunner) RemoveQueued(_, _, _ string) error {
-	return runner.ErrQueueItemNotFound
+	return agent.ErrQueueItemNotFound
 }
 
 func (r *demoRunner) ClearQueue(_, _ string) {}
 
 func (r *demoRunner) SendNext(_, _ string) error {
-	return runner.ErrQueueEmpty
+	return agent.ErrQueueEmpty
 }
 
-func (r *demoRunner) Configure(project, session string, settings runner.Settings) error {
+func (r *demoRunner) Configure(project, session string, settings agent.Settings) error {
 	key := project + "/" + session
 	r.mutex.Lock()
 	run := r.runs[key]
@@ -133,14 +135,14 @@ func (r *demoRunner) Configure(project, session string, settings runner.Settings
 
 func (r *demoRunner) Adopt(_, _ string) {}
 
-func (r *demoRunner) Capabilities(_ string) (runner.Capabilities, error) {
-	return runner.Capabilities{
-		Commands: []runner.Command{
+func (r *demoRunner) Capabilities(_ string) (agent.Capabilities, error) {
+	return agent.Capabilities{
+		Commands: []agent.Command{
 			{Name: "compact", Description: "Compact conversation history"},
 			{Name: "review", Description: "Review uncommitted changes"},
 			{Name: "test", Description: "Run the project test suite"},
 		},
-		Models: []runner.Model{
+		Models: []agent.Model{
 			{
 				Value:                 "claude-sonnet-4-6",
 				DisplayName:           "Sonnet 4.6",
@@ -174,17 +176,17 @@ func (r *demoRunner) Files(project, query string) ([]string, error) {
 	return matched, nil
 }
 
-func (r *demoRunner) UsageLimits() (runner.PlanLimits, error) {
+func (r *demoRunner) UsageLimits() (agent.PlanLimits, error) {
 	now := time.Now()
-	return runner.PlanLimits{
+	return agent.PlanLimits{
 		SubscriptionType:    "Pro",
 		RateLimitsAvailable: true,
-		RateLimits: runner.RateLimits{
-			FiveHour: &runner.RateLimitWindow{
+		RateLimits: agent.RateLimits{
+			FiveHour: &agent.RateLimitWindow{
 				Utilization: 24,
 				ResetsAt:    now.Add(2*time.Hour + 40*time.Minute).UTC().Format(time.RFC3339),
 			},
-			SevenDay: &runner.RateLimitWindow{
+			SevenDay: &agent.RateLimitWindow{
 				Utilization: 41,
 				ResetsAt:    now.Add(4*24*time.Hour + 6*time.Hour).UTC().Format(time.RFC3339),
 			},
@@ -196,7 +198,7 @@ func (r *demoRunner) StopAll() int {
 	return 0
 }
 
-func (r *demoRunner) ClaudeVersion(_ context.Context) (string, string, error) {
+func (r *demoRunner) Version(_ context.Context) (string, string, error) {
 	return "(demo)", "2.1.202 (demo)", nil
 }
 

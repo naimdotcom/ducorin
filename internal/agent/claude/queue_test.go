@@ -1,9 +1,10 @@
-package runner
+package claude
 
 import (
 	"errors"
 	"testing"
 
+	"tether/internal/agent"
 	"tether/internal/hooks"
 )
 
@@ -41,7 +42,7 @@ func TestQueueAutoSendsOnTurnEndAndAllowsRemove(t *testing.T) {
 	if err := fixture.runner.RemoveQueued(testProject, testSession, thirdID); err != nil {
 		t.Fatal(err)
 	}
-	if err := fixture.runner.RemoveQueued(testProject, testSession, "missing"); !errors.Is(err, ErrQueueItemNotFound) {
+	if err := fixture.runner.RemoveQueued(testProject, testSession, "missing"); !errors.Is(err, agent.ErrQueueItemNotFound) {
 		t.Fatalf("remove missing = %v, want ErrQueueItemNotFound", err)
 	}
 	if !fixture.attention.read(func(a *fakeAttention) bool {
@@ -119,7 +120,7 @@ func TestQueuePausesOnErrorAndClearDropsIt(t *testing.T) {
 	if !fixture.attention.read(func(a *fakeAttention) bool { return len(a.queue.Items) == 0 && !a.queue.Paused }) {
 		t.Fatalf("queue not cleared: %+v", fixture.attention.queue)
 	}
-	if err := fixture.runner.SendNext(testProject, testSession); !errors.Is(err, ErrQueueEmpty) {
+	if err := fixture.runner.SendNext(testProject, testSession); !errors.Is(err, agent.ErrQueueEmpty) {
 		t.Fatalf("SendNext on empty queue = %v, want ErrQueueEmpty", err)
 	}
 }

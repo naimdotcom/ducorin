@@ -1,4 +1,4 @@
-package runner
+package claude
 
 import (
 	"bufio"
@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"tether/internal/agent"
 	"tether/internal/hooks"
 	"tether/internal/sessions"
 )
@@ -204,7 +205,7 @@ func newFixture(t *testing.T, allowedRoot func(root string) string) fixture {
 	return fixture{runner: runner, attention: attention, folder: folder, logPath: logPath}
 }
 
-func text(value string) Message { return Message{Text: value} }
+func text(value string) agent.Message { return agent.Message{Text: value} }
 
 func insideRoot(root string) string { return filepath.Join(root, "work") }
 
@@ -254,7 +255,7 @@ func TestToolRequestGoesToThePhone(t *testing.T) {
 
 func TestInterrupt(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	if err := fixture.runner.Interrupt(testProject, testSession); !errors.Is(err, ErrNotRunning) {
+	if err := fixture.runner.Interrupt(testProject, testSession); !errors.Is(err, agent.ErrNotRunning) {
 		t.Fatalf("interrupt with nothing running = %v", err)
 	}
 	if err := fixture.runner.Send(testProject, testSession, text("slow")); err != nil {
@@ -291,7 +292,7 @@ func TestCrashIsReported(t *testing.T) {
 func TestFolderOutsideAllowedRoots(t *testing.T) {
 	fixture := newFixture(t, func(root string) string { return filepath.Join(root, "elsewhere") })
 	os.MkdirAll(filepath.Join(filepath.Dir(fixture.logPath), "elsewhere"), 0o700)
-	if err := fixture.runner.Send(testProject, testSession, text("hello")); !errors.Is(err, ErrOutsideRoots) {
+	if err := fixture.runner.Send(testProject, testSession, text("hello")); !errors.Is(err, agent.ErrOutsideRoots) {
 		t.Fatalf("send = %v, want ErrOutsideRoots", err)
 	}
 }
@@ -303,7 +304,7 @@ func TestUnknownSession(t *testing.T) {
 			t.Errorf("send to %q = %v, want ErrNotFound", session, err)
 		}
 	}
-	if err := fixture.runner.Send(testProject, testSession, text("  \n")); !errors.Is(err, ErrEmptyMessage) {
+	if err := fixture.runner.Send(testProject, testSession, text("  \n")); !errors.Is(err, agent.ErrEmptyMessage) {
 		t.Errorf("empty send = %v", err)
 	}
 }

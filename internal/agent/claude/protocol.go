@@ -1,14 +1,12 @@
-package runner
+package claude
 
 import (
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"strings"
 
+	"tether/internal/agent"
 	"tether/internal/hooks"
 )
 
@@ -68,49 +66,6 @@ type toolRequest struct {
 	PermissionSuggestions []json.RawMessage `json:"permission_suggestions"`
 }
 
-// Message is what the phone sends Claude: text, and pictures such as screenshots or photos.
-type Message struct {
-	Text   string  `json:"text"`
-	Images []Image `json:"images"`
-}
-
-// Image is a picture as base64, the way the Messages API takes it.
-type Image struct {
-	MediaType string `json:"mediaType"`
-	Data      string `json:"data"`
-}
-
-const (
-	maxImages = 4
-	// The Messages API refuses larger images.
-	maxImageBytes = 5 << 20
-)
-
-var (
-	ErrEmptyMessage = errors.New("the message is empty")
-	ErrInvalidImage = fmt.Errorf("pictures must be PNG, JPEG, GIF or WebP, at most %d per message and %d MB each", maxImages, maxImageBytes>>20)
-)
-
-var imageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
-
-func (message Message) validate() error {
-	if strings.TrimSpace(message.Text) == "" && len(message.Images) == 0 {
-		return ErrEmptyMessage
-	}
-	if len(message.Images) > maxImages {
-		return ErrInvalidImage
-	}
-	for _, image := range message.Images {
-		if !imageTypes[image.MediaType] || base64.StdEncoding.DecodedLen(len(image.Data)) > maxImageBytes {
-			return ErrInvalidImage
-		}
-		if _, err := base64.StdEncoding.DecodeString(image.Data); err != nil {
-			return ErrInvalidImage
-		}
-	}
-	return nil
-}
-
 type userMessage struct {
 	Type            string  `json:"type"`
 	Message         content `json:"message"`
@@ -136,7 +91,7 @@ type imageSource struct {
 	Data      string `json:"data"`
 }
 
-func newUserMessage(message Message) userMessage {
+func newUserMessage(message agent.Message) userMessage {
 	if len(message.Images) == 0 {
 		return userMessage{Type: "user", Message: content{Role: "user", Content: message.Text}}
 	}
@@ -183,22 +138,8 @@ type flagSettingsRequest struct {
 // initializeReply is the part of the initialize answer the phone may see. It leaves out "account",
 // which holds the signed-in email address.
 type initializeReply struct {
-	Commands []Command `json:"commands"`
-	Models   []Model   `json:"models"`
-}
-
-type Command struct {
-	Name         string `json:"name"`
-	Description  string `json:"description"`
-	ArgumentHint string `json:"argumentHint"`
-}
-
-type Model struct {
-	Value                 string   `json:"value"`
-	DisplayName           string   `json:"displayName"`
-	Description           string   `json:"description"`
-	SupportedEffortLevels []string `json:"supportedEffortLevels"`
-	SupportsAutoMode      bool     `json:"supportsAutoMode"`
+	Commands []agent.Command `json:"commands"`
+	Models   []agent.Model   `json:"models"`
 }
 
 type controlReply struct {

@@ -1,13 +1,14 @@
-package runner
+package claude
 
 import (
-	"errors"
 	"os"
 	"slices"
 	"strings"
+
+	"tether/internal/agent"
 )
 
-var ErrClaudeNotFound = errors.New("Claude Code (the claude command) was not found on this computer")
+var ErrClaudeNotFound = agent.NotInstalled("Claude Code (the claude command) was not found on this computer")
 
 func childEnvironment(path string) []string {
 	envConfig := claudeManifest.Environment

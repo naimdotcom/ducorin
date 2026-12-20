@@ -16,12 +16,12 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
+	"tether/internal/agent"
 	"tether/internal/auth"
 	"tether/internal/git"
 	"tether/internal/hooks"
 	"tether/internal/network"
 	"tether/internal/notify"
-	"tether/internal/runner"
 	"tether/internal/sessions"
 	"tether/internal/speech"
 	"tether/internal/store"
@@ -39,23 +39,6 @@ type Server struct {
 	running       bool
 	listeners     map[string]*http.Server // keyed by listen address
 	tailscaleHost string
-}
-
-// RunnerService is the subset of runner.Runner exposed over HTTP.
-type RunnerService interface {
-	NewSession(project string, settings runner.Settings, message runner.Message) (string, error)
-	Send(project, session string, message runner.Message) error
-	Interrupt(project, session string) error
-	RemoveQueued(project, session, item string) error
-	ClearQueue(project, session string)
-	SendNext(project, session string) error
-	Configure(project, session string, settings runner.Settings) error
-	Adopt(project, session string)
-	Capabilities(project string) (runner.Capabilities, error)
-	Files(project, query string) ([]string, error)
-	UsageLimits() (runner.PlanLimits, error)
-	StopAll() int
-	ClaudeVersion(ctx context.Context) (string, string, error)
 }
 
 // GitService is the subset of git.Service exposed over HTTP.
@@ -82,7 +65,7 @@ type Services struct {
 	Library            *sessions.Library
 	Watcher            *sessions.Watcher
 	Hub                *hooks.Hub
-	Runner             RunnerService
+	Runner             agent.Agent
 	Git                GitService
 	Notifier           *notify.Notifier
 	Certificates       *network.Certificates
@@ -104,6 +87,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 	(&sessionsAPI{library: services.Library, watcher: services.Watcher, hub: services.Hub, notifier: services.Notifier, runner: services.Runner}).register(mux)
 	(&hooksAPI{hub: services.Hub, auth: services.Auth, settingsPath: services.ClaudeSettingsPath, hookURL: server.LocalURL() + hookPath}).register(mux)
 	(&runnerAPI{runner: services.Runner}).register(mux)
+	(&agentsAPI{agent: services.Runner}).register(mux)
 	(&historyAPI{store: services.Store}).register(mux)
 	(&stopAllAPI{auth: services.Auth, hub: services.Hub, runner: services.Runner}).register(mux)
 	(&notifyAPI{notifier: services.Notifier, auth: services.Auth, certificates: services.Certificates}).register(mux)

@@ -6,8 +6,9 @@ import { preloadWhistleIfCached, resolveVoiceEngine, useDictation, type SpeechSt
 import { maxImages, prepareImage, type PendingImage } from './images'
 import './micRing.css'
 import PromptsSheet from './PromptsSheet'
-import { effortLabels, modeLabel, modelLabel, modelValue, modeOptions, selectedModel } from './runSettings'
+import { effortLabel, modeLabel, modelLabel, modelValue, offeredModes, selectedModel } from './runSettings'
 import Sheet, { SheetOption } from './Sheet'
+import { offers, useDefaultAgent } from './useAgent'
 
 type SendState = { kind: 'ready' } | { kind: 'sending' } | { kind: 'failed'; message: string }
 type Panel = 'none' | 'mode' | 'model' | 'prompts'
@@ -53,7 +54,7 @@ function fitHeight(input: HTMLTextAreaElement | null) {
 function matchCommands(commands: SlashCommand[], query: string): SlashCommand[] {
   const lower = query.toLowerCase()
   const seen = new Set<string>()
-  const all = [...localCommands, ...commands].filter((command) => {
+  const all = commands.filter((command) => {
     if (seen.has(command.name)) return false
     seen.add(command.name)
     return command.name.toLowerCase().includes(lower)
@@ -85,6 +86,10 @@ export default function Composer(props: Props) {
   const pendingCaret = useRef<number | null>(null)
   const typedBeforeDictation = useRef('')
 
+  const agent = useDefaultAgent()
+  const modeChoices = agent?.features.modes?.choices ?? []
+  const effortChoices = agent?.features.effort?.choices ?? []
+  const imageLimit = agent?.features.images?.maxCount || maxImages
   const speech = useApi<SpeechStatus>('/api/speech')
   // Until the Mac says whether Whistle is there, a tap must not silently fall back to the browser engine.
   const voiceEngine = speech.loading && !speech.data ? null : resolveVoiceEngine(speech.data)
@@ -93,9 +98,13 @@ export default function Composer(props: Props) {
 
   const beforeCaret = text.slice(0, caret)
   const slashQuery = /^\/(\S*)$/.exec(beforeCaret)?.[1] ?? null
-  const mentionQuery = slashQuery === null ? (/(?:^|\s)@(\S*)$/.exec(beforeCaret)?.[1] ?? null) : null
+  const mentionQuery = slashQuery === null && offers(agent, 'fileMentions') ? (/(?:^|\s)@(\S*)$/.exec(beforeCaret)?.[1] ?? null) : null
   const files = useApi<string[]>(mentionQuery === null ? null : `${projectPath}/files?q=${encodeURIComponent(mentionQuery)}`)
-  const commands = slashQuery === null ? [] : matchCommands(capabilities.data?.commands ?? [], slashQuery)
+  // The phone's own commands open a picker, so each needs the feature it picks from.
+  const usableLocalCommands = localCommands.filter(
+    (command) => (command.name !== 'model' || offers(agent, 'models')) && (command.name !== 'mode' || offers(agent, 'modes')),
+  )
+  const commands = slashQuery === null ? [] : matchCommands([...usableLocalCommands, ...(capabilities.data?.commands ?? [])], slashQuery)
 
   const changeText = (value: string, caretAt = value.length) => {
     setText(value)
@@ -181,12 +190,13 @@ export default function Composer(props: Props) {
   }
 
   const addImages = async (picked: File[]) => {
-    const room = maxImages - images.length
+    if (!offers(agent, 'images')) return
+    const room = imageLimit - images.length
     const pictures = picked.filter((file) => file.type.startsWith('image/'))
-    if (pictures.length > room) setState({ kind: 'failed', message: `At most ${maxImages} pictures per message.` })
+    if (pictures.length > room) setState({ kind: 'failed', message: `At most ${imageLimit} pictures per message.` })
     try {
       const prepared = await Promise.all(pictures.slice(0, room).map(prepareImage))
-      setImages((current) => [...current, ...prepared].slice(0, maxImages))
+      setImages((current) => [...current, ...prepared].slice(0, imageLimit))
     } catch (caught) {
       setState({ kind: 'failed', message: errorMessage(caught) })
     }
@@ -260,7 +270,7 @@ export default function Composer(props: Props) {
 
       {suggestionsOpen && (
         <div className="suggestions" role="listbox" aria-label={slashQuery !== null ? 'Commands' : 'Files'}>
-          {slashQuery !== null && capabilities.loading && commands.length <= localCommands.length && (
+          {slashQuery !== null && capabilities.loading && commands.length <= usableLocalCommands.length && (
             <p className="suggestion-note">Loading commands…</p>
           )}
           {slashQuery !== null && capabilities.error && <p className="suggestion-note">{capabilities.error.message}</p>}
@@ -313,18 +323,24 @@ export default function Composer(props: Props) {
       )}
 
       <div className="composer-chips">
-        <button type="button" className="composer-chip" onClick={() => openPanel('model')}>
-          <Sparkles size={16} strokeWidth={1.8} aria-hidden="true" />
-          <span>{modelLabel(settings, models, activeModel)}</span>
-          <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-        </button>
-        <button type="button" className="composer-chip" onClick={() => openPanel('model')}>
-          <span>{settings.effort ? `${effortLabels[settings.effort] ?? settings.effort} effort` : 'Default effort'}</span>
-        </button>
-        <button type="button" className={`composer-chip meta-mode-${settings.mode || 'unset'}`} onClick={() => openPanel('mode')}>
-          <Shield size={16} strokeWidth={1.8} aria-hidden="true" />
-          <span>{modeLabel(settings.mode)}</span>
-        </button>
+        {offers(agent, 'models') && (
+          <button type="button" className="composer-chip" onClick={() => openPanel('model')}>
+            <Sparkles size={16} strokeWidth={1.8} aria-hidden="true" />
+            <span>{modelLabel(settings, models, activeModel)}</span>
+            <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        )}
+        {offers(agent, 'effort') && (
+          <button type="button" className="composer-chip" onClick={() => openPanel('model')}>
+            <span>{settings.effort ? `${effortLabel(settings.effort, effortChoices)} effort` : 'Default effort'}</span>
+          </button>
+        )}
+        {offers(agent, 'modes') && (
+          <button type="button" className={`composer-chip meta-mode-${settings.mode || 'unset'}`} onClick={() => openPanel('mode')}>
+            <Shield size={16} strokeWidth={1.8} aria-hidden="true" />
+            <span>{modeLabel(settings.mode, modeChoices)}</span>
+          </button>
+        )}
         {queueCount !== undefined && queueCount > 0 && (
           <button type="button" className="composer-chip" onClick={onQueueClick}>
             <Clock size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -332,9 +348,11 @@ export default function Composer(props: Props) {
           </button>
         )}
         <div className="composer-pill-tools">
-          <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('@')} aria-label="Mention a file" title="Mention a file">
-            @
-          </button>
+          {offers(agent, 'fileMentions') && (
+            <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('@')} aria-label="Mention a file" title="Mention a file">
+              @
+            </button>
+          )}
           <button type="button" className="pill-tool-button pill-tool-text" onClick={() => typeTrigger('/')} aria-label="Commands" title="Commands">
             /
           </button>
@@ -359,9 +377,11 @@ export default function Composer(props: Props) {
       )}
 
       <div className="composer-input-row">
-        <button type="button" className="tool-button" onClick={() => fileInput.current?.click()} aria-label="Attach image" title="Attach image">
-          <Paperclip size={22} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+        {offers(agent, 'images') && (
+          <button type="button" className="tool-button" onClick={() => fileInput.current?.click()} aria-label="Attach image" title="Attach image">
+            <Paperclip size={22} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -440,20 +460,18 @@ export default function Composer(props: Props) {
 
       {panel === 'mode' && (
         <Sheet title="Permission mode" onClose={() => setPanel('none')}>
-          {modeOptions
-            .filter((option) => option.value !== 'auto' || (model?.supportsAutoMode ?? false) || settings.mode === 'auto')
-            .map((option) => (
-              <SheetOption
-                key={option.value}
-                label={option.label}
-                description={option.description}
-                selected={settings.mode === option.value}
-                onClick={() => {
-                  changeSettings({ mode: option.value })
-                  setPanel('none')
-                }}
-              />
-            ))}
+          {offeredModes(modeChoices, model, settings.mode).map((mode) => (
+            <SheetOption
+              key={mode.id}
+              label={mode.label}
+              description={mode.description}
+              selected={settings.mode === mode.id}
+              onClick={() => {
+                changeSettings({ mode: mode.id })
+                setPanel('none')
+              }}
+            />
+          ))}
           <p className="sheet-note">Turning permission checks off is only possible on the Mac.</p>
         </Sheet>
       )}
@@ -515,7 +533,7 @@ export default function Composer(props: Props) {
                     className={`effort-chip${settings.effort === effort ? ' effort-chip-selected' : ''}`}
                     onClick={() => changeSettings({ effort })}
                   >
-                    {effort === '' ? 'Default' : (effortLabels[effort] ?? effort)}
+                    {effort === '' ? 'Default' : effortLabel(effort, effortChoices)}
                   </button>
                 ))}
               </div>

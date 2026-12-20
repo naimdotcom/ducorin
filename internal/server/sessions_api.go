@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"tether/internal/agent"
 	"time"
 
 	"tether/internal/hooks"
@@ -26,7 +27,7 @@ type sessionsAPI struct {
 	watcher   *sessions.Watcher
 	hub       *hooks.Hub
 	notifier  *notify.Notifier
-	runner    RunnerService
+	runner    agent.Agent
 	heartbeat time.Duration
 }
 

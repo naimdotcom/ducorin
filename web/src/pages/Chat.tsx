@@ -9,6 +9,7 @@ import { defaultSettings, formatTokens } from '../chat/runSettings'
 import Sheet, { SheetOption } from '../chat/Sheet'
 import TaskQueue from '../chat/TaskQueue'
 import Transcript from '../chat/Transcript'
+import { offers, useDefaultAgent } from '../chat/useAgent'
 import IconLink from '../components/IconLink'
 import PermissionCard from '../components/PermissionCard'
 import { ChatSkeleton } from '../components/Skeleton'
@@ -37,6 +38,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const branch = gitStatus.data?.repos?.[0]?.branch
   const atBottom = useRef(true)
   const attention = useAttention()
+  const agent = useDefaultAgent()
   const [menu, setMenu] = useState<MenuState>({ kind: 'closed' })
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [, navigate] = useLocation()
@@ -49,6 +51,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const run = attention.data?.runs[key]
   const queue = attention.data?.queues?.[key]
   const busy = status === 'working' || status === 'needs_you'
+  const canStop = tether && offers(agent, 'stop')
   const preview = busy ? run?.preview : undefined
   // A chat just started from the phone has no file until Claude writes its first line.
   const starting = tether && transcript.error === 'not found'
@@ -121,7 +124,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
           </h1>
           <div className="chat-subtitle truncate">{subtitle}</div>
         </div>
-        {tether && busy && (
+        {canStop && busy && (
           <button type="button" className="chat-stop-button" onClick={stop} aria-label="Stop chat">
             <Square size={14} strokeWidth={1.8} aria-hidden="true" />
             Stop
@@ -168,7 +171,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
           }}
           onSettingsChange={changeSettings}
           submit={submit}
-          stop={tether ? stop : undefined}
+          stop={canStop ? stop : undefined}
           onNewChat={newChat}
         />
       </footer>
@@ -261,7 +264,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
                 disabled={blockedByElsewhere}
                 onClick={() => runFromMenu(() => submit({ text: '/compact', images: [] }))}
               />
-              {tether && busy && <SheetOption label="Stop Claude" description="Stop the current turn, like Esc." onClick={() => runFromMenu(stop)} />}
+              {canStop && busy && <SheetOption label="Stop Claude" description="Stop the current turn, like Esc." onClick={() => runFromMenu(stop)} />}
             </>
           )}
         </Sheet>

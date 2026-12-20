@@ -1,23 +1,21 @@
-import type { ModelOption, RunSettings } from '../types'
+import type { Choice, ModelOption, RunSettings } from '../types'
 
-export type ModeOption = { value: string; label: string; description: string }
-
-// The modes the phone offers; Tether never offers turning permission checks off (internal/runner/settings.go).
-export const modeOptions: ModeOption[] = [
-  { value: 'default', label: 'Ask first', description: 'Claude asks before each file edit and command.' },
-  { value: 'acceptEdits', label: 'Auto-edit', description: 'Claude edits files without asking; commands still ask.' },
-  { value: 'plan', label: 'Plan', description: 'Claude explores and proposes a plan without changing anything.' },
-  { value: 'auto', label: 'Auto', description: 'Claude decides which actions are safe to run without asking.' },
-]
-
-export function modeLabel(mode: string): string {
-  if (mode === '') return 'Ask first'
-  if (mode === 'bypassPermissions') return 'Bypass permissions'
-  if (mode === 'dontAsk') return "Don't ask"
-  return modeOptions.find((option) => option.value === mode)?.label ?? mode
+// The model reports whether it can run in the "auto" mode; the other modes are always offered.
+export function offeredModes(modes: Choice[], model: ModelOption | undefined, currentMode: string): Choice[] {
+  return modes.filter((mode) => mode.id !== 'auto' || (model?.supportsAutoMode ?? false) || currentMode === 'auto')
 }
 
-export const effortLabels: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' }
+// Modes set outside Tether, which no add-on file offers.
+const outsideModeLabels: Record<string, string> = { bypassPermissions: 'Bypass permissions', dontAsk: "Don't ask" }
+
+export function modeLabel(mode: string, modes: Choice[]): string {
+  if (mode === '') return modes[0]?.label ?? 'Ask first'
+  return modes.find((choice) => choice.id === mode)?.label ?? outsideModeLabels[mode] ?? mode
+}
+
+export function effortLabel(effort: string, efforts: Choice[]): string {
+  return efforts.find((choice) => choice.id === effort)?.label ?? effort
+}
 
 // The model list names Claude Code's default "default"; Tether stores it as '' so no --model is passed.
 export function modelValue(option: ModelOption): string {

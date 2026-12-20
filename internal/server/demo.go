@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"net/http"
+	"tether/internal/agent"
 	"time"
 
 	"tether/internal/hooks"
@@ -19,7 +20,7 @@ type DemoServices struct {
 	Library           *sessions.Library
 	Watcher           *sessions.Watcher
 	Hub               *hooks.Hub
-	Runner            RunnerService
+	Runner            agent.Agent
 	Git               GitService
 	Speech            *speech.Manager
 	Notifier          *notify.Notifier
@@ -85,6 +86,7 @@ func NewDemo(ui fs.FS, port int, services DemoServices) *Server {
 	if services.Runner != nil {
 		(&runnerAPI{runner: services.Runner}).register(mux)
 		(&usageAPI{library: services.Library, runner: services.Runner}).register(mux)
+		(&agentsAPI{agent: services.Runner}).register(mux)
 	}
 	(&historyAPI{store: services.Store}).register(mux)
 	(&stopAllAPI{hub: services.Hub, runner: services.Runner}).register(mux)

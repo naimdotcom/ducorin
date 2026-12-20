@@ -25,7 +25,9 @@ const (
 
 // Library reads Claude Code's session files from ~/.claude/projects. It only ever reads.
 type Library struct {
-	root          string
+	root string
+	// extraRoots hold the chats Tether records itself, in the same layout.
+	extraRoots    []string
 	store         *store.Store
 	hiddenFolders []string
 
@@ -46,6 +48,9 @@ type fileSummary struct {
 	title      string
 	firstText  string
 	entrypoint string
+	// agent and agentSession are set in chats Tether records for another agent.
+	agent        string
+	agentSession string
 }
 
 type Project struct {
@@ -61,6 +66,7 @@ type Session struct {
 	Title       string    `json:"title"`
 	CustomTitle string    `json:"customTitle,omitempty"`
 	Source      string    `json:"source"`
+	Agent       string    `json:"agent,omitempty"`
 	LastActive  time.Time `json:"lastActive"`
 	Size        int64     `json:"size"`
 	Pinned      bool      `json:"pinned,omitempty"`
@@ -129,60 +135,129 @@ func isSafeName(name string) bool {
 	return safeNamePattern.MatchString(name) && !strings.Contains(name, "..") && name != "."
 }
 
-func (library *Library) projectDir(projectID string) (string, error) {
+// AddRoot adds a folder of transcripts next to Claude Code's; call it before serving.
+func (library *Library) AddRoot(root string) {
+	library.extraRoots = append(library.extraRoots, root)
+}
+
+func (library *Library) roots() []string {
+	return append([]string{library.root}, library.extraRoots...)
+}
+
+// projectDirs are the folders, one per root, that hold a project's chats.
+func (library *Library) projectDirs(projectID string) ([]string, error) {
 	if !isSafeName(projectID) {
-		return "", ErrNotFound
+		return nil, ErrNotFound
 	}
-	dir := filepath.Join(library.root, projectID)
-	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() {
-		return "", ErrNotFound
+	var directories []string
+	for _, root := range library.roots() {
+		directory := filepath.Join(root, projectID)
+		if info, err := os.Lstat(directory); err == nil && info.IsDir() {
+			directories = append(directories, directory)
+		}
 	}
-	return dir, nil
+	if len(directories) == 0 {
+		return nil, ErrNotFound
+	}
+	return directories, nil
 }
 
 // SessionKey turns a transcript path from a Claude Code hook into the project and session IDs the
-// API uses; ok is false for anything outside the sessions folder.
+// API uses; ok is false for anything outside the sessions folders.
 func (library *Library) SessionKey(transcriptPath string) (projectID, sessionID string, ok bool) {
-	relative, err := filepath.Rel(library.root, filepath.Clean(transcriptPath))
-	if err != nil {
-		return "", "", false
+	for _, root := range library.roots() {
+		relative, err := filepath.Rel(root, filepath.Clean(transcriptPath))
+		if err != nil {
+			continue
+		}
+		projectID, file, found := strings.Cut(filepath.ToSlash(relative), "/")
+		sessionID, isTranscript := strings.CutSuffix(file, ".jsonl")
+		if found && isTranscript && isSafeName(projectID) && isSafeName(sessionID) {
+			return projectID, sessionID, true
+		}
 	}
-	projectID, file, found := strings.Cut(filepath.ToSlash(relative), "/")
-	sessionID, isTranscript := strings.CutSuffix(file, ".jsonl")
-	if !found || !isTranscript || !isSafeName(projectID) || !isSafeName(sessionID) {
-		return "", "", false
-	}
-	return projectID, sessionID, true
+	return "", "", false
 }
 
 // SessionPath returns the session file for an ID pair, refusing anything that isn't a plain file in the project folder.
 func (library *Library) SessionPath(projectID, sessionID string) (string, error) {
-	dir, err := library.projectDir(projectID)
+	directories, err := library.projectDirs(projectID)
 	if err != nil {
 		return "", err
 	}
 	if !isSafeName(sessionID) {
 		return "", ErrNotFound
 	}
-	path := filepath.Join(dir, sessionID+".jsonl")
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return "", ErrNotFound
+	for _, directory := range directories {
+		path := filepath.Join(directory, sessionID+".jsonl")
+		if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
+			return path, nil
+		}
 	}
-	return path, nil
+	return "", ErrNotFound
 }
 
 // NewSessionPath is where Claude Code will write a session that does not exist yet.
 func (library *Library) NewSessionPath(projectID, sessionID string) (string, error) {
-	dir, err := library.projectDir(projectID)
-	if err != nil {
+	if _, err := library.projectDirs(projectID); err != nil {
 		return "", err
 	}
 	if !isSafeName(sessionID) {
 		return "", ErrNotFound
 	}
-	return filepath.Join(dir, sessionID+".jsonl"), nil
+	return filepath.Join(library.root, projectID, sessionID+".jsonl"), nil
+}
+
+// SessionAgent is the agent a chat was recorded for and that agent's own ID for it; both are "" for Claude Code.
+func (library *Library) SessionAgent(projectID, sessionID string) (agentID, agentSession string) {
+	path, err := library.SessionPath(projectID, sessionID)
+	if err != nil {
+		return "", ""
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", ""
+	}
+	summary := library.summary(sessionFile{id: sessionID, path: path, size: info.Size(), modTime: info.ModTime()})
+	return summary.agent, summary.agentSession
+}
+
+func (library *Library) projectFiles(projectID string) ([]sessionFile, error) {
+	directories, err := library.projectDirs(projectID)
+	if err != nil {
+		return nil, err
+	}
+	var files []sessionFile
+	for _, directory := range directories {
+		found, err := library.sessionFiles(directory)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, found...)
+	}
+	sort.Slice(files, func(a, b int) bool { return files[a].modTime.After(files[b].modTime) })
+	return files, nil
+}
+
+func (library *Library) projectIDs() ([]string, error) {
+	seen := map[string]bool{}
+	var ids []string
+	for _, root := range library.roots() {
+		entries, err := os.ReadDir(root)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range entries {
+			if entry.IsDir() && isSafeName(entry.Name()) && !seen[entry.Name()] {
+				seen[entry.Name()] = true
+				ids = append(ids, entry.Name())
+			}
+		}
+	}
+	return ids, nil
 }
 
 type sessionFile struct {
@@ -219,32 +294,26 @@ func (library *Library) sessionFiles(dir string) ([]sessionFile, error) {
 
 // ListProjects returns every folder Claude Code has been used in, most recently active first.
 func (library *Library) ListProjects() ([]Project, error) {
-	entries, err := os.ReadDir(library.root)
-	if errors.Is(err, os.ErrNotExist) {
-		return []Project{}, nil
-	}
+	ids, err := library.projectIDs()
 	if err != nil {
 		return nil, err
 	}
 	projects := []Project{}
-	for _, entry := range entries {
-		if !entry.IsDir() || !isSafeName(entry.Name()) {
-			continue
-		}
-		files, err := library.sessionFiles(filepath.Join(library.root, entry.Name()))
+	for _, id := range ids {
+		files, err := library.projectFiles(id)
 		if err != nil || len(files) == 0 {
 			continue
 		}
 		path := library.folderOf(files)
 		name := filepath.Base(path)
 		if path == "" {
-			name = entry.Name()
+			name = id
 		}
 		if library.isHiddenFolder(path, name) {
 			continue
 		}
 		projects = append(projects, Project{
-			ID:           entry.Name(),
+			ID:           id,
 			Path:         path,
 			Name:         name,
 			LastActive:   files[0].modTime,
@@ -257,11 +326,7 @@ func (library *Library) ListProjects() ([]Project, error) {
 
 // ProjectPath is the folder Claude Code ran in for a project, as its session files record it.
 func (library *Library) ProjectPath(projectID string) (string, error) {
-	dir, err := library.projectDir(projectID)
-	if err != nil {
-		return "", err
-	}
-	files, err := library.sessionFiles(dir)
+	files, err := library.projectFiles(projectID)
 	if err != nil {
 		return "", err
 	}
@@ -283,11 +348,7 @@ func (library *Library) folderOf(files []sessionFile) string {
 }
 
 func (library *Library) ListSessions(projectID string) ([]Session, error) {
-	dir, err := library.projectDir(projectID)
-	if err != nil {
-		return nil, err
-	}
-	files, err := library.sessionFiles(dir)
+	files, err := library.projectFiles(projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -311,6 +372,7 @@ func (library *Library) ListSessions(projectID string) ([]Session, error) {
 			Title:       sessionTitle(summary, customTitle),
 			CustomTitle: customTitle,
 			Source:      sourceName(summary.entrypoint),
+			Agent:       summary.agent,
 			LastActive:  file.modTime,
 			Size:        file.size,
 			Pinned:      meta.Pinned,
@@ -400,11 +462,16 @@ func (summary *fileSummary) add(line []byte) {
 	isTitle := bytes.Contains(line, []byte(`"type":"ai-title"`))
 	needsUserInfo := summary.cwd == "" || summary.entrypoint == "" || summary.firstText == ""
 	isUser := needsUserInfo && bytes.Contains(line, []byte(`"type":"user"`))
-	if !isTitle && !isUser {
+	isAgent := summary.agent == "" && bytes.Contains(line, []byte(`"type":"agent-session"`))
+	if !isTitle && !isUser && !isAgent {
 		return
 	}
 	var entry record
 	if json.Unmarshal(line, &entry) != nil {
+		return
+	}
+	if entry.Type == "agent-session" {
+		summary.agent, summary.agentSession, summary.cwd = entry.Agent, entry.AgentSession, entry.Cwd
 		return
 	}
 	if entry.Type == "ai-title" {

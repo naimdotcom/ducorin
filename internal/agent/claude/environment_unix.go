@@ -1,36 +1,11 @@
 //go:build !windows
 
-package runner
+package claude
 
 import (
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
-	"time"
 )
-
-const pathMarker = "__TETHER_PATH__"
-
-func hideConsoleWindow(*exec.Cmd) {}
-
-// loginShellPath asks the user's login shell for PATH. A GUI app starts with a short PATH,
-// which has neither claude nor the tools Claude runs (git, node, …).
-func loginShellPath() string {
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = "/bin/sh"
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	// The marker skips anything a profile script prints before it.
-	output, err := exec.CommandContext(ctx, shell, "-l", "-c", `printf '`+pathMarker+`%s' "$PATH"`).Output()
-	if _, path, found := strings.Cut(string(output), pathMarker); err == nil && found && path != "" {
-		return path
-	}
-	return os.Getenv("PATH")
-}
 
 func findClaude(path string) (string, error) {
 	commandName := claudeManifest.Command.Name
