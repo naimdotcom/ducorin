@@ -326,7 +326,7 @@ export default function Composer(props: Props) {
     return true
   }
 
-  const showMicAction = isDictating || isTranscribing || (!hasContent && !(busy && stop) && voiceEngine !== null)
+  const showMicAction = isDictating || isTranscribing || voiceEngine !== null
   const showStopAction = !isDictating && !isTranscribing && !hasContent && busy && Boolean(stop)
 
   const inputPlaceholder =
@@ -445,27 +445,7 @@ export default function Composer(props: Props) {
       )}
 
       <div className="composer-input-row">
-        <button
-          type="button"
-          className="tool-button composer-plus-btn"
-          onClick={() => setPanel('add')}
-          aria-label="Add to message"
-          title="Add to message"
-        >
-          <Plus size={22} strokeWidth={1.85} aria-hidden="true" />
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(event) => {
-            addImages(Array.from(event.target.files ?? []))
-            event.target.value = ''
-          }}
-        />
-        <div className="composer-input-pill">
+        <div className="composer-box">
           <textarea
             ref={input}
             className="composer-input"
@@ -490,8 +470,18 @@ export default function Composer(props: Props) {
             }}
             enterKeyHint={touchKeyboard ? 'enter' : 'send'}
           />
-        </div>
-        {showMicAction ? (
+          <div className="composer-box-actions">
+        <button
+          type="button"
+          className="tool-button composer-plus-btn"
+          onClick={() => setPanel('add')}
+          aria-label="Add to message"
+          title="Add to message"
+        >
+          <Plus size={22} strokeWidth={1.85} aria-hidden="true" />
+        </button>
+            <span className="composer-box-spacer" />
+        {showMicAction && (
           <button
             ref={micButton}
             type="button"
@@ -504,7 +494,8 @@ export default function Composer(props: Props) {
           >
             <Mic size={20} strokeWidth={1.85} aria-hidden="true" />
           </button>
-        ) : showStopAction ? (
+        )}
+        {showStopAction ? (
           <button
             type="button"
             className="composer-action-btn composer-stop-btn"
@@ -526,6 +517,19 @@ export default function Composer(props: Props) {
             <ArrowUp size={20} strokeWidth={2.2} aria-hidden="true" />
           </button>
         )}
+          </div>
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(event) => {
+            addImages(Array.from(event.target.files ?? []))
+            event.target.value = ''
+          }}
+        />
       </div>
 
       {panel === 'add' && (

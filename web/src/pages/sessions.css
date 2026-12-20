@@ -31,12 +31,25 @@
   text-overflow: ellipsis;
 }
 
-.sessions-branch-chip {
-  height: 32px;
-  padding: 0 11px;
-  font-size: 13px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+.sessions-branch-button {
+  position: relative;
+}
+
+.sessions-branch-badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--button-text);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
 }
 
 .sessions-menu-btn {

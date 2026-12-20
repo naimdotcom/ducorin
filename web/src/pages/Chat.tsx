@@ -4,6 +4,7 @@ import {
   Bell,
   BellOff,
   ChevronLeft,
+  ChevronsUp,
   Ellipsis,
   GitBranch,
   Minimize2,
@@ -60,6 +61,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const branch = gitStatus.data?.repos?.[0]?.branch
   const changedFilesCount = gitStatus.data?.repos.reduce((sum, repo) => sum + repo.files.length, 0) ?? 0
   const atBottom = useRef(true)
+  const page = useRef<HTMLElement>(null)
   const attention = useAttention()
   const [menu, setMenu] = useState<MenuState>({ kind: 'closed' })
   const [errorDetailsOpen, setErrorDetailsOpen] = useState(false)
@@ -100,6 +102,28 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   useLayoutEffect(() => {
     if (atBottom.current) window.scrollTo(0, document.documentElement.scrollHeight)
   }, [transcript.items.length, waiting.length, preview])
+
+  // Each tap moves up to the next message of mine above the top of the screen.
+  const jumpToPreviousPrompt = () => {
+    const headerBottom = document.querySelector('.chat-header')?.getBoundingClientRect().bottom ?? 0
+    const prompts = Array.from(page.current?.querySelectorAll('.user-entry') ?? [])
+    const target = prompts.reverse().find((prompt) => prompt.getBoundingClientRect().top < headerBottom - 4)
+    if (!target) return
+    atBottom.current = false
+    window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - headerBottom - 8, behavior: 'smooth' })
+  }
+  const hasPrompts = transcript.items.some((item) => item.kind === 'user')
+
+  // Images and long blocks grow the page after it first renders; a chat that was at the bottom stays there.
+  useEffect(() => {
+    const element = page.current
+    if (!element) return
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) window.scrollTo(0, document.documentElement.scrollHeight)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   const followNewMessages = () => {
     atBottom.current = true
@@ -160,7 +184,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
       : 'Summarize to free up context'
 
   return (
-    <main className="page chat-page">
+    <main ref={page} className="page chat-page">
       <header className="chat-header">
         <IconLink href={projectPath} label="Back">
           <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
@@ -228,6 +252,11 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
         </div>
       )}
       <footer className="chat-footer">
+        {hasPrompts && (
+          <button type="button" className="chat-previous-prompt" onClick={jumpToPreviousPrompt} aria-label="Go to my previous message" title="Go to my previous message">
+            <ChevronsUp size={20} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+        )}
         {waiting.length > 0 && (
           <section className="waiting chat-waiting">
             {waiting.map((request) => (

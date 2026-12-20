@@ -87,6 +87,10 @@ func runFakeAgent() {
 				os.Exit(1)
 			case strings.Contains(string(message.Params), "wait"):
 				waitingPrompt = message.ID
+			case strings.Contains(string(message.Params), "question"):
+				update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "ask-call", "name": "ask_question", "kind": "other", "title": "Run ask_question", "status": "pending",
+					"rawInput": map[string]any{"questions": []map[string]any{{"question": "Colour?", "options": []string{"Red", "Blue"}, "is_multi_select": false}}}})
+				reply(map[string]any{"stopReason": "end_turn"})
 			case strings.Contains(string(message.Params), "tool"):
 				waitingPrompt = message.ID
 				chunk("Let me check.")
@@ -125,6 +129,9 @@ func (attention *fakeAttention) HoldForPhone(_ context.Context, input hooks.Inpu
 	attention.mutex.Lock()
 	attention.asked = append(attention.asked, input)
 	attention.mutex.Unlock()
+	if input.ToolName == "AskUserQuestion" {
+		return hooks.Decision{Behavior: "allow", UpdatedInput: json.RawMessage(`{"answers":{"Colour?":"Blue"}}`)}, true
+	}
 	return hooks.Decision{Behavior: "allow"}, true
 }
 
@@ -248,6 +255,30 @@ func TestChatWithApprovalAndReopen(t *testing.T) {
 	}
 	if items[5].Text != "Hello there." {
 		t.Fatalf("reply = %q", items[5].Text)
+	}
+}
+
+func TestAskQuestionIsHeldAndAnsweredAsTheNextMessage(t *testing.T) {
+	driver, attention, library := newFixture(t)
+	session, err := driver.NewSession(testProject, agent.Settings{}, agent.Message{Text: "ask me a question"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	receive(t, attention.finished)
+	if len(attention.asked) != 1 || attention.asked[0].ToolName != "AskUserQuestion" {
+		t.Fatalf("asked = %+v", attention.asked)
+	}
+	if !strings.Contains(string(attention.asked[0].ToolInput), `"label":"Blue"`) {
+		t.Fatalf("the question was not shown with its options: %s", attention.asked[0].ToolInput)
+	}
+	var answers []string
+	for _, item := range chatItems(t, library, session) {
+		if item.Kind == "user" {
+			answers = append(answers, item.Text)
+		}
+	}
+	if len(answers) != 2 || !strings.Contains(answers[1], "Colour? Blue") {
+		t.Fatalf("user messages = %q", answers)
 	}
 }
 

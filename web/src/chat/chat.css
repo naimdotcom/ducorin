@@ -9,10 +9,34 @@
   padding-top: 0;
   padding-bottom: 0;
   background: var(--background);
+  /* Older messages leave the top as a long chat loads; anchoring would move the page and look like the person scrolled up. */
+  overflow-anchor: none;
 }
 
 .chat-page .transcript {
   flex: 1;
+}
+
+/* Sits just above the composer, on the right. */
+.chat-previous-prompt {
+  position: absolute;
+  top: -56px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+}
+
+.chat-previous-prompt:active {
+  transform: scale(0.94);
 }
 
 /* Pinned to the bottom; with interactive-widget=resizes-content (index.html) it rides above the keyboard. */
@@ -37,34 +61,45 @@
 .composer-input-row {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
-  padding: 0 10px 0 6px;
+  padding: 0 10px;
+}
+
+.composer-box {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 8px 6px 16px;
+  border-radius: 24px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s ease;
+}
+
+.composer-box:focus-within {
+  border-color: var(--border-strong);
+}
+
+.composer-box-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -10px;
+}
+
+.composer-box-spacer {
+  flex: 1;
 }
 
 .composer-plus-btn {
   color: var(--muted);
 }
 
-.composer-input-pill {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  box-sizing: border-box;
-  border-radius: 22px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  padding: 10px 16px;
-  transition: border-color 0.15s ease;
-}
-
-.composer-input-pill:focus-within {
-  border-color: var(--border-strong);
-}
-
 .composer-input {
-  flex: 1;
+  flex: none;
+  width: 100%;
   min-width: 0;
   max-height: 40dvh;
   min-height: 22px;
@@ -765,8 +800,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 60px;
-  min-height: 60px;
+  height: calc(60px + env(safe-area-inset-top));
   box-sizing: border-box;
   padding: env(safe-area-inset-top) 6px 0;
   background: var(--background);
@@ -800,6 +834,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
+  line-height: 1.4;
   color: var(--muted);
   min-width: 0;
 }

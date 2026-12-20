@@ -104,7 +104,7 @@ export default function Sessions({ projectId }: { projectId: string }) {
 
   const primaryRepo = gitStatus.data?.repos[0]
   const changedCount = gitStatus.data?.repos.reduce((sum, repo) => sum + repo.files.length, 0) ?? 0
-  const branchChipLabel = primaryRepo?.branch
+  const branchLabel = primaryRepo?.branch
     ? changedCount > 0
       ? `${primaryRepo.branch} · ${changedCount}`
       : primaryRepo.branch
@@ -191,12 +191,17 @@ export default function Sessions({ projectId }: { projectId: string }) {
           {project?.path && <div className="sessions-header-sub">{project.path}</div>}
         </div>
         <Link
-          className="chip sessions-branch-chip"
+          className="icon-button sessions-branch-button"
           href={`/p/${encodedProject}/changes`}
-          aria-label={`Changes on ${branchChipLabel}`}
+          aria-label={`Changes on ${branchLabel}`}
+          title={`Changes on ${branchLabel}`}
         >
-          <GitBranch size={14} strokeWidth={1.9} aria-hidden="true" />
-          <span>{branchChipLabel}</span>
+          <GitBranch size={20} strokeWidth={1.85} aria-hidden="true" />
+          {changedCount > 0 && (
+            <span className="sessions-branch-badge" aria-hidden="true">
+              {changedCount > 99 ? '99+' : changedCount}
+            </span>
+          )}
         </Link>
         <button
           type="button"

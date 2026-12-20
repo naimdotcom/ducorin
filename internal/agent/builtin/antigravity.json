@@ -43,6 +43,7 @@
     },
     "permissions": {
       "alwaysAllow": false
-    }
+    },
+    "questions": true
   }
 }

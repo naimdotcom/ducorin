@@ -177,3 +177,31 @@ func TestAdoptUnofferedModeNotAdopted(t *testing.T) {
 		t.Fatalf("bypassPermissions must not be adopted, got %+v", f.attention.run)
 	}
 }
+
+func TestSavedSettingsOfAnotherAgentsChatAreNotLoaded(t *testing.T) {
+	f := newFixture(t, insideRoot)
+	const otherSession = "other-agent-chat"
+	header := `{"type":"agent-session","agent":"antigravity","agentSession":"x","cwd":"` + f.folder + `"}` + "\n"
+	path := filepath.Join(filepath.Dir(filepath.Dir(f.folder)), "projects", testProject, otherSession+".jsonl")
+	if err := os.WriteFile(path, []byte(header), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db := openTestDB(t)
+	if err := db.SetChatRunSettings(testProject, otherSession, "gemini-helium", "auto", "medium", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetChatRunSettings(testProject, testSession, "claude-sonnet-5-5", "plan", "low", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	f.runner.SetStore(db)
+	f.runner.mutex.Lock()
+	_, loadedOther := f.runner.runs[testProject+"/"+otherSession]
+	own := f.runner.runs[testProject+"/"+testSession]
+	f.runner.mutex.Unlock()
+	if loadedOther {
+		t.Fatal("another agent's chat settings were loaded as a Claude run")
+	}
+	if own.Model != "claude-sonnet-5-5" {
+		t.Fatalf("Claude's own chat settings were not loaded: %+v", own)
+	}
+}

@@ -168,6 +168,7 @@ type update struct {
 
 type toolCall struct {
 	ToolCallID string          `json:"toolCallId"`
+	Name       string          `json:"name"`
 	Title      string          `json:"title"`
 	ToolKind   string          `json:"kind"`
 	Status     string          `json:"status"`

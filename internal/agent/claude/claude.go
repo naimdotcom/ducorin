@@ -117,6 +117,10 @@ func (runner *Runner) SetStore(database *store.Store) {
 	var loaded []loadedRun
 	runner.mutex.Lock()
 	for _, entry := range saved {
+		// The table holds every agent's chats; another agent's settings would make its chat look like Claude's.
+		if agentID, _ := runner.library.SessionAgent(entry.ProjectID, entry.SessionID); agentID != "" {
+			continue
+		}
 		key := entry.ProjectID + "/" + entry.SessionID
 		run := runner.runs[key]
 		run.Model = entry.Model

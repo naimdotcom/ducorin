@@ -170,6 +170,7 @@ type toolState struct {
 	content  json.RawMessage
 	written  bool
 	finished bool
+	asked    bool
 }
 
 func (chat *session) key() string { return chat.project + "/" + chat.id }
@@ -484,6 +485,10 @@ func (chat *session) finishTurn(failure error) {
 	case interrupted:
 		host.Attention.SetActivity(chat.project, chat.id, hooks.StatusIdle)
 	default:
+		if asked, found := chat.unaskedQuestions(); found {
+			go chat.askPerson(asked, last)
+			return
+		}
 		host.Attention.Handle(hooks.Input{Event: "Stop", SessionID: chat.id, TranscriptPath: chat.chat.Path, Cwd: chat.folder, LastAssistantMessage: last})
 	}
 }
@@ -623,6 +628,9 @@ func (chat *session) recordTool(call toolCall, content json.RawMessage) {
 
 // mergeCall keeps what earlier updates said: each one carries only what changed.
 func mergeCall(known *toolCall, update toolCall) {
+	if update.Name != "" {
+		known.Name = update.Name
+	}
 	if update.Title != "" {
 		known.Title = update.Title
 	}
