@@ -20,7 +20,15 @@ const (
 )
 
 // Commands that only make sense in the terminal's own interface.
-var hiddenCommands = map[string]bool{"config": true, "heapdump": true}
+var hiddenCommands = func() map[string]bool {
+	hidden := map[string]bool{}
+	if claudeManifest.Features.Commands != nil {
+		for _, name := range claudeManifest.Features.Commands.Hide {
+			hidden[name] = true
+		}
+	}
+	return hidden
+}()
 
 // Capabilities are the slash commands and models Claude Code offers in a project folder.
 type Capabilities struct {

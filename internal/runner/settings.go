@@ -4,6 +4,7 @@ import (
 	"errors"
 	"regexp"
 
+	"tether/internal/agent"
 	"tether/internal/hooks"
 )
 
@@ -16,10 +17,23 @@ type Settings struct {
 
 var ErrInvalidSettings = errors.New("unknown model, permission mode or effort level")
 
-// bypassPermissions and dontAsk are left out on purpose: the phone never turns permission checks off.
-var allowedModes = map[string]bool{"default": true, "acceptEdits": true, "plan": true, "auto": true}
+var claudeManifest = agent.Claude()
 
-var allowedEfforts = map[string]bool{"low": true, "medium": true, "high": true, "xhigh": true, "max": true}
+// bypassPermissions and dontAsk are left out on purpose: the phone never turns permission checks off.
+var allowedModes = choiceIDSet(claudeManifest.Features.Modes)
+
+var allowedEfforts = choiceIDSet(claudeManifest.Features.Effort)
+
+func choiceIDSet(feature *agent.ChoiceFeature) map[string]bool {
+	set := map[string]bool{}
+	if feature == nil {
+		return set
+	}
+	for _, choice := range feature.Choices {
+		set[choice.ID] = true
+	}
+	return set
+}
 
 // Model names are aliases ("opus") or IDs ("claude-opus-4-8[1m]"); nothing that could read as an option.
 var modelPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._\[\]-]{0,79}$`)

@@ -149,6 +149,6 @@ npm --prefix web run build
 
 ## License
 
-Tether is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE). It is free to use and modify for any noncommercial purpose; commercial use and resale are not permitted.
+Tether is open source under the [Apache License 2.0](LICENSE). You can use, modify and distribute it for any purpose, including commercial use.
 
-Required Notice: Copyright (c) 2026 the Tether contributors
+Tether is not affiliated with or endorsed by Anthropic or any other AI provider. It never reads, stores or sends your provider credentials: you log in to your own agent CLI, and you are responsible for following that provider's terms.

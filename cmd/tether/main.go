@@ -32,6 +32,10 @@ import (
 const AppName = "Tether"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "addon" {
+		os.Exit(runAddonCommand(os.Args[2:]))
+	}
+
 	demoMode := flag.Bool("demo", false, "run a self-contained demo with sample data on 127.0.0.1")
 	portOverride := flag.Int("port", 0, "TCP port to listen on")
 	flag.Parse()

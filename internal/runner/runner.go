@@ -157,7 +157,7 @@ func (runner *Runner) ClaudeVersion(ctx context.Context) (string, string, error)
 	if err := runner.setup(); err != nil {
 		return runner.claudePath, "", err
 	}
-	command := exec.CommandContext(ctx, runner.claudePath, "--version")
+	command := exec.CommandContext(ctx, runner.claudePath, claudeManifest.Command.VersionArgs...)
 	command.Env = runner.environment
 	hideConsoleWindow(command)
 	output, err := command.CombinedOutput()
@@ -377,7 +377,7 @@ func (runner *Runner) Adopt(project, session string) {
 	runner.adopted[key] = adoptedFile{size: info.Size(), modTime: info.ModTime()}
 
 	savedAt, hasSaved := runner.savedSettings[key]
-	adopt := !hasSaved || (turn.Entrypoint != "tether" && !turn.Timestamp.IsZero() && turn.Timestamp.After(savedAt))
+	adopt := !hasSaved || (turn.Entrypoint != claudeManifest.Environment.Set["CLAUDE_CODE_ENTRYPOINT"] && !turn.Timestamp.IsZero() && turn.Timestamp.After(savedAt))
 
 	run := runner.runs[key]
 	before := run

@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "claude",
+  "name": "Claude Code",
+  "icon": "claude",
+  "protocol": "claude",
+  "command": {
+    "name": "claude",
+    "versionArgs": ["--version"],
+    "installHelp": "https://docs.claude.com/claude-code"
+  },
+  "environment": {
+    "set": {
+      "CLAUDE_CODE_ENTRYPOINT": "tether"
+    },
+    "remove": [
+      "CLAUDECODE",
+      "CLAUDE_CODE_SSE_PORT"
+    ]
+  },
+  "features": {
+    "chat": {
+      "streaming": true
+    },
+    "images": {
+      "types": [
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp"
+      ],
+      "maxCount": 4,
+      "maxMegabytes": 5
+    },
+    "stop": true,
+    "resume": true,
+    "fileMentions": true,
+    "models": {
+      "from": "agent"
+    },
+    "effort": {
+      "from": "file",
+      "label": "Thinking",
+      "choices": [
+        {
+          "id": "low",
+          "label": "Low"
+        },
+        {
+          "id": "medium",
+          "label": "Medium"
+        },
+        {
+          "id": "high",
+          "label": "High"
+        },
+        {
+          "id": "xhigh",
+          "label": "Extra high"
+        },
+        {
+          "id": "max",
+          "label": "Max"
+        }
+      ]
+    },
+    "modes": {
+      "from": "file",
+      "choices": [
+        {
+          "id": "default",
+          "label": "Ask before edits"
+        },
+        {
+          "id": "acceptEdits",
+          "label": "Accept edits"
+        },
+        {
+          "id": "plan",
+          "label": "Plan"
+        },
+        {
+          "id": "auto",
+          "label": "Auto"
+        }
+      ],
+      "neverOffer": [
+        "bypassPermissions",
+        "dontAsk"
+      ]
+    },
+    "commands": {
+      "from": "agent",
+      "hide": [
+        "config",
+        "heapdump"
+      ]
+    },
+    "permissions": {
+      "alwaysAllow": true
+    },
+    "questions": true,
+    "plans": true,
+    "history": {
+      "from": "agent"
+    },
+    "outsideSessions": true,
+    "usage": {
+      "cost": true,
+      "planLimits": true
+    },
+    "commitMessages": true
+  }
+}

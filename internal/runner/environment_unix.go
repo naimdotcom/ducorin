@@ -33,17 +33,18 @@ func loginShellPath() string {
 }
 
 func findClaude(path string) (string, error) {
+	commandName := claudeManifest.Command.Name
 	var candidates []string
 	for _, dir := range filepath.SplitList(path) {
-		candidates = append(candidates, filepath.Join(dir, "claude"))
+		candidates = append(candidates, filepath.Join(dir, commandName))
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		candidates = append(candidates,
-			filepath.Join(home, ".local", "bin", "claude"),
-			filepath.Join(home, ".claude", "local", "claude"),
+			filepath.Join(home, ".local", "bin", commandName),
+			filepath.Join(home, ".claude", "local", commandName),
 		)
 	}
-	candidates = append(candidates, "/opt/homebrew/bin/claude", "/usr/local/bin/claude")
+	candidates = append(candidates, filepath.Join("/opt/homebrew/bin", commandName), filepath.Join("/usr/local/bin", commandName))
 	for _, candidate := range candidates {
 		if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
 			return candidate, nil

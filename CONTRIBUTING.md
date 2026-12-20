@@ -62,4 +62,4 @@ Please follow the project rules in [CLAUDE.md](CLAUDE.md):
 - Explain what changed and why.
 - Include screenshots or a short recording for UI changes.
 - Verify that all checks above pass.
-- Note that Tether is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE), and contributions are licensed under the same terms.
+- Note that Tether is open source under the [Apache License 2.0](LICENSE), and contributions are licensed under the same terms.
