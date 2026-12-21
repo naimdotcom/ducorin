@@ -10,21 +10,27 @@ Ducorin is a small menu bar / system tray app that runs on your computer and ser
 
 ## Install
 
-Download the file for your computer from the [latest release](https://github.com/naimdotcom/ducorin/releases/latest):
+<p align="center">
+  <a href="https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-macos.zip"><img src="https://img.shields.io/badge/Download_for-macOS-1f1f1f?style=for-the-badge" alt="Download for macOS"></a>
+  <a href="https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-windows-amd64.zip"><img src="https://img.shields.io/badge/Download_for-Windows-1f1f1f?style=for-the-badge" alt="Download for Windows"></a>
+  <a href="https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-linux-amd64.tar.gz"><img src="https://img.shields.io/badge/Download_for-Linux-1f1f1f?style=for-the-badge" alt="Download for Linux"></a>
+</p>
+
+The buttons always download the latest version. Every file is also on the [Releases](https://github.com/naimdotcom/ducorin/releases/latest) page:
 
 | Computer | File |
 | --- | --- |
-| Mac (Apple silicon or Intel, macOS 11+) | `Ducorin-<version>-macos.zip` |
-| Windows (64-bit) | `Ducorin-<version>-windows-amd64.zip` |
-| Linux (64-bit Intel/AMD) | `Ducorin-<version>-linux-amd64.tar.gz` |
-| Linux (64-bit ARM) | `Ducorin-<version>-linux-arm64.tar.gz` |
+| Mac (Apple silicon or Intel, macOS 11+) | [`Ducorin-macos.zip`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-macos.zip) |
+| Windows (64-bit) | [`Ducorin-windows-amd64.zip`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-windows-amd64.zip) |
+| Linux (64-bit Intel/AMD) | [`Ducorin-linux-amd64.tar.gz`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-linux-amd64.tar.gz) |
+| Linux (64-bit ARM, such as a Raspberry Pi) | [`Ducorin-linux-arm64.tar.gz`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-linux-arm64.tar.gz) |
 
-`SHA256SUMS.txt` in the same release lets you check that a download is complete and unchanged.
+`SHA256SUMS.txt` on the Releases page lets you check that a download is complete and unchanged.
 
 ### macOS
 
 1. Unzip the file and drag **Ducorin.app** into **Applications**.
-2. Open it. Because Ducorin is not signed with a paid Apple Developer certificate, macOS says it **could not verify** the app. Click **Done** (not Move to Trash).
+2. Open it. macOS says it **could not verify** the app. Click **Done** (not Move to Trash).
 3. Open **System Settings → Privacy & Security**, scroll down to the message about Ducorin, and click **Open Anyway**. Confirm with your password or Touch ID. You only do this once.
 
 If you prefer the Terminal, this does the same as step 3:
@@ -33,29 +39,44 @@ If you prefer the Terminal, this does the same as step 3:
 xattr -dr com.apple.quarantine /Applications/Ducorin.app
 ```
 
-Ducorin lives in the menu bar (top right of the screen), not in the Dock. On first run it opens `http://127.0.0.1:7878/setup` in your browser so you can set a password and pair an authenticator app. When macOS asks whether Ducorin may send notifications, allow it to get approval requests on your Mac.
+On first run Ducorin opens `http://127.0.0.1:7878/setup` in your browser so you can set a password and pair an authenticator app.
+
+> [!WARNING]
+> **What you may run into on macOS**
+> - **"Could not verify" or "unidentified developer":** Ducorin is not signed with a paid Apple Developer certificate, so macOS blocks it the first time. Steps 2 and 3 above allow it once.
+> - **No window and no Dock icon:** this is normal. Ducorin lives in the **menu bar** at the top right of the screen.
+> - **No notifications on the Mac:** allow them when macOS asks, or later in **System Settings → Notifications → Ducorin**.
 
 ### Windows
 
-Unzip the file and run `ducorin.exe`. If Windows SmartScreen says it **protected your PC**, click **More info → Run anyway**. Ducorin appears in the system tray.
+Unzip the file and run `ducorin.exe`. Ducorin appears in the system tray (bottom right, maybe behind the **^** arrow) and opens the setup page in your browser.
+
+> [!WARNING]
+> **What you may run into on Windows**
+> - **"Windows protected your PC" (SmartScreen):** Ducorin is not signed with a paid code-signing certificate. Click **More info → Run anyway**.
+> - **A firewall prompt:** Ducorin listens on your Tailscale address so your phone can reach it. Allow it on **private networks** only.
+> - **Not tested on real Windows machines yet.** It builds and passes the automated checks. If something does not work, please [open an issue](https://github.com/naimdotcom/ducorin/issues).
 
 ### Linux
 
 ```sh
-tar -xzf Ducorin-<version>-linux-amd64.tar.gz
+tar -xzf Ducorin-linux-amd64.tar.gz
 ./ducorin
 ```
 
-The tray icon needs a desktop with system tray (StatusNotifier) support.
-
-Windows and Linux builds compile and pass the automated checks but have not been tested on real machines yet. Reports are welcome in [Issues](https://github.com/naimdotcom/ducorin/issues).
+> [!WARNING]
+> **What you may run into on Linux**
+> - **No tray icon:** the tray needs a desktop with system tray (StatusNotifier) support and D-Bus. Without it Ducorin still runs; the log says `systray error` and you open `http://127.0.0.1:7878` yourself.
+> - **No browser opens on first run:** open `http://127.0.0.1:7878/setup` yourself.
+> - **Lightly tested:** the release files run on Debian 12 (amd64 and arm64) in a container, without a desktop. Desktop use is not tested yet; please [open an issue](https://github.com/naimdotcom/ducorin/issues) if something breaks.
 
 ### Try it without setting anything up
 
 Demo mode shows sample projects, chats and a permission request, without Claude Code or Tailscale:
 
 ```sh
-./ducorin --demo                                    # Windows and Linux
+./ducorin --demo                                          # Linux
+ducorin.exe --demo                                        # Windows
 /Applications/Ducorin.app/Contents/MacOS/ducorin --demo   # macOS
 ```
 

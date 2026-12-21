@@ -52,16 +52,16 @@ release-mac: web
 	lipo -create -output bin/$(NAME)-universal bin/mac-arm64/$(NAME) bin/mac-amd64/$(NAME)
 	$(call bundle_app,bin/$(NAME)-universal)
 	mkdir -p dist
-	ditto -c -k --keepParent $(APP_BUNDLE) dist/$(APP_NAME)-$(VERSION)-macos.zip
+	ditto -c -k --keepParent $(APP_BUNDLE) dist/$(APP_NAME)-macos.zip
 
 release-windows-linux: web
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="$(LDFLAGS) -H=windowsgui" -o bin/windows-amd64/$(NAME).exe ./cmd/$(NAME)
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO_BUILD) -o bin/linux-amd64/$(NAME) ./cmd/$(NAME)
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO_BUILD) -o bin/linux-arm64/$(NAME) ./cmd/$(NAME)
 	mkdir -p dist
-	cd bin/windows-amd64 && zip -q ../../dist/$(APP_NAME)-$(VERSION)-windows-amd64.zip $(NAME).exe
-	tar -czf dist/$(APP_NAME)-$(VERSION)-linux-amd64.tar.gz -C bin/linux-amd64 $(NAME)
-	tar -czf dist/$(APP_NAME)-$(VERSION)-linux-arm64.tar.gz -C bin/linux-arm64 $(NAME)
+	cd bin/windows-amd64 && zip -q ../../dist/$(APP_NAME)-windows-amd64.zip $(NAME).exe
+	tar -czf dist/$(APP_NAME)-linux-amd64.tar.gz -C bin/linux-amd64 $(NAME)
+	tar -czf dist/$(APP_NAME)-linux-arm64.tar.gz -C bin/linux-arm64 $(NAME)
 
 run: build
 	./bin/$(NAME)
