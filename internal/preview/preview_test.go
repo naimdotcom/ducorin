@@ -11,14 +11,6 @@ import (
 	"testing"
 )
 
-func TestParseListeningSkipsSystemHiddenAndRepeatedPorts(t *testing.T) {
-	output := "p100\ncnode\nf20\nn127.0.0.1:5173\nf21\nn[::1]:5173\np200\ncsystemd\nn*:80\np300\nducorin\nn127.0.0.1:7878\np400\ncpython3\nn*:8000\n"
-	ports := parseListening([]byte(output), []int{7878})
-	if len(ports) != 2 || ports[0].Port != 5173 || ports[0].Process != "node" || ports[0].PID != 100 || ports[1].Port != 8000 {
-		t.Fatalf("ports = %+v", ports)
-	}
-}
-
 func newTestProxy(loggedIn bool, refused ...int) *Proxy {
 	return &Proxy{
 		LoggedIn:       func(*http.Request) bool { return loggedIn },

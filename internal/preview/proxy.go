@@ -1,3 +1,5 @@
+// Package preview lets the phone open a dev server running on this computer: the user types a port
+// and a logged-in phone's requests are forwarded to it.
 package preview
 
 import (
