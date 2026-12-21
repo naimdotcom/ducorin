@@ -39,6 +39,16 @@ jobs:
           go-version-file: go.mod
       - run: go test ./...
       - run: make release-mac VERSION="${GITHUB_REF_NAME#v}"
+      - name: The app opens on the oldest macOS that Info.plist promises
+        run: |
+          minimum=$(plutil -extract LSMinimumSystemVersion raw packaging/macos/Info.plist)
+          for arch in arm64 x86_64; do
+            built=$(vtool -arch "$arch" -show-build bin/Ducorin.app/Contents/MacOS/ducorin | awk '/minos/ { print $2 }')
+            if [ "$built" != "$minimum" ]; then
+              echo "::error::The $arch app needs macOS $built, but Info.plist promises macOS $minimum."
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: macos

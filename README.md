@@ -20,7 +20,7 @@ The buttons always download the latest version. Every file is also on the [Relea
 
 | Computer | File |
 | --- | --- |
-| Mac (Apple silicon or Intel, macOS 11+) | [`Ducorin-macos.zip`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-macos.zip) |
+| Mac (Apple silicon or Intel, macOS 12 Monterey or later) | [`Ducorin-macos.zip`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-macos.zip) |
 | Windows (64-bit) | [`Ducorin-windows-amd64.zip`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-windows-amd64.zip) |
 | Linux (64-bit Intel/AMD) | [`Ducorin-linux-amd64.tar.gz`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-linux-amd64.tar.gz) |
 | Linux (64-bit ARM, such as a Raspberry Pi) | [`Ducorin-linux-arm64.tar.gz`](https://github.com/naimdotcom/ducorin/releases/latest/download/Ducorin-linux-arm64.tar.gz) |
@@ -44,6 +44,7 @@ On first run Ducorin opens `http://127.0.0.1:7878/setup` in your browser so you 
 > [!WARNING]
 > **What you may run into on macOS**
 > - **"Could not verify" or "unidentified developer":** Ducorin is not signed with a paid Apple Developer certificate, so macOS blocks it the first time. Steps 2 and 3 above allow it once.
+> - **"You can't use this version of the application with this version of macOS":** Ducorin needs macOS 12 Monterey or later. Version 1.0.0 wrongly needed macOS 26; download the latest version instead.
 > - **No window and no Dock icon:** this is normal. Ducorin lives in the **menu bar** at the top right of the screen.
 > - **No notifications on the Mac:** allow them when macOS asks, or later in **System Settings → Notifications → Ducorin**.
 

@@ -4,6 +4,17 @@ All notable changes to Ducorin are written here. Versions follow [Semantic Versi
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+### Fixed
+
+- **The Mac app opens on macOS 12 Monterey and later again.** The 1.0.0 download was built on macOS 26 and refused to open on any older macOS, such as Sequoia 15.
+
+### Changed
+
+- Release files no longer have the version in their names (for example `Ducorin-macos.zip`), so download links always fetch the newest version.
+- The Mac app now says it needs macOS 12 Monterey or later (it said 11, but the Go version it is built with needs 12).
+
 ## [1.0.0] - 2026-12-21
 
 The first public release.
