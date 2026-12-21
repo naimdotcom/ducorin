@@ -4,6 +4,7 @@ import { errorMessage, useApi } from '../api'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import type { Project } from '../types'
+import './settings.css'
 import './preview.css'
 
 type PreviewPort = {
@@ -125,19 +126,20 @@ export default function Preview({ projectId }: { projectId?: string }) {
 
   return (
     <main className="page preview-page">
-      <header className="page-header preview-header">
+      <header className="page-header">
         <IconLink href={backHref} label={backLabel}>
           <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
         </IconLink>
         <h1>Preview</h1>
         <button
           type="button"
-          className="btn btn-secondary btn-sm preview-refresh-btn"
+          className="icon-button"
           onClick={portsState.reload}
           disabled={portsState.loading}
+          aria-label="Refresh ports"
+          title="Refresh ports"
         >
-          <RefreshCw size={15} strokeWidth={2} aria-hidden="true" />
-          <span>Refresh</span>
+          <RefreshCw size={18} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </header>
 
@@ -169,7 +171,7 @@ export default function Preview({ projectId }: { projectId?: string }) {
         <>
           {thisProjectPorts.length > 0 && (
             <>
-              <div className="section-label">This project</div>
+              <div className="settings-section-label">This project</div>
               <section className="ui-group" aria-label="This project">
                 {thisProjectPorts.map(renderPortRow)}
               </section>
@@ -177,7 +179,7 @@ export default function Preview({ projectId }: { projectId?: string }) {
           )}
           {otherPorts.length > 0 && (
             <>
-              <div className="section-label">Other ports</div>
+              <div className="settings-section-label">Other ports</div>
               <section className="ui-group" aria-label="Other ports">
                 {otherPorts.map(renderPortRow)}
               </section>
@@ -186,13 +188,16 @@ export default function Preview({ projectId }: { projectId?: string }) {
         </>
       ) : (
         allPorts.length > 0 && (
-          <section className="ui-group" aria-label="Running dev servers">
-            {allPorts.map(renderPortRow)}
-          </section>
+          <>
+            <div className="settings-section-label">Running dev servers</div>
+            <section className="ui-group" aria-label="Running dev servers">
+              {allPorts.map(renderPortRow)}
+            </section>
+          </>
         )
       )}
 
-      <div className="section-label">Open another port</div>
+      <div className="settings-section-label">Open another port</div>
       <section className="ui-group preview-form-group" aria-label="Open another port">
         <form className="preview-form" onSubmit={onSubmitCustomPort}>
           <input

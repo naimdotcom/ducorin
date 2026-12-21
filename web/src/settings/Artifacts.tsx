@@ -54,9 +54,9 @@ export default function Artifacts() {
       </section>
 
       {(saveError || settings.error) && (
-        <p className="form-error settings-row-message">{saveError ?? settings.error?.message}</p>
+        <p className="form-error settings-page-note">{saveError ?? settings.error?.message}</p>
       )}
-      <p className="hint settings-row-message">
+      <p className="hint settings-page-note">
         Only .md and .html files inside allowed project folders or agent artifact folders can be
         opened. Source code files, secrets, and binaries are blocked.
       </p>

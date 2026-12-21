@@ -10,8 +10,14 @@
 
 .phone-setup-hide {
   position: absolute;
-  top: 14px;
-  right: 16px;
+  top: 12px;
+  right: 12px;
+  min-height: 28px;
+  padding: 0 4px;
+}
+
+.phone-setup-title {
+  padding-right: 72px;
 }
 
 .phone-setup-title {

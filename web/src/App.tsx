@@ -45,9 +45,9 @@ type AuthStatus = {
 
 export default function App() {
   const status = useApi<AuthStatus>('/api/auth/status')
-  const theme = useTheme()
-  const [, navigate] = useLocation()
   const authenticated = status.data?.authenticated ?? false
+  const theme = useTheme(authenticated)
+  const [, navigate] = useLocation()
 
   // A tapped notification asks an open window to show its session (see public/sw.js).
   useEffect(() => {

@@ -92,6 +92,8 @@ type Services struct {
 	// Scheduler runs schedules; Budget holds the daily cost limit. Both nil in demo mode.
 	Scheduler *schedule.Scheduler
 	Budget    *schedule.Budget
+	// ThemesFolder holds the user's own theme files; empty means none.
+	ThemesFolder string
 }
 
 func New(ui fs.FS, port int, services Services) *Server {
@@ -140,6 +142,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 		(&schedulesAPI{store: services.Store, scheduler: services.Scheduler}).register(mux)
 	}
 	(&organizeAPI{library: services.Library}).register(mux)
+	(&themesAPI{folder: services.ThemesFolder}).register(mux)
 	if services.Store != nil {
 		(&promptsAPI{store: services.Store}).register(mux)
 	}

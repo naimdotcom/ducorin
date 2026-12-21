@@ -1313,7 +1313,7 @@ button.ui-row:hover {
 }
 
 .ui-group .ui-row-no-icon + .ui-row-no-icon::before,
-.ui-group .ui-row-flush::before {
+.ui-group .ui-row + .ui-row-flush::before {
   left: 16px;
 }
 

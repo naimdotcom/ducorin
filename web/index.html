@@ -11,9 +11,18 @@
     <script>
       // Pick the saved theme before the first paint (theme.ts does the same once the app runs).
       try {
+        var root = document.documentElement
         var theme = localStorage.getItem('tether.theme') || 'auto'
+        if (theme.indexOf('custom:') === 0) {
+          var custom = JSON.parse(localStorage.getItem('tether.theme.custom') || 'null')
+          if (custom && 'custom:' + custom.id === theme) {
+            theme = custom.base === 'light' ? 'ember-light' : 'ember-dark'
+            for (var name in custom.colors) root.style.setProperty('--' + name, custom.colors[name])
+            root.dataset.themeColors = Object.keys(custom.colors).join(' ')
+          } else theme = 'auto'
+        }
         if (theme === 'auto') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'ember-dark' : 'ember-light'
-        document.documentElement.dataset.theme = theme
+        root.dataset.theme = theme
       } catch (error) {}
     </script>
   </head>

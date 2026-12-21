@@ -3,7 +3,7 @@
 }
 
 .schedules-intro {
-  margin: 0 4px 12px;
+  margin: 0 4px 4px;
   line-height: 1.45;
 }
 
@@ -17,19 +17,25 @@
 }
 
 .schedule-row-main {
-  gap: 6px;
+  gap: 4px;
 }
 
 .schedule-row-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.schedule-row-tap {
+.schedule-row-text {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.schedule-row-tap {
   padding: 0;
   border: 0;
   background: transparent;
@@ -37,18 +43,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.schedule-row-static {
-  flex: 1;
-  min-width: 0;
-}
-
-.schedule-row-top {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .schedule-meta {
@@ -73,7 +67,7 @@
 }
 
 .schedule-actions {
-  padding: 4px 0 0;
+  padding: 6px 0 0;
 }
 
 .schedule-delete-chip {
@@ -146,10 +140,12 @@
 }
 
 /* ScheduleForm inside Sheet */
-.schedule-form {
+.schedule-form,
+.schedule-confirm-delete {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
 }
 
 .schedule-field {
@@ -231,12 +227,6 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
-}
-
-.schedule-confirm-delete {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 
 .schedule-confirm-text {

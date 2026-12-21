@@ -1,4 +1,4 @@
-import { ChevronLeft, Copy, Check } from 'lucide-react'
+import { Check, ChevronLeft, Copy, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { apiPost, apiPut, errorMessage, useApi } from '../api'
@@ -9,7 +9,10 @@ import { Switch } from '../settings/Switch'
 import type { Schedule, ScheduleInput } from '../types'
 import { describeCron } from './scheduleCron'
 import ScheduleForm from './ScheduleForm'
+import './settings.css'
 import './schedules.css'
+
+const fileSourceLabel = 'from .tether/schedules.json'
 
 type SchedulesResponse = {
   schedules: Schedule[]
@@ -118,12 +121,8 @@ export default function Schedules({ projectId }: { projectId: string }) {
           <ChevronLeft size={22} strokeWidth={1.9} aria-hidden="true" />
         </IconLink>
         <h1>Schedules</h1>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => setSheet({ kind: 'new' })}
-        >
-          New schedule
+        <button type="button" className="icon-button" aria-label="New schedule" onClick={() => setSheet({ kind: 'new' })}>
+          <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
         </button>
       </header>
 
@@ -137,16 +136,13 @@ export default function Schedules({ projectId }: { projectId: string }) {
 
       {waiting.length > 0 && (
         <>
-          <div className="section-label">Waiting for approval</div>
+          <div className="settings-section-label">Waiting for approval</div>
           <section className="ui-group" aria-label="Waiting for approval">
             {waiting.map((schedule) => (
               <div key={schedule.id} className="ui-row ui-row-flush schedule-row">
                 <div className="ui-row-main schedule-row-main">
-                  <div className="schedule-row-top">
-                    <span className="ui-row-title">{schedule.name}</span>
-                    <span className="source-badge">From .tether/schedules.json</span>
-                  </div>
-                  <div className="ui-row-sub">{describeCron(schedule.cron)}</div>
+                  <div className="ui-row-title">{schedule.name}</div>
+                  <div className="ui-row-sub schedule-meta">{describeCron(schedule.cron)} · {fileSourceLabel}</div>
                   <p className="schedule-prompt clamp-2">{schedule.prompt}</p>
                   <div className="schedule-approve-bar">
                     <button
@@ -182,7 +178,7 @@ export default function Schedules({ projectId }: { projectId: string }) {
       ) : (
         activeList.length > 0 && (
           <>
-            <div className="section-label">Schedules</div>
+            <div className="settings-section-label">Schedules</div>
             <section className="ui-group" aria-label="Schedules">
               {activeList.map((schedule) => {
                 const isApp = schedule.source === 'app'
@@ -195,23 +191,18 @@ export default function Schedules({ projectId }: { projectId: string }) {
                         {isApp ? (
                           <button
                             type="button"
-                            className="schedule-row-tap"
+                            className="schedule-row-text schedule-row-tap"
                             onClick={() => setSheet({ kind: 'edit', schedule })}
                           >
-                            <div className="ui-row-title">{schedule.name}</div>
-                            <div className="ui-row-sub schedule-meta">
-                              {describeCron(schedule.cron)}
-                            </div>
+                            <span className="ui-row-title">{schedule.name}</span>
+                            <span className="ui-row-sub schedule-meta">{describeCron(schedule.cron)}</span>
                           </button>
                         ) : (
-                          <div className="schedule-row-static">
-                            <div className="schedule-row-top">
-                              <span className="ui-row-title">{schedule.name}</span>
-                              <span className="source-badge">From .tether/schedules.json</span>
-                            </div>
-                            <div className="ui-row-sub schedule-meta">
-                              {describeCron(schedule.cron)}
-                            </div>
+                          <div className="schedule-row-text">
+                            <span className="ui-row-title">{schedule.name}</span>
+                            <span className="ui-row-sub schedule-meta">
+                              {describeCron(schedule.cron)} · {fileSourceLabel}
+                            </span>
                           </div>
                         )}
                         <Switch
@@ -222,14 +213,14 @@ export default function Schedules({ projectId }: { projectId: string }) {
                         />
                       </div>
 
-                      {schedule.nextRunAt && (
+                      {(schedule.nextRunAt || schedule.lastRunAt) && (
                         <div className="ui-row-sub schedule-meta">
-                          Next: {formatDate(schedule.nextRunAt)}
-                        </div>
-                      )}
-                      {schedule.lastRunAt && (
-                        <div className="ui-row-sub schedule-meta">
-                          {schedule.lastResult || 'Ran'} · {formatAgo(schedule.lastRunAt)}
+                          {[
+                            schedule.enabled && schedule.nextRunAt ? `Next ${formatDate(schedule.nextRunAt)}` : '',
+                            schedule.lastRunAt ? `${schedule.lastResult || 'Ran'} ${formatAgo(schedule.lastRunAt)}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </div>
                       )}
 
@@ -272,7 +263,7 @@ export default function Schedules({ projectId }: { projectId: string }) {
         )
       )}
 
-      <div className="section-label">Let your agent make schedules</div>
+      <div className="settings-section-label">Let your agent make schedules</div>
       <section className="ui-group schedules-skill-card" aria-label="Let your agent make schedules">
         <p className="hint schedules-skill-text">
           Ask your coding agent, for example: &quot;Every morning at 8, give me the AI news.&quot; It writes the schedule into .tether/schedules.json, and it appears here for you to approve.

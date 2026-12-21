@@ -96,6 +96,7 @@ func NewDemo(ui fs.FS, port int, services DemoServices) *Server {
 		(&notifyAPI{notifier: services.Notifier}).register(mux)
 	}
 	(&organizeAPI{library: services.Library}).register(mux)
+	(&themesAPI{}).register(mux)
 	if services.Store != nil {
 		(&promptsAPI{store: services.Store}).register(mux)
 	}

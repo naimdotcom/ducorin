@@ -18,7 +18,7 @@ import type { ArtifactSettings } from '../chat/artifactHelpers'
 import { agentName, useAgents } from '../chat/useAgent'
 import IconLink from '../components/IconLink'
 import Appearance from '../settings/Appearance'
-import type { ThemeChoice } from '../theme'
+import type { ThemeState } from '../theme'
 import type { CommitMessageSettings } from '../types'
 import { getStoredVoiceEngine, resolveVoiceEngine, type SpeechStatus } from '../voice'
 import './settings.css'
@@ -36,7 +36,7 @@ type LoginSession = { id: number; current: boolean }
 
 type SettingsProps = {
   onSignedOut: () => void
-  theme: [ThemeChoice, (choice: ThemeChoice) => void]
+  theme: ThemeState
 }
 
 export default function Settings({ onSignedOut, theme }: SettingsProps) {

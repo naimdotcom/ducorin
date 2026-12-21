@@ -179,6 +179,7 @@ func main() {
 		PreviewPort:        settings.PreviewPort,
 		Scheduler:          scheduler,
 		Budget:             budget,
+		ThemesFolder:       filepath.Join(configDir, "themes"),
 	})
 
 	if err := appServer.Start(); err != nil {

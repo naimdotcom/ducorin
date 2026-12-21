@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "ocean",
+  "name": "Ocean",
+  "base": "dark",
+  "colors": {
+    "background": "#0d1620",
+    "surface": "#121e2a",
+    "surface-2": "#182634",
+    "surface-3": "#1f2f3f",
+    "tool-background": "#182634",
+    "input-background": "#121e2a",
+    "hover": "#182634",
+    "border": "rgba(200, 230, 255, 0.09)",
+    "border-strong": "rgba(200, 230, 255, 0.16)",
+    "foreground": "#e6eef5",
+    "strong": "#ffffff",
+    "muted": "#93a4b4",
+    "faint": "#6f8091",
+    "accent": "#4cc2ff",
+    "accent-soft": "rgba(76, 194, 255, 0.13)",
+    "accent-line": "rgba(76, 194, 255, 0.38)",
+    "button": "#4cc2ff",
+    "button-text": "#04121c",
+    "permission": "#4cc2ff"
+  }
+}

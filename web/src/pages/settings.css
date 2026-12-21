@@ -89,6 +89,61 @@
   border-color: var(--accent);
 }
 
+.theme-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.theme-custom-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.theme-custom-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.theme-custom-reload {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.theme-custom-grid {
+  padding: 0;
+}
+
+.theme-custom-problem,
+.theme-custom-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.theme-custom-problem {
+  color: var(--error);
+}
+
+.theme-custom-hint {
+  color: var(--muted);
+}
+
 .settings-checklist-wrap {
   margin-top: 12px;
 }
@@ -102,6 +157,11 @@
 .settings-row-message {
   margin: 0;
   padding: 10px 16px 12px;
+}
+
+.settings-page-note {
+  margin: 0;
+  padding: 10px 4px 0;
 }
 
 .settings-group-footer {

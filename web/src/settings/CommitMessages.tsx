@@ -252,13 +252,13 @@ export default function CommitMessages() {
       </section>
 
       {capabilities.loading && effectiveAgent?.state === 'ready' && (
-        <p className="hint settings-row-message">Loading models…</p>
+        <p className="hint settings-page-note">Loading models…</p>
       )}
       {(saveError || settings.error) && (
-        <p className="form-error settings-row-message">{saveError ?? settings.error?.message}</p>
+        <p className="form-error settings-page-note">{saveError ?? settings.error?.message}</p>
       )}
-      {savedNotice && <p className="form-success settings-row-message">{savedNotice}</p>}
-      <p className="hint settings-row-message">
+      {savedNotice && <p className="form-success settings-page-note">{savedNotice}</p>}
+      <p className="hint settings-page-note">
         Runs a quick one-off query in a temporary folder so it never appears in your projects. Uses
         staged changes when available, or unstaged changes otherwise.
       </p>
