@@ -21,7 +21,7 @@ func (service *Service) Stash(project, repoName, action, message string) (Comman
 		return CommandResult{}, ErrInvalidAction
 	}
 
-	out, err := runGit(folder, writeTimeout, false, args...)
+	out, err := runGitWithoutPaths(folder, writeTimeout, false, args...)
 	if err != nil {
 		return CommandResult{}, err
 	}

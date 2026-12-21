@@ -504,13 +504,23 @@ func hasHead(folder string) bool {
 }
 
 func runGit(folder string, timeout time.Duration, readOnly bool, args ...string) ([]byte, error) {
+	// Literal pathspecs stop a file named like "*.txt" from matching other files.
+	return runGitCommand(folder, timeout, readOnly, append([]string{"--literal-pathspecs"}, args...)...)
+}
+
+// runGitWithoutPaths is for commands that take no paths from the user. git stash needs it: it clears
+// untracked files with the ":/" pathspec, which --literal-pathspecs turns into a file name that matches nothing.
+func runGitWithoutPaths(folder string, timeout time.Duration, readOnly bool, args ...string) ([]byte, error) {
+	return runGitCommand(folder, timeout, readOnly, args...)
+}
+
+func runGitCommand(folder string, timeout time.Duration, readOnly bool, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	// Disable fsmonitor and external diff drivers so viewing a repo cannot execute config-defined code.
-	fullArgs := make([]string, 0, len(args)+5)
-	// Literal pathspecs stop a file named like "*.txt" from matching other files.
-	fullArgs = append(fullArgs, "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "diff.external=")
+	fullArgs := make([]string, 0, len(args)+4)
+	fullArgs = append(fullArgs, "-c", "core.fsmonitor=false", "-c", "diff.external=")
 	fullArgs = append(fullArgs, args...)
 
 	cmd := exec.CommandContext(ctx, "git", fullArgs...)
