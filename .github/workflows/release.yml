@@ -1,0 +1,90 @@
+name: Release
+
+# Pushing a tag such as v1.2.0 builds the Mac, Windows and Linux files and publishes a GitHub release
+# whose notes are that version's section of CHANGELOG.md.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    name: Check version and changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: CHANGELOG.md has a section for this version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$version]' section. Add one, then tag again."
+            exit 1
+          fi
+
+  macos:
+    name: Build macOS
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: make release-mac VERSION="${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*
+
+  windows-linux:
+    name: Build Windows and Linux
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make release-windows-linux VERSION="${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-linux
+          path: dist/*
+
+  publish:
+    name: Publish release
+    needs: [macos, windows-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write checksums and release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          (cd dist && sha256sum -- * > SHA256SUMS.txt)
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { inside = 1; next }
+            /^## \[/ { inside = 0 }
+            inside
+          ' CHANGELOG.md > notes.md
+          printf '\n---\n\nHow to install, and how to open the app the first time: [README › Install](https://github.com/%s#install).\n' "$GITHUB_REPOSITORY" >> notes.md
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Ducorin ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag

@@ -20,8 +20,8 @@ import (
 	"ducorin/internal/notify"
 )
 
-// Version is Ducorin's reported version; release builds may override it via -ldflags.
-var Version = "0.1.0"
+// Version is set from the git tag by the Makefile; "dev" means a plain `go build`.
+var Version = "dev"
 
 const (
 	diagnosticsLogLines    = 100

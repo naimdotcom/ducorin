@@ -9,6 +9,7 @@ What does this pull request change and why?
 - [ ] `npm --prefix web run lint`
 - [ ] `npm --prefix web run build`
 - [ ] `make build` (verified locally with `./bin/ducorin` or `./bin/ducorin --demo`)
+- [ ] Added a line under `## [Unreleased]` in CHANGELOG.md (skip for changes users cannot notice)
 
 ## UI changes (if any)
 

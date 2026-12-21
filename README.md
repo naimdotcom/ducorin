@@ -6,30 +6,60 @@
 
 See and control your Claude Code sessions from your phone, and get notified when Claude finishes or needs permission.
 
-![Ducorin demo showing a permission request on the phone, tapping Yes, and Claude continuing](docs/images/demo.gif)
-
 Ducorin is a small menu bar / system tray app that runs on your computer and serves a mobile web app (PWA) over your own Tailscale network.
 
-## Try it in one minute
+## Install
 
-You can try Ducorin with sample data without Claude Code or Tailscale:
+Download the file for your computer from the [latest release](https://github.com/naimdotcom/ducorin/releases/latest):
+
+| Computer | File |
+| --- | --- |
+| Mac (Apple silicon or Intel, macOS 11+) | `Ducorin-<version>-macos.zip` |
+| Windows (64-bit) | `Ducorin-<version>-windows-amd64.zip` |
+| Linux (64-bit Intel/AMD) | `Ducorin-<version>-linux-amd64.tar.gz` |
+| Linux (64-bit ARM) | `Ducorin-<version>-linux-arm64.tar.gz` |
+
+`SHA256SUMS.txt` in the same release lets you check that a download is complete and unchanged.
+
+### macOS
+
+1. Unzip the file and drag **Ducorin.app** into **Applications**.
+2. Open it. Because Ducorin is not signed with a paid Apple Developer certificate, macOS says it **could not verify** the app. Click **Done** (not Move to Trash).
+3. Open **System Settings → Privacy & Security**, scroll down to the message about Ducorin, and click **Open Anyway**. Confirm with your password or Touch ID. You only do this once.
+
+If you prefer the Terminal, this does the same as step 3:
 
 ```sh
-make build
-./bin/ducorin --demo
+xattr -dr com.apple.quarantine /Applications/Ducorin.app
 ```
 
-Then open [http://127.0.0.1:7879](http://127.0.0.1:7879) in your browser. Use `--port` if you want a different port.
+Ducorin lives in the menu bar (top right of the screen), not in the Dock. On first run it opens `http://127.0.0.1:7878/setup` in your browser so you can set a password and pair an authenticator app. When macOS asks whether Ducorin may send notifications, allow it to get approval requests on your Mac.
 
-## Screenshots
+### Windows
 
-| Projects | Permission request | Git changes | Usage |
-| --- | --- | --- | --- |
-| ![Projects list on phone](docs/images/phone-projects.png) | ![Permission approval on phone](docs/images/phone-approval.png) | ![Git changes on phone](docs/images/phone-changes.png) | ![Usage report on phone](docs/images/phone-usage.png) |
+Unzip the file and run `ducorin.exe`. If Windows SmartScreen says it **protected your PC**, click **More info → Run anyway**. Ducorin appears in the system tray.
 
-On a wide screen:
+### Linux
 
-![Desktop view](docs/images/desktop.png)
+```sh
+tar -xzf Ducorin-<version>-linux-amd64.tar.gz
+./ducorin
+```
+
+The tray icon needs a desktop with system tray (StatusNotifier) support.
+
+Windows and Linux builds compile and pass the automated checks but have not been tested on real machines yet. Reports are welcome in [Issues](https://github.com/naimdotcom/ducorin/issues).
+
+### Try it without setting anything up
+
+Demo mode shows sample projects, chats and a permission request, without Claude Code or Tailscale:
+
+```sh
+./ducorin --demo                                    # Windows and Linux
+/Applications/Ducorin.app/Contents/MacOS/ducorin --demo   # macOS
+```
+
+Then open [http://127.0.0.1:7879](http://127.0.0.1:7879). Use `--port` for a different port.
 
 ## Features
 
@@ -54,12 +84,12 @@ On a wide screen:
 
 ## Requirements
 
-- **Go:** 1.26+ (see [go.mod](go.mod))
-- **Node.js:** 22+ (only needed to build the web UI; see [web/package.json](web/package.json))
-- **Claude Code:** Installed and working on your computer
-- **Tailscale:** Optional for local testing, required to connect from your phone
+- **Claude Code** (or another supported coding agent): installed and working on your computer
+- **Tailscale:** optional for local testing, required to connect from your phone
 
-## Install from source
+To build from source you also need **Go** 1.26+ (see [go.mod](go.mod)) and **Node.js** 22+ (see [web/package.json](web/package.json)).
+
+## Build from source
 
 Clone the repository and build the binary:
 
@@ -99,6 +129,7 @@ See [config.example.json](config.example.json) for an example. All fields are op
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `port` | integer | `7878` | TCP port for both `127.0.0.1` and Tailscale (`1`–`65535`). Can also be set with `--port`. |
+| `previewPort` | integer | `port + 1` | Tailscale HTTPS port where your phone opens a dev server you type the port of in Preview. |
 | `allowedRoots` | string[] | `["~/Developer"]` | Folders (and subfolders) where Ducorin may run Claude Code or read/commit git repositories. Symlinks are resolved before checking. |
 | `hiddenFolders` | string[] | `[]` | Folder paths (`~/...` or absolute) or plain folder names to hide from the project list and usage analytics. |
 
@@ -107,14 +138,14 @@ See [config.example.json](config.example.json) for an example. All fields are op
 | Platform | Status | Notes |
 | --- | --- | --- |
 | macOS | Tested | Menu bar app, Keep Awake (`caffeinate`), Launch at Login (`.app`), native notifications. |
-| Linux | Compiles | Cross-compiles with `make linux`; not yet tested on real machines. |
-| Windows | Compiles | Cross-compiles with `make windows`; not yet tested on real machines. |
+| Linux | Builds, untested | Release files for amd64 and arm64 (`make linux` builds one locally). Not yet tested on real machines. |
+| Windows | Builds, untested | Release file for amd64 (`make windows` builds one locally). Not yet tested on real machines. |
 
 ## Security
 
 - Binds only to `127.0.0.1` and your Tailscale IPv4 address (`100.64.0.0/10`).
 - Blocks unknown `Host` headers to prevent DNS rebinding, and enforces same-origin checks on state-changing requests.
-- Requires a login after setup, also on the computer itself: a password (10+ characters) **or** an authenticator code. Either one is enough.
+- Requires a login after setup, also on the computer itself: by default a password (10+ characters) **and** an authenticator code, or a passkey. You can allow the password or the code on its own in Security settings.
 - Enforces `allowedRoots` with symlink resolution for both Claude Code execution and git commands.
 
 See [SECURITY.md](SECURITY.md) for the full threat model and vulnerability reporting instructions.
@@ -140,13 +171,32 @@ npm --prefix web run lint
 npm --prefix web run build
 ```
 
+## Versions
+
+Ducorin uses [Semantic Versioning](https://semver.org): a version such as `1.4.2` is `MAJOR.MINOR.PATCH`.
+
+- **PATCH** (1.4.2 → 1.4.3): bug and security fixes. Nothing you rely on changes.
+- **MINOR** (1.4.2 → 1.5.0): new features. Everything that worked before still works.
+- **MAJOR** (1.4.2 → 2.0.0): a change that breaks something you relied on, such as a removed setting or a changed API. The release notes say what to do.
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md) and on the [Releases](https://github.com/naimdotcom/ducorin/releases) page. To update, download the new release and replace the old app; your settings and data are kept outside the app (see [Configuration](#configuration-configjson)).
+
+## Built with AI coding agents
+
+Ducorin was built with Claude Code, and you are welcome to change it with your own coding agent (Claude Code, Codex, Cursor, or any other).
+
+- Point your agent at [CLAUDE.md](CLAUDE.md) first: it holds the project's rules, the boundaries between the Go and web code, and the checks to run before a change is done.
+- [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test, and send a pull request.
+- You stay responsible for what your agent writes: read the change, run the checks, and try it in the app before opening a pull request.
+
 ## Repository layout
 
 - `cmd/ducorin/`: Application entry point
-- `internal/`: Go packages (`auth`, `autostart`, `browser`, `config`, `demo`, `git`, `hooks`, `network`, `notify`, `power`, `runner`, `secrets`, `server`, `sessions`, `store`, `tray`)
+- `internal/`: Go packages (`agent`, `auth`, `autostart`, `browser`, `config`, `demo`, `git`, `hooks`, `network`, `notify`, `power`, `preview`, `schedule`, `secrets`, `server`, `sessions`, `speech`, `store`, `theme`, `tray`)
 - `web/`: React + TypeScript + Vite UI, embedded into the Go binary via `web/embed.go`
-- `packaging/macos/`: macOS `.app` bundle metadata
-- `docs/images/`: Screenshots and demo GIF
+- `packaging/`: macOS `.app` bundle metadata and the app icons (SVG sources)
+- `scripts/`: `make-icons.sh` renders every icon from the SVGs; `install-app.sh` installs a local build into `/Applications`
+- `docs/`: Guides for add-ons and themes
 - `config.example.json`: Example configuration file
 
 ## Contributors

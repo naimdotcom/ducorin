@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes to Ducorin will be documented in this file.
+All notable changes to Ducorin are written here. Versions follow [Semantic Versioning](https://semver.org): see [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-releases).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-21
+
+The first public release.
 
 ### Added
 
@@ -33,9 +37,17 @@ All notable changes to Ducorin will be documented in this file.
 - **Security settings:** See signed-in devices and sign out one or all of the others. Change your password, and reset the authenticator from the computer that runs Ducorin.
 - **API additions for the redesign:** Projects list the agents with chats in them, pending requests carry their agent and chat title, diagnostics include the computer's name, approval history includes the agent, and `PUT /api/permissions/{id}/draft` keeps unfinished answers to a question set.
 - **Windows and Linux builds** (`make windows`, `make linux`), a `--port` flag, and one-time login links for the local computer.
+- **Phone preview of dev servers:** Type the port of a dev server running on your computer and open it on your phone over Tailscale HTTPS, behind your Ducorin login. Ducorin does not list the computer's open ports.
+- **Login options and passkeys:** Choose which login factors are required, and sign in with a passkey.
+- **Scheduled runs:** Run prompts on a schedule, with daily usage limits.
+- **Permission auto-rules:** Rules that answer some permission requests for you (off by default).
+- **Custom themes:** Ocean theme, and your own themes loaded from a themes folder.
+- **Updates without cutting off a reply:** A newly installed version waits until no chat is busy, then restarts.
+- **Release builds** for macOS (one app for Apple silicon and Intel), Windows and Linux, published by GitHub Actions when a version tag is pushed.
 
 ### Changed
 
+- **New name:** Tether is now Ducorin, with a new logo and app icons.
 - **Redesign v2:** Four tabs on the phone (Home, Waiting, Changes, You), a colour tile for each agent, and one look for needs you, working, and idle everywhere. The chat composer is a single row, with model, effort, and mode in one Chat settings sheet. Questions from agents are answered one at a time with a progress bar and a review screen, and can be saved for later. Changes, Usage, Settings (now split into pages), Agents, Search, Approval history, Diagnostics, Setup, Login, and Connect are all rebuilt.
 - **Ember themes:** New warm Ember Dark and Ember Light themes are the default; Auto picks between them. Claude Code's own colours are still under More themes as Claude Dark and Claude Light.
 - **License:** Ducorin is now open source under the Apache License 2.0.
