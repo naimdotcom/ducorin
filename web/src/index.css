@@ -889,6 +889,35 @@ code {
   flex: 1 1 200px;
 }
 
+/* Install-as-app prompt */
+.install-prompt {
+  margin-bottom: 14px;
+}
+
+.install-prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.install-prompt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.install-prompt-icon {
+  vertical-align: -2px;
+}
+
+.install-prompt-hide {
+  margin-top: 6px;
+}
+
 /* Usage bars and analytics */
 .usage-card-link {
   display: block;

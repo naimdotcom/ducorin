@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 )
 
-// hookEvents are the Claude Code events Tether listens to, with how long Claude Code waits for an answer.
+// hookEvents are the Claude Code events Ducorin listens to, with how long Claude Code waits for an answer.
 // PermissionRequest waits up to a day because the answer may come from a phone in someone's pocket;
 // the rest answer at once.
 var hookEvents = []struct {
@@ -40,7 +40,7 @@ func ClaudeSettingsPath() (string, error) {
 	return filepath.Join(home, ".claude", "settings.json"), nil
 }
 
-// Installed reports whether settings already send every Tether event to hookURL.
+// Installed reports whether settings already send every Ducorin event to hookURL.
 func Installed(settingsPath, hookURL string) (bool, error) {
 	root, err := readSettings(settingsPath)
 	if err != nil {
@@ -65,13 +65,13 @@ func Installed(settingsPath, hookURL string) (bool, error) {
 	return true, nil
 }
 
-// Install adds Tether's hooks to Claude Code's settings, replacing older Tether entries and keeping
+// Install adds Ducorin's hooks to Claude Code's settings, replacing older Ducorin entries and keeping
 // everything else as it was. The first change saves a backup next to the file.
 func Install(settingsPath, hookURL string) error {
 	return updateHooks(settingsPath, hookURL, true)
 }
 
-// Uninstall removes only Tether's entries.
+// Uninstall removes only Ducorin's entries.
 func Uninstall(settingsPath, hookURL string) error {
 	return updateHooks(settingsPath, hookURL, false)
 }
@@ -101,7 +101,7 @@ func updateHooks(settingsPath, hookURL string, install bool) error {
 		raw, _ := hooksObject.get(event)
 		var kept []json.RawMessage
 		for _, group := range decodeGroups(raw) {
-			if !groupHasTetherURL(group, hookURL) {
+			if !groupHasDucorinURL(group, hookURL) {
 				kept = append(kept, group)
 			}
 		}
@@ -145,7 +145,7 @@ func readSettings(path string) (orderedObject, error) {
 	}
 	root, err := parseObject(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s is not valid JSON, so Tether left it alone: %w", path, err)
+		return nil, fmt.Errorf("%s is not valid JSON, so Ducorin left it alone: %w", path, err)
 	}
 	return root, nil
 }
@@ -162,7 +162,7 @@ func hooksOf(root orderedObject) (orderedObject, error) {
 	return hooksObject, nil
 }
 
-// decodeGroups keeps each group as raw JSON, so fields Tether doesn't know survive untouched.
+// decodeGroups keeps each group as raw JSON, so fields Ducorin doesn't know survive untouched.
 func decodeGroups(raw json.RawMessage) []json.RawMessage {
 	var groups []json.RawMessage
 	if len(raw) > 0 {
@@ -184,20 +184,20 @@ func groupHasURL(raw json.RawMessage, hookURL string) bool {
 	return false
 }
 
-func groupHasTetherURL(raw json.RawMessage, hookURL string) bool {
+func groupHasDucorinURL(raw json.RawMessage, hookURL string) bool {
 	var group hookGroup
 	if json.Unmarshal(raw, &group) != nil {
 		return false
 	}
 	for _, handler := range group.Hooks {
-		if handler.Type == "http" && (handler.URL == hookURL || isTetherHookURL(handler.URL)) {
+		if handler.Type == "http" && (handler.URL == hookURL || isDucorinHookURL(handler.URL)) {
 			return true
 		}
 	}
 	return false
 }
 
-func isTetherHookURL(rawURL string) bool {
+func isDucorinHookURL(rawURL string) bool {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
 		return false
@@ -216,7 +216,7 @@ func writeSettings(path string, root orderedObject) error {
 	mode := fs.FileMode(0o600)
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
-		backup := path + ".tether-backup"
+		backup := path + ".ducorin-backup"
 		if _, err := os.Stat(backup); errors.Is(err, fs.ErrNotExist) {
 			original, err := os.ReadFile(path)
 			if err != nil {
@@ -250,7 +250,7 @@ func writeSettings(path string, root orderedObject) error {
 }
 
 // orderedObject is a JSON object that keeps its key order, so rewriting someone's settings file
-// changes only what Tether meant to change.
+// changes only what Ducorin meant to change.
 type orderedObject []objectField
 
 type objectField struct {

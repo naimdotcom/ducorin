@@ -60,7 +60,7 @@ export default function StopAllButton({ fullWidth, variant = 'button', onStopped
         <Sheet title="Stop everything?" onClose={() => !stopping && setConfirmOpen(false)}>
           <div className="stop-all-dialog">
             <p className="stop-all-text">
-              This interrupts and ends every agent process Tether runs, and denies every pending permission request.
+              This interrupts and ends every agent process Ducorin runs, and denies every pending permission request.
             </p>
             <p className="hint">It cannot stop agents running in VS Code or a terminal.</p>
             {error && <p className="form-error">{error}</p>}

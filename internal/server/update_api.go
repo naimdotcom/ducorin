@@ -5,13 +5,13 @@ import (
 	"net/http"
 	"sync"
 
-	"tether/internal/auth"
-	"tether/internal/hooks"
+	"ducorin/internal/auth"
+	"ducorin/internal/hooks"
 )
 
 const restartWhenIdlePath = "/api/update/restart-when-idle"
 
-// updateAPI lets the installer swap in a new version without cutting off a reply: Tether quits by
+// updateAPI lets the installer swap in a new version without cutting off a reply: Ducorin quits by
 // itself at the first moment no chat it runs is busy.
 type updateAPI struct {
 	hub  *hooks.Hub
@@ -29,7 +29,7 @@ func (api *updateAPI) handleRestartWhenIdle(writer http.ResponseWriter, request 
 		return
 	}
 	if api.quit == nil {
-		http.Error(writer, "this Tether cannot restart itself", http.StatusNotImplemented)
+		http.Error(writer, "this Ducorin cannot restart itself", http.StatusNotImplemented)
 		return
 	}
 	busy := api.hub.BusyChats()

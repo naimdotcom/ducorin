@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"tether/internal/agent"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 // A message can carry up to four phone photos as base64; the phone shrinks them first, so this is plenty.
@@ -17,9 +17,9 @@ const maxMessageBodyBytes = 32 << 20
 
 const maxSettingsBodyBytes = 4 << 10
 
-const artifactDirName = ".tether-artifacts"
+const artifactDirName = ".ducorin-artifacts"
 
-const artifactPromptHint = "\n\n(Note: If you create any .md plan/artifact or .html file, save it inside " + artifactDirName + "/ in this project folder so Tether can preview it on mobile without committing or pushing it to git.)"
+const artifactPromptHint = "\n\n(Note: If you create any .md plan/artifact or .html file, save it inside " + artifactDirName + "/ in this project folder so Ducorin can preview it on mobile without committing or pushing it to git.)"
 
 type runnerAPI struct {
 	runner  agent.Agent
@@ -81,7 +81,7 @@ func (api *runnerAPI) artifactsEnabled() bool {
 	return raw != "false"
 }
 
-// ensureGitInfoExclude keeps .tether-artifacts/ untracked locally without modifying the repo's .gitignore.
+// ensureGitInfoExclude keeps .ducorin-artifacts/ untracked locally without modifying the repo's .gitignore.
 func ensureGitInfoExclude(projectFolder, pattern string) {
 	excludePath := filepath.Join(projectFolder, ".git", "info", "exclude")
 	existing, err := os.ReadFile(excludePath)

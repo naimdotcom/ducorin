@@ -46,7 +46,7 @@ export default function Connect() {
         <div className="connect-error-box">
           <p className="form-error">
             {connect.error
-              ? 'Only available on the computer running Tether.'
+              ? 'Only available on the computer running Ducorin.'
               : renderProblem(connect.data?.problem || 'Tailscale is not connected on this computer.')}
           </p>
         </div>

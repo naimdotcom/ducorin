@@ -46,7 +46,7 @@ type Props = {
   placeholder?: string
   onSettingsChange: (settings: RunSettings) => Promise<unknown>
   submit: (message: OutgoingMessage) => Promise<unknown>
-  // stop is given while Tether's agent is working on this chat.
+  // stop is given while Ducorin's agent is working on this chat.
   stop?: () => Promise<unknown>
   onNewChat: () => void
 }

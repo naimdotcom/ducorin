@@ -36,7 +36,7 @@ export default function PushPrompt({ local }: { local: boolean }) {
       <section className="card push-prompt">
         <p className="hint">
           {status.data?.tailscaleHttps
-            ? 'Open Tether over HTTPS (scan the QR code on your computer again) to turn on phone notifications.'
+            ? 'Open Ducorin over HTTPS (scan the QR code on your computer again) to turn on phone notifications.'
             : 'Phone notifications need HTTPS. Enable HTTPS Certificates in Tailscale DNS settings on your computer.'}
         </p>
       </section>
@@ -49,7 +49,7 @@ export default function PushPrompt({ local }: { local: boolean }) {
         <strong>Notifications are blocked</strong>
         <p className="hint">
           To get notified on Android: allow notifications in Chrome site settings (address bar icon → Permissions), allow
-          them in Android Settings → Apps → Tether/Chrome → Notifications, and set Battery to Unrestricted.
+          them in Android Settings → Apps → Ducorin/Chrome → Notifications, and set Battery to Unrestricted.
         </p>
       </section>
     )

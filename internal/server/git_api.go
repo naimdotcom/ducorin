@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"tether/internal/git"
-	"tether/internal/store"
+	"ducorin/internal/git"
+	"ducorin/internal/store"
 )
 
 const maxCommitBodyBytes = 1 << 20

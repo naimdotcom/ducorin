@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"tether/internal/agent"
+	"ducorin/internal/agent"
 )
 
 type manifestOnlyAgent struct{ agent.Agent }

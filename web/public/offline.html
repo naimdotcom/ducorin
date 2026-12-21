@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#161412" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Can’t reach your computer · Ducorin</title>
+    <style>
+      :root {
+        --background: #171614;
+        --surface: #1c1b19;
+        --border: #2e2c28;
+        --foreground: #f2f0ea;
+        --muted: #a8a49a;
+        --accent: #ff8a4c;
+        --button-text: #1a0b02;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --background: #faf8f4;
+          --surface: #ffffff;
+          --border: #e6e1d8;
+          --foreground: #1f1d1a;
+          --muted: #6b665c;
+          --accent: #d9622b;
+          --button-text: #ffffff;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100dvh;
+        padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+        background: var(--background);
+        color: var(--foreground);
+        font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main { width: 100%; max-width: 420px; text-align: center; }
+      .mark {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+        box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 28%, transparent);
+      }
+      h1 { margin: 22px 0 8px; font-size: 24px; line-height: 1.25; letter-spacing: -0.01em; }
+      .lead { margin: 0 auto; max-width: 340px; color: var(--muted); }
+      ul {
+        margin: 24px 0;
+        padding: 6px 16px;
+        list-style: none;
+        text-align: left;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+      }
+      li { display: flex; gap: 12px; padding: 12px 0; }
+      li + li { border-top: 1px solid var(--border); }
+      .dot {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        margin-top: 9px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      li strong { display: block; font-size: 15px; }
+      li span { display: block; font-size: 14px; color: var(--muted); }
+      button {
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--accent);
+        color: var(--button-text);
+        font: inherit;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      button:disabled { opacity: 0.6; cursor: default; }
+      button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+      .status { min-height: 22px; margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img class="mark" src="/icon-192.png" alt="" width="72" height="72" />
+      <h1>Can’t reach your computer</h1>
+      <p class="lead">Ducorin runs on your computer, and this device can’t connect to it right now. Your work is safe and nothing was lost.</p>
+      <ul>
+        <li>
+          <i class="dot" aria-hidden="true"></i>
+          <div><strong>Your VPN or Tailscale is off</strong><span>Turn it on, then try again.</span></div>
+        </li>
+        <li>
+          <i class="dot" aria-hidden="true"></i>
+          <div><strong>Your computer is asleep or switched off</strong><span>Wake it up and make sure Ducorin is running.</span></div>
+        </li>
+        <li>
+          <i class="dot" aria-hidden="true"></i>
+          <div><strong>This device is offline</strong><span>Check your Wi-Fi or mobile data.</span></div>
+        </li>
+      </ul>
+      <button type="button" id="retry">Try again</button>
+      <p class="status" id="status" role="status"></p>
+    </main>
+    <script>
+      var retry = document.getElementById('retry')
+      var status = document.getElementById('status')
+
+      // A request made from this page goes straight to the network, so it tells whether the computer answers now.
+      function tryAgain() {
+        retry.disabled = true
+        status.textContent = 'Checking…'
+        fetch('/manifest.json', { cache: 'no-store' }).then(
+          function (response) {
+            if (response.ok) return location.reload()
+            stillOffline()
+          },
+          stillOffline,
+        )
+      }
+
+      function stillOffline() {
+        retry.disabled = false
+        status.textContent = 'Still can’t reach it. Check the steps above and try again.'
+      }
+
+      retry.addEventListener('click', tryAgain)
+      window.addEventListener('online', tryAgain)
+    </script>
+  </body>
+</html>

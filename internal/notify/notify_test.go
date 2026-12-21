@@ -14,7 +14,7 @@ import (
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 func TestCheckEndpoint(t *testing.T) {
@@ -82,7 +82,7 @@ func TestGoneResponseExpiresPushSubscription(t *testing.T) {
 	}
 	pusher.client = pushServer.Client()
 
-	result := pusher.send([]byte(`{"title":"Tether"}`), sub, webpush.UrgencyHigh)
+	result := pusher.send([]byte(`{"title":"Ducorin"}`), sub, webpush.UrgencyHigh)
 	if result.OK || result.Status != http.StatusGone {
 		t.Fatalf("send result = %+v, want status 410 and OK=false", result)
 	}

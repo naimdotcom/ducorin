@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/agent/shared"
+	"ducorin/internal/agent"
+	"ducorin/internal/agent/shared"
 )
 
 const (
 	listLifetime = time.Minute
 	maxListPages = 20
-	// A chat Tether saved this recently after the agent's last change is not behind.
+	// A chat Ducorin saved this recently after the agent's last change is not behind.
 	behindMargin = time.Minute
 )
 
@@ -69,7 +69,7 @@ func sameFolder(a, b string) bool {
 	return errA == nil && errB == nil && realA == realB
 }
 
-// OutsideChats are the project's chats that Tether has no copy of, or an older one.
+// OutsideChats are the project's chats that Ducorin has no copy of, or an older one.
 func (driver *Agent) OutsideChats(project string) ([]agent.OutsideChat, error) {
 	folder, err := driver.host.ProjectFolder(project)
 	if err != nil {
@@ -102,7 +102,7 @@ func (driver *Agent) OutsideChats(project string) ([]agent.OutsideChat, error) {
 	return outside, nil
 }
 
-// adoptTitle gives a saved chat the title the agent lists for it; chats saved before Tether kept titles show their first prompt.
+// adoptTitle gives a saved chat the title the agent lists for it; chats saved before Ducorin kept titles show their first prompt.
 func (driver *Agent) adoptTitle(project, session, path, title string) {
 	if live := driver.live(project + "/" + session); live != nil {
 		live.mutex.Lock()
@@ -118,7 +118,7 @@ func (driver *Agent) adoptTitle(project, session, path, title string) {
 	shared.Transcript{Path: path, Cwd: folder, Agent: driver.manifest.Name}.Append(map[string]any{"type": "ai-title", "aiTitle": title})
 }
 
-// Import copies one of the program's chats into a Tether transcript and returns its session ID.
+// Import copies one of the program's chats into a Ducorin transcript and returns its session ID.
 func (driver *Agent) Import(project, agentSession string) (string, error) {
 	folder, err := driver.host.ProjectFolder(project)
 	if err != nil {
@@ -153,7 +153,7 @@ func (driver *Agent) Import(project, agentSession string) (string, error) {
 		delete(driver.sessions, open.key())
 		driver.mutex.Unlock()
 		open.close()
-		driver.host.Attention.SetTetherProcess(project, id, false)
+		driver.host.Attention.SetDucorinProcess(project, id, false)
 	}
 	directory := filepath.Join(driver.host.ChatsRoot, project)
 	if err := os.MkdirAll(directory, 0o700); err != nil {

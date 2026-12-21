@@ -1,8 +1,8 @@
 package claude
 
 import (
-	"tether/internal/agent"
-	"tether/internal/hooks"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
 )
 
 type queuedMessage struct {
@@ -137,7 +137,7 @@ func (runner *Runner) SendNext(project, session string) error {
 	runner.mutex.Unlock()
 
 	if started {
-		runner.attention.SetTetherProcess(project, session, true)
+		runner.attention.SetDucorinProcess(project, session, true)
 		go runner.follow(proc, proc.stdout)
 	}
 	runner.attention.SetQueue(project, session, snapshot)

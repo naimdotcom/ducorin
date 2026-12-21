@@ -203,7 +203,7 @@ export default function QuestionFlow({
   }, [state.view, state.jumpOpen])
 
   if (questions.length === 0) {
-    return <p className="form-error">Tether couldn't show this question here. Answer it on your computer.</p>
+    return <p className="form-error">Ducorin couldn't show this question here. Answer it on your computer.</p>
   }
 
   const selectionOf = (question: Question) => state.selections[question.question] ?? emptySelection

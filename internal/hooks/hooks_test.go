@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/notify"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 const testHookURL = "http://127.0.0.1:7878/api/hook"
@@ -46,7 +46,7 @@ func TestInstallKeepsOtherSettings(t *testing.T) {
 	if info, _ := os.Stat(path); info.Mode().Perm() != 0o644 {
 		t.Errorf("mode = %v, want unchanged 0644", info.Mode().Perm())
 	}
-	if backup, _ := os.ReadFile(path + ".tether-backup"); string(backup) != original {
+	if backup, _ := os.ReadFile(path + ".ducorin-backup"); string(backup) != original {
 		t.Error("backup missing or different")
 	}
 
@@ -105,7 +105,7 @@ func TestInstallAndUninstallAcrossPortChange(t *testing.T) {
 	data, _ = os.ReadFile(path)
 	text = string(data)
 	if strings.Contains(text, "/api/hook") {
-		t.Errorf("uninstall on different port left Tether hooks behind:\n%s", text)
+		t.Errorf("uninstall on different port left Ducorin hooks behind:\n%s", text)
 	}
 	if !strings.Contains(text, "http://127.0.0.1:3000/other") {
 		t.Errorf("uninstall removed unrelated http hook:\n%s", text)
@@ -351,16 +351,16 @@ func TestUseElsewhereIsRemembered(t *testing.T) {
 		t.Fatal("a prompt from VS Code was not remembered")
 	}
 
-	// Events from Tether's own process are not use elsewhere.
+	// Events from Ducorin's own process are not use elsewhere.
 	hub, transcript = newTestHub(t)
-	hub.SetTetherProcess("-Users-me-app", "abc-123", true)
+	hub.SetDucorinProcess("-Users-me-app", "abc-123", true)
 	hub.Handle(Input{Event: "UserPromptSubmit", TranscriptPath: transcript})
 	snapshot := hub.Snapshot()
 	if _, ok := snapshot.Elsewhere[key]; ok {
-		t.Error("Tether's own prompt counted as use elsewhere")
+		t.Error("Ducorin's own prompt counted as use elsewhere")
 	}
-	if !snapshot.Tether[key] {
-		t.Error("Tether process not listed")
+	if !snapshot.Ducorin[key] {
+		t.Error("Ducorin process not listed")
 	}
 }
 
@@ -412,15 +412,15 @@ func TestStaleExternalActivityExpires(t *testing.T) {
 		t.Errorf("status with held permission = %q, want needs_you", got)
 	}
 
-	// A Tether-managed process does not expire on externalActivityTimeout while running.
+	// A Ducorin-managed process does not expire on externalActivityTimeout while running.
 	hub, _ = newTestHub(t)
 	hub.now = func() time.Time { return now }
-	hub.SetTetherProcess("-Users-me-app", "abc-123", true)
+	hub.SetDucorinProcess("-Users-me-app", "abc-123", true)
 	hub.SetActivity("-Users-me-app", "abc-123", StatusWorking)
 
 	now = now.Add(externalActivityTimeout + time.Second)
 	if got := hub.Snapshot().Sessions[key]; got != StatusWorking {
-		t.Errorf("tether process status = %q, want working", got)
+		t.Errorf("ducorin process status = %q, want working", got)
 	}
 }
 

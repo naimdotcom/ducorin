@@ -13,8 +13,8 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"tether/internal/agent"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/store"
 )
 
 // Runner starts and continues chats; agent.Router is the real one.
@@ -31,7 +31,7 @@ type Scheduler struct {
 	ChatBusy func(project, session string) bool
 	// Budget, when set, skips runs once today's estimated cost reaches the daily limit.
 	Budget *Budget
-	// ProjectFolder and Projects find each project's .tether/schedules.json.
+	// ProjectFolder and Projects find each project's .ducorin/schedules.json.
 	ProjectFolder func(project string) (string, error)
 	Projects      func() ([]string, error)
 

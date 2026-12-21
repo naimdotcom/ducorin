@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Choice is how a held request was answered from Tether.
+// Choice is how a held request was answered from Ducorin.
 type Choice string
 
 const (
@@ -37,7 +37,7 @@ type Decision struct {
 // Suggestion is a "don't ask again" option, as Claude Code offered it for this request.
 type Suggestion struct {
 	Label  string          `json:"label"`
-	update json.RawMessage // sent back unchanged, so Tether never grants more than Claude Code offered
+	update json.RawMessage // sent back unchanged, so Ducorin never grants more than Claude Code offered
 }
 
 // ReplyError is an answer that does not fit the request.
@@ -45,7 +45,7 @@ type ReplyError string
 
 func (err ReplyError) Error() string { return string(err) }
 
-// Question is one AskUserQuestion question, only the fields Tether checks.
+// Question is one AskUserQuestion question, only the fields Ducorin checks.
 type Question struct {
 	Question string `json:"question"`
 }
@@ -54,9 +54,9 @@ func (permission *Permission) decide(reply Reply) (Decision, error) {
 	var decision Decision
 	switch reply.Choice {
 	case ChoiceDeny:
-		message := "The user said no from Tether."
+		message := "The user said no from Ducorin."
 		if text := strings.TrimSpace(reply.Message); text != "" {
-			message = "The user said no from Tether, and said: " + text
+			message = "The user said no from Ducorin, and said: " + text
 		}
 		return Decision{Behavior: "deny", Message: message}, nil
 	case ChoiceAllowAlways:

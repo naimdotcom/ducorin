@@ -37,7 +37,7 @@ func TestLastTurnFallsBackToMessageModelAndClearsEarlierEffort(t *testing.T) {
 	content := strings.Join([]string{
 		`{"type":"user","permissionMode":"acceptEdits","message":{"content":"first"}}`,
 		`{"type":"assistant","timestamp":"2026-12-16T16:00:00Z","entrypoint":"cli","effort":"high","message":{"model":"claude-opus-4-8"}}`,
-		`{"type":"assistant","timestamp":"2026-12-16T17:00:00Z","entrypoint":"tether","message":{"model":"claude-sonnet-4-6"}}`,
+		`{"type":"assistant","timestamp":"2026-12-16T17:00:00Z","entrypoint":"ducorin","message":{"model":"claude-sonnet-4-6"}}`,
 	}, "\n") + "\n"
 	writeSession(t, root, "proj", "sess", content)
 
@@ -46,7 +46,7 @@ func TestLastTurnFallsBackToMessageModelAndClearsEarlierEffort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Model != "claude-sonnet-4-6" || got.Effort != "" || got.PermissionMode != "acceptEdits" || got.Entrypoint != "tether" {
+	if got.Model != "claude-sonnet-4-6" || got.Effort != "" || got.PermissionMode != "acceptEdits" || got.Entrypoint != "ducorin" {
 		t.Fatalf("got %+v", got)
 	}
 }

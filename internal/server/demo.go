@@ -2,19 +2,19 @@ package server
 
 import (
 	"context"
+	"ducorin/internal/agent"
 	"io/fs"
 	"net/http"
-	"tether/internal/agent"
 	"time"
 
-	"tether/internal/hooks"
-	"tether/internal/notify"
-	"tether/internal/sessions"
-	"tether/internal/speech"
-	"tether/internal/store"
+	"ducorin/internal/hooks"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
+	"ducorin/internal/speech"
+	"ducorin/internal/store"
 )
 
-// DemoServices are the self-contained services used by tether --demo.
+// DemoServices are the self-contained services used by ducorin --demo.
 type DemoServices struct {
 	Store             *store.Store
 	Library           *sessions.Library

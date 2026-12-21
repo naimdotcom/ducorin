@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/agent/shared"
-	"tether/internal/hooks"
-	"tether/internal/sessions"
+	"ducorin/internal/agent"
+	"ducorin/internal/agent/shared"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
 )
 
 // The test binary doubles as the agent: started with this variable set, it speaks ACP and exits.
-const fakeAgentVariable = "TETHER_FAKE_ACP_AGENT"
+const fakeAgentVariable = "DUCORIN_FAKE_ACP_AGENT"
 
 // The folder the fake agent says its outside chat was in.
-const fakeFolderVariable = "TETHER_FAKE_ACP_FOLDER"
+const fakeFolderVariable = "DUCORIN_FAKE_ACP_FOLDER"
 
 func TestMain(testingMain *testing.M) {
 	if os.Getenv(fakeAgentVariable) != "" {
@@ -155,8 +155,8 @@ func (attention *fakeAttention) SetProblem(_, _, message string) {
 	}
 }
 
-func (attention *fakeAttention) SetTetherProcess(string, string, bool) {}
-func (attention *fakeAttention) SetRun(string, string, hooks.Run)      {}
+func (attention *fakeAttention) SetDucorinProcess(string, string, bool) {}
+func (attention *fakeAttention) SetRun(string, string, hooks.Run)       {}
 
 const testProject = "-test-project"
 
@@ -236,7 +236,7 @@ func TestChatWithApprovalAndReopen(t *testing.T) {
 	if items[3].IsError {
 		t.Fatal("the allowed tool is shown as failed")
 	}
-	// The agent started in a mode Tether never offers, so another one was chosen.
+	// The agent started in a mode Ducorin never offers, so another one was chosen.
 	if chat := driver.live(testProject + "/" + session); chat.options[categoryMode].CurrentValue != "ask" || chat.run.ActiveModel != "Large" {
 		t.Fatalf("mode = %q, model = %q", chat.options[categoryMode].CurrentValue, chat.run.ActiveModel)
 	}

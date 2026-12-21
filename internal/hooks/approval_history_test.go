@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/notify"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func newTestHubWithStore(t *testing.T) (*Hub, *store.Store, string) {

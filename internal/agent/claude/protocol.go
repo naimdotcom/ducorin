@@ -6,14 +6,14 @@ import (
 	"encoding/json"
 	"strings"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
 )
 
 // Claude Code's stream-json protocol, as `claude -p --input-format stream-json --output-format stream-json`
 // speaks it (checked against claude 2.1.202; see the step 6.0 notes in .private/ROADMAP.md).
 
-// incoming is one line Claude Code writes, only the fields Tether reads.
+// incoming is one line Claude Code writes, only the fields Ducorin reads.
 type incoming struct {
 	Type      string          `json:"type"`
 	Subtype   string          `json:"subtype"`
@@ -25,7 +25,7 @@ type incoming struct {
 	Response       json.RawMessage `json:"response"`
 	Model          string          `json:"model"`
 	PermissionMode string          `json:"permissionMode"`
-	// ParentToolUseID is set on messages from a subagent; Tether follows only the main conversation.
+	// ParentToolUseID is set on messages from a subagent; Ducorin follows only the main conversation.
 	ParentToolUseID *string               `json:"parent_tool_use_id"`
 	Event           json.RawMessage       `json:"event"`
 	ModelUsage      map[string]modelUsage `json:"modelUsage"`

@@ -22,7 +22,7 @@ const (
 
 const tailscaleStatusTimeout = 5 * time.Second
 
-// CheckTailscale asks the Tailscale command for this computer's state. It does not look at Tether's
+// CheckTailscale asks the Tailscale command for this computer's state. It does not look at Ducorin's
 // own HTTPS certificate: TailscaleReady means Tailscale will issue one.
 func CheckTailscale(ctx context.Context) TailscaleState {
 	cli := tailscaleCLI()

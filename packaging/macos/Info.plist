@@ -3,13 +3,15 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>io.tether.app</string>
+	<string>io.github.naimdotcom.ducorin</string>
 	<key>CFBundleName</key>
-	<string>Tether</string>
+	<string>Ducorin</string>
 	<key>CFBundleDisplayName</key>
-	<string>Tether</string>
+	<string>Ducorin</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleExecutable</key>
-	<string>tether</string>
+	<string>ducorin</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleVersion</key>

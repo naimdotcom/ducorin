@@ -34,7 +34,7 @@ export default function ClaudeCode({ local, active }: { local: boolean; active: 
           <div className="ui-row-title">Claude Code hooks</div>
           <div className="ui-row-sub">
             {data?.connected
-              ? 'Connected · tells Tether when Claude needs you'
+              ? 'Connected · tells Ducorin when Claude needs you'
               : `Not connected (${data?.settingsPath ?? '~/.claude/settings.json'})`}
           </div>
         </div>

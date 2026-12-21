@@ -11,7 +11,7 @@
   },
   "environment": {
     "set": {
-      "CLAUDE_CODE_ENTRYPOINT": "tether"
+      "CLAUDE_CODE_ENTRYPOINT": "ducorin"
     },
     "remove": [
       "CLAUDECODE",

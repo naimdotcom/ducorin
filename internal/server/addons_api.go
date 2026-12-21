@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"tether/internal/agent"
-	"tether/internal/auth"
+	"ducorin/internal/agent"
+	"ducorin/internal/auth"
 )
 
 const (

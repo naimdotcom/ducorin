@@ -1,4 +1,4 @@
-// Package power keeps the computer from sleeping so Tether (and Claude) keep working while you are away.
+// Package power keeps the computer from sleeping so Ducorin (and Claude) keep working while you are away.
 package power
 
 import (
@@ -16,7 +16,7 @@ var (
 func Supported() bool { return true }
 
 // KeepAwake runs macOS's own caffeinate: -i stops idle sleep, -s stops system sleep while on power,
-// and -w ties it to Tether's process so it ends when Tether quits, even after a crash.
+// and -w ties it to Ducorin's process so it ends when Ducorin quits, even after a crash.
 func KeepAwake(on bool) error {
 	mutex.Lock()
 	defer mutex.Unlock()

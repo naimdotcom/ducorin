@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"tether/internal/schedule"
-	"tether/internal/store"
+	"ducorin/internal/schedule"
+	"ducorin/internal/store"
 )
 
 const maxScheduleBodyBytes = 64 << 10

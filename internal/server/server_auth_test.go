@@ -8,19 +8,19 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"tether/internal/auth"
-	"tether/internal/hooks"
-	"tether/internal/network"
-	"tether/internal/notify"
-	"tether/internal/secrets"
-	"tether/internal/server"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/auth"
+	"ducorin/internal/hooks"
+	"ducorin/internal/network"
+	"ducorin/internal/notify"
+	"ducorin/internal/secrets"
+	"ducorin/internal/server"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func TestNormalModeRequiresLoginAfterSetup(t *testing.T) {
 	dir := t.TempDir()
-	database, err := store.Open(filepath.Join(dir, "tether.db"))
+	database, err := store.Open(filepath.Join(dir, "ducorin.db"))
 	if err != nil {
 		t.Fatalf("store.Open: %v", err)
 	}

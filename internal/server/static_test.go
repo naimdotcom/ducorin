@@ -12,7 +12,7 @@ import (
 )
 
 func testUI() fstest.MapFS {
-	script := strings.Repeat("console.log('tether');\n", 200)
+	script := strings.Repeat("console.log('ducorin');\n", 200)
 	return fstest.MapFS{
 		"index.html":           {Data: []byte("<html>" + strings.Repeat("<p>x</p>", 200) + "</html>")},
 		"assets/index-abc.js":  {Data: []byte(script)},

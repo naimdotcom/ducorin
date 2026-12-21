@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"ducorin/internal/agent"
 	"errors"
 	"fmt"
 	"io"
@@ -11,16 +12,15 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
-	"tether/internal/agent"
 	"time"
 
-	"tether/internal/auth"
-	"tether/internal/hooks"
-	"tether/internal/network"
-	"tether/internal/notify"
+	"ducorin/internal/auth"
+	"ducorin/internal/hooks"
+	"ducorin/internal/network"
+	"ducorin/internal/notify"
 )
 
-// Version is Tether's reported version; release builds may override it via -ldflags.
+// Version is Ducorin's reported version; release builds may override it via -ldflags.
 var Version = "0.1.0"
 
 const (
@@ -70,7 +70,7 @@ func (api *diagnosticsAPI) register(mux *http.ServeMux) {
 
 func (api *diagnosticsAPI) handleDiagnostics(writer http.ResponseWriter, request *http.Request) {
 	checks := []DiagnosticCheck{
-		api.checkTetherVersion(),
+		api.checkDucorinVersion(),
 	}
 	checks = append(checks, api.checkAgents(request.Context())...)
 
@@ -131,16 +131,16 @@ func (api *diagnosticsAPI) checkAgents(ctx context.Context) []DiagnosticCheck {
 	return checks
 }
 
-func (api *diagnosticsAPI) checkTetherVersion() DiagnosticCheck {
+func (api *diagnosticsAPI) checkDucorinVersion() DiagnosticCheck {
 	return DiagnosticCheck{
-		ID:     "tether",
-		Label:  "Tether & OS",
+		ID:     "ducorin",
+		Label:  "Ducorin & OS",
 		Status: DiagnosticOK,
-		Detail: fmt.Sprintf("v%s · %s/%s", tetherVersion(), runtime.GOOS, runtime.GOARCH),
+		Detail: fmt.Sprintf("v%s · %s/%s", ducorinVersion(), runtime.GOOS, runtime.GOARCH),
 	}
 }
 
-func tetherVersion() string {
+func ducorinVersion() string {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return Version
@@ -160,7 +160,7 @@ func (api *diagnosticsAPI) checkClaude(ctx context.Context) DiagnosticCheck {
 			Label:   "Claude Code CLI",
 			Status:  DiagnosticWarning,
 			Detail:  "Runner not configured",
-			FixHint: "Restart Tether to initialize the Claude Code runner.",
+			FixHint: "Restart Ducorin to initialize the Claude Code runner.",
 		}
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, claudeVersionTimeout)
@@ -172,7 +172,7 @@ func (api *diagnosticsAPI) checkClaude(ctx context.Context) DiagnosticCheck {
 			Label:   "Claude Code CLI",
 			Status:  DiagnosticProblem,
 			Detail:  err.Error(),
-			FixHint: "Install Claude Code (the claude command) and ensure it is in your shell PATH, then restart Tether.",
+			FixHint: "Install Claude Code (the claude command) and ensure it is in your shell PATH, then restart Ducorin.",
 		}
 	}
 	detail := path
@@ -213,7 +213,7 @@ func (api *diagnosticsAPI) checkHooks() DiagnosticCheck {
 			Label:   "Claude Code hooks",
 			Status:  DiagnosticWarning,
 			Detail:  fmt.Sprintf("Not connected in %s", api.claudeSettingsPath),
-			FixHint: "Open Settings → Claude Code and click Connect so Tether receives permission requests and status updates.",
+			FixHint: "Open Settings → Claude Code and click Connect so Ducorin receives permission requests and status updates.",
 		}
 	}
 	return DiagnosticCheck{
@@ -231,7 +231,7 @@ func (api *diagnosticsAPI) checkTailscale() (DiagnosticCheck, string) {
 	}
 	ip := ipFn()
 	if ip == "" {
-		fixHint := "Start Tailscale on this computer to reach Tether from your phone."
+		fixHint := "Start Tailscale on this computer to reach Ducorin from your phone."
 		if api.server != nil {
 			if problem := api.server.PhoneProblem(); problem != "" {
 				fixHint = problem
@@ -266,7 +266,7 @@ func (api *diagnosticsAPI) checkCertificate(tailscaleIP string) DiagnosticCheck 
 			Label:   "HTTPS certificate",
 			Status:  DiagnosticWarning,
 			Detail:  "Certificate manager unavailable",
-			FixHint: "Restart Tether to initialize HTTPS certificate checks.",
+			FixHint: "Restart Ducorin to initialize HTTPS certificate checks.",
 		}
 	}
 	if domain := api.certificates.Domain(); domain != "" {
@@ -283,7 +283,7 @@ func (api *diagnosticsAPI) checkCertificate(tailscaleIP string) DiagnosticCheck 
 			Label:   "HTTPS certificate",
 			Status:  DiagnosticWarning,
 			Detail:  "Waiting for Tailscale",
-			FixHint: "Connect Tailscale first so Tether can request an HTTPS certificate.",
+			FixHint: "Connect Tailscale first so Ducorin can request an HTTPS certificate.",
 		}
 	}
 	detail := api.certificates.Problem()
@@ -296,7 +296,7 @@ func (api *diagnosticsAPI) checkCertificate(tailscaleIP string) DiagnosticCheck 
 		Label:   "HTTPS certificate",
 		Status:  DiagnosticProblem,
 		Detail:  detail,
-		FixHint: "Turn on HTTPS Certificates in the Tailscale admin console (DNS page). Tether checks again every minute.",
+		FixHint: "Turn on HTTPS Certificates in the Tailscale admin console (DNS page). Ducorin checks again every minute.",
 	}
 }
 
@@ -307,7 +307,7 @@ func (api *diagnosticsAPI) checkPushSubscriptions() DiagnosticCheck {
 			Label:   "Push subscriptions",
 			Status:  DiagnosticWarning,
 			Detail:  "Notifications unavailable",
-			FixHint: "Restart Tether to initialize notifications.",
+			FixHint: "Restart Ducorin to initialize notifications.",
 		}
 	}
 	count, err := api.notifier.ActiveSubscriptionCount()
@@ -317,7 +317,7 @@ func (api *diagnosticsAPI) checkPushSubscriptions() DiagnosticCheck {
 			Label:   "Push subscriptions",
 			Status:  DiagnosticProblem,
 			Detail:  err.Error(),
-			FixHint: "Check Tether's database file and permissions.",
+			FixHint: "Check Ducorin's database file and permissions.",
 		}
 	}
 	if count == 0 {
@@ -326,7 +326,7 @@ func (api *diagnosticsAPI) checkPushSubscriptions() DiagnosticCheck {
 			Label:   "Push subscriptions",
 			Status:  DiagnosticWarning,
 			Detail:  "0 active devices",
-			FixHint: "Open Tether on your phone over HTTPS and turn on notifications in Settings.",
+			FixHint: "Open Ducorin on your phone over HTTPS and turn on notifications in Settings.",
 		}
 	}
 	unit := "devices"

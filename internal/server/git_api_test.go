@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"tether/internal/git"
-	"tether/internal/sessions"
+	"ducorin/internal/git"
+	"ducorin/internal/sessions"
 )
 
 type fakeGitMessageGenerator struct {

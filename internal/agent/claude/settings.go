@@ -3,8 +3,8 @@ package claude
 import (
 	"regexp"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
 )
 
 var claudeManifest = agent.Claude()
@@ -47,7 +47,7 @@ func startArguments(run hooks.Run) []string {
 	if run.Model != "" {
 		arguments = append(arguments, "--model="+run.Model)
 	}
-	// A mode Claude reported but Tether does not offer (bypassPermissions from the user's own settings)
+	// A mode Claude reported but Ducorin does not offer (bypassPermissions from the user's own settings)
 	// is not passed on: the process then starts in whatever mode those settings choose.
 	if allowedModes[run.Mode] {
 		arguments = append(arguments, "--permission-mode="+run.Mode)

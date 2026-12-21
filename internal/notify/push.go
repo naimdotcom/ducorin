@@ -14,14 +14,14 @@ import (
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 const (
 	settingVAPIDPublicKey  = "vapid_public_key"
 	settingVAPIDPrivateKey = "vapid_private_key"
 	// webpush-go v1.4.0 prepends "mailto:" to Subscriber itself; including it here doubles the scheme.
-	vapidSubscriber = "notifications@tether.invalid"
+	vapidSubscriber = "notifications@ducorin.invalid"
 	pushTimeout     = 15 * time.Second
 	// A notification that could not be delivered within an hour (phone off) is out of date; drop it.
 	pushTimeToLive = 3600

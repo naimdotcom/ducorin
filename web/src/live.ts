@@ -15,7 +15,7 @@ const listeners = new Set<Listener>()
 let source: EventSource | null = null
 let lastActivityAt = 0
 let livenessTimer: number | null = null
-// The build this page runs, named by the first hello; a different one later means Tether was updated.
+// The build this page runs, named by the first hello; a different one later means Ducorin was updated.
 let loadedBuild: string | null = null
 let reloadWaiting = false
 

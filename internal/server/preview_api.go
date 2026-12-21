@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"tether/internal/preview"
+	"ducorin/internal/preview"
 )
 
 type previewAPI struct {

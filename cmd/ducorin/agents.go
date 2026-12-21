@@ -5,12 +5,12 @@ import (
 	"log"
 	"sync"
 
-	"tether/internal/agent"
-	"tether/internal/agent/acp"
-	"tether/internal/agent/claude"
-	"tether/internal/agent/command"
-	"tether/internal/agent/shared"
-	"tether/internal/git"
+	"ducorin/internal/agent"
+	"ducorin/internal/agent/acp"
+	"ducorin/internal/agent/claude"
+	"ducorin/internal/agent/command"
+	"ducorin/internal/agent/shared"
+	"ducorin/internal/git"
 )
 
 // agentSet keeps the router in step with the add-ons that are turned on.

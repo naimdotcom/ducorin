@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"tether/internal/agent"
+	"ducorin/internal/agent"
 )
 
 var ErrClaudeNotFound = agent.NotInstalled("Claude Code (the claude command) was not found on this computer")

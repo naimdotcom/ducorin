@@ -1,4 +1,4 @@
-Write a Tether agent add-on manifest (JSON) for the coding CLI I want to use.
+Write a Ducorin agent add-on manifest (JSON) for the coding CLI I want to use.
 
 ## Rules
 
@@ -7,7 +7,7 @@ Write a Tether agent add-on manifest (JSON) for the coding CLI I want to use.
 3. **Check the ACP registry.** Look the CLI up at https://agentclientprotocol.com/get-started/registry — many CLIs speak ACP through a separate adapter binary (for example, `opencode acp`, `gemini --acp`, or an `*-acp` npm package) rather than directly.
 4. **Never guess.** If a detail cannot be verified from `--help`, `--version`, or the registry, ask me instead of guessing.
 5. **Keep approvals and sandboxing intact.** Never put a flag or option in `command.args` that disables tool approvals or sandboxing (such as `--yolo`, `--dangerously-skip-permissions`, or `--full-access`).
-6. **No extra fields.** Only use fields defined in the manifest format below; unknown fields are rejected by Tether.
+6. **No extra fields.** Only use fields defined in the manifest format below; unknown fields are rejected by Ducorin.
 
 ## Questions to ask me (skip any you already answered from read-only checks)
 
@@ -52,15 +52,15 @@ Write a Tether agent add-on manifest (JSON) for the coding CLI I want to use.
 
 ## Protocol `"command"`
 
-Tether runs `command` once for each message, in the project folder, and shows what it prints on standard output as plain text.
+Ducorin runs `command` once for each message, in the project folder, and shows what it prints on standard output as plain text.
 
-- Placeholders in `args`, each filled by Tether: `{prompt}`, `{session}`, `{model}`, `{mode}`, `{effort}`, `{folder}`. They work only with this protocol.
+- Placeholders in `args`, each filled by Ducorin: `{prompt}`, `{session}`, `{model}`, `{mode}`, `{effort}`, `{folder}`. They work only with this protocol.
 - Without `{prompt}`, the message is sent on standard input. Prefer that when the CLI reads it.
-- `{session}` is a UUID that Tether makes for the chat and passes on every run. Set `"resume": true` only if the same arguments both start a chat with that ID and continue it. A flag that only continues "the last chat" does not count. Without `resume`, each chat takes one message.
+- `{session}` is a UUID that Ducorin makes for the chat and passes on every run. Set `"resume": true` only if the same arguments both start a chat with that ID and continue it. A flag that only continues "the last chat" does not count. Without `resume`, each chat takes one message.
 - `{model}`, `{mode}` and `{effort}` need `models`, `modes` or `effort` with `"from": "file"` and `choices`. The first choice is the default. Choice ids are passed to the CLI as they are (letters, digits and `. _ - : @ / [ ]`). `from: "agent"` is refused.
 - A mode that skips approvals or the sandbox must not be a choice.
 - Fill `choices` with the real ids: run the CLI's list command (such as `mytool models`) or ask me. Never leave `choices` empty; leave the whole feature and its placeholder out instead.
-- Set `"stop": true`: Tether stops a reply by ending the process, so every command agent can be stopped.
+- Set `"stop": true`: Ducorin stops a reply by ending the process, so every command agent can be stopped.
 - `images`, `permissions`, `questions` and `plans` are not possible. `stop`, `chat` and slash `commands` (from file) are.
 
 ```json
@@ -140,7 +140,7 @@ Tether runs `command` once for each message, in the project folder, and shows wh
 Save the manifest to a `.json` file and tell me to verify it with:
 
 ```sh
-tether addon check <file>
+ducorin addon check <file>
 ```
 
 and then upload it in **Settings > Add-ons** on the computer.

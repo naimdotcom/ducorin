@@ -12,7 +12,7 @@ type StepDef = {
 }
 
 // Remembered in this browser only: hiding the guide is a choice about this screen, not the computer.
-const hiddenKey = 'tether.phoneSetupHidden'
+const hiddenKey = 'ducorin.phoneSetupHidden'
 
 export default function PhoneSetupGuide({ setup }: { setup: PhoneSetup }) {
   const { state, phoneSignedIn, phoneUrl } = setup
@@ -37,7 +37,7 @@ export default function PhoneSetupGuide({ setup }: { setup: PhoneSetup }) {
       content: (
         <>
           <p className="phone-setup-step-text">
-            Tailscale is a free, private network between your devices. Tether uses it so your phone can reach this computer.
+            Tailscale is a free, private network between your devices. Ducorin uses it so your phone can reach this computer.
           </p>
           <div className="phone-setup-actions">
             <a className="btn btn-primary btn-sm" href="https://tailscale.com/download" target="_blank" rel="noreferrer">
@@ -45,7 +45,7 @@ export default function PhoneSetupGuide({ setup }: { setup: PhoneSetup }) {
             </a>
           </div>
           <p className="hint phone-setup-note">
-            Your computer will ask you to approve it. Tether never installs anything itself.
+            Your computer will ask you to approve it. Ducorin never installs anything itself.
           </p>
         </>
       ),
@@ -110,19 +110,19 @@ export default function PhoneSetupGuide({ setup }: { setup: PhoneSetup }) {
     },
     {
       number: 5,
-      title: 'Open Tether on your phone',
+      title: 'Open Ducorin on your phone',
       done: step5Done,
       current: state === 'ready' && !phoneSignedIn,
       content: (
         <>
           <p className="phone-setup-step-text">
-            With Tailscale on, scan this to open Tether, then sign in with your password and code.
+            With Tailscale on, scan this to open Ducorin, then sign in with your password and code.
           </p>
           <div className="phone-setup-qr-wrap">
             <img
               className="phone-setup-qr"
               src="/api/connect/qr.png"
-              alt="QR code to open Tether on your phone"
+              alt="QR code to open Ducorin on your phone"
               width={160}
               height={160}
             />
@@ -137,7 +137,7 @@ export default function PhoneSetupGuide({ setup }: { setup: PhoneSetup }) {
     <section className="ui-group phone-setup-card" aria-label="Connect your phone">
       <div className="phone-setup-header">
         <h2 className="phone-setup-title">Connect your phone</h2>
-        <p className="hint phone-setup-subtitle">Use Tether from your phone, anywhere. About 5 minutes.</p>
+        <p className="hint phone-setup-subtitle">Use Ducorin from your phone, anywhere. About 5 minutes.</p>
         <button
           type="button"
           className="section-label-action phone-setup-hide"

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const pathMarker = "__TETHER_PATH__"
+const pathMarker = "__DUCORIN_PATH__"
 
 // HideConsoleWindow stops a child process from opening a console window on Windows.
 func HideConsoleWindow(*exec.Cmd) {}
@@ -30,7 +30,7 @@ func LoginShellPath() string {
 	// The marker skips anything a profile script prints before it.
 	// Interactive too, since installers such as npm's add to PATH in .zshrc or .bashrc.
 	command := exec.CommandContext(ctx, shell, "-i", "-l", "-c", `printf '`+pathMarker+`%s' "$PATH"`)
-	// Without its own session an interactive shell takes over the terminal Tether was started from.
+	// Without its own session an interactive shell takes over the terminal Ducorin was started from.
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	// A background job started by a profile script must not keep the answer waiting.
 	command.WaitDelay = time.Second

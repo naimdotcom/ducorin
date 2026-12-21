@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 type cachedUsageFile struct {
@@ -223,7 +223,7 @@ func (library *Library) UsageAnalytics(now time.Time) (UsageAnalytics, error) {
 	return library.UsageAnalyticsFor(now, "", UsageAllTime)
 }
 
-// UsageAnalyticsFor scans transcripts for Claude, Codex, and Tether extraRoots, persists changed files
+// UsageAnalyticsFor scans transcripts for Claude, Codex, and Ducorin extraRoots, persists changed files
 // to the store, and aggregates analytics optionally filtered to a single agent ID ("" or "all" means all).
 // The Agents, Models and Projects lists count only period, so they add up to that period's total.
 func (library *Library) UsageAnalyticsFor(now time.Time, agentFilter string, period UsagePeriod) (UsageAnalytics, error) {

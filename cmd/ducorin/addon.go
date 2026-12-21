@@ -5,12 +5,12 @@ import (
 	"os"
 	"strings"
 
-	"tether/internal/agent"
+	"ducorin/internal/agent"
 )
 
 func runAddonCommand(args []string) int {
 	if len(args) != 2 || args[0] != "check" || args[1] == "" {
-		fmt.Fprintln(os.Stderr, "usage: tether addon check <file>")
+		fmt.Fprintln(os.Stderr, "usage: ducorin addon check <file>")
 		return 2
 	}
 	data, err := os.ReadFile(args[1])
@@ -25,7 +25,7 @@ func runAddonCommand(args []string) int {
 	}
 	fmt.Printf("OK: %s (%s), protocol %s\n", manifest.Name, manifest.ID, manifest.Protocol)
 	if unavailable := manifest.UnavailableFeatures(); len(unavailable) > 0 {
-		fmt.Printf("Not available in Tether yet: %s\n", strings.Join(unavailable, ", "))
+		fmt.Printf("Not available in Ducorin yet: %s\n", strings.Join(unavailable, ", "))
 	}
 	return 0
 }

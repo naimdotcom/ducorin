@@ -1,4 +1,4 @@
-const CACHE_PREFIX = 'tether-speech-'
+const CACHE_PREFIX = 'ducorin-speech-'
 
 let loadedEngine = null
 let loadedVersion = null

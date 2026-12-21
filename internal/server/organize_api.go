@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 type organizeAPI struct {

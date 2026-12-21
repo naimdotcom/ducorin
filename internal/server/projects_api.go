@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"tether/internal/agent"
-	"tether/internal/sessions"
+	"ducorin/internal/agent"
+	"ducorin/internal/sessions"
 )
 
 const maxProjectBodyBytes = 8 << 10
@@ -97,7 +97,7 @@ func (api *projectsAPI) handleAdd(writer http.ResponseWriter, request *http.Requ
 func replyFolderError(writer http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, agent.ErrOutsideRoots):
-		writeMessage(writer, http.StatusForbidden, "this folder is outside the folders Tether may use (allowedRoots in Tether's config.json)")
+		writeMessage(writer, http.StatusForbidden, "this folder is outside the folders Ducorin may use (allowedRoots in Ducorin's config.json)")
 	case errors.Is(err, agent.ErrFolderMissing):
 		writeMessage(writer, http.StatusNotFound, "this folder does not exist")
 	default:

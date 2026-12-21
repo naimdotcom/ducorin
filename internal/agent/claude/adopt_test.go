@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
+	"ducorin/internal/store"
 )
 
 func writeTranscript(t *testing.T, fixture fixture, lines ...string) {
@@ -49,7 +49,7 @@ func TestAdoptNothingSavedAdoptsTranscript(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the turn to end", func() bool {
-		return f.attention.read(func(a *fakeAttention) bool { return a.tether && lastActivity(a) == hooks.StatusIdle })
+		return f.attention.read(func(a *fakeAttention) bool { return a.ducorin && lastActivity(a) == hooks.StatusIdle })
 	})
 	logged, _ := os.ReadFile(f.logPath)
 	for _, want := range []string{"--model=claude-sonnet-5-5", "--permission-mode=plan", "--effort=medium"} {
@@ -59,7 +59,7 @@ func TestAdoptNothingSavedAdoptsTranscript(t *testing.T) {
 	}
 }
 
-func TestAdoptSavedPlusNewerTetherTurnSavedWins(t *testing.T) {
+func TestAdoptSavedPlusNewerDucorinTurnSavedWins(t *testing.T) {
 	f := newFixture(t, insideRoot)
 	f.runner.SetStore(openTestDB(t))
 	if err := f.runner.Configure(testProject, testSession, agent.Settings{Model: "opus", Mode: "acceptEdits", Effort: "high"}); err != nil {
@@ -69,7 +69,7 @@ func TestAdoptSavedPlusNewerTetherTurnSavedWins(t *testing.T) {
 	newer := time.Now().Add(time.Minute).UTC().Format(time.RFC3339Nano)
 	writeTranscript(t, f,
 		`{"type":"user","cwd":"`+f.folder+`","permissionMode":"plan","message":{"role":"user","content":"hi"}}`,
-		`{"type":"assistant","timestamp":"`+newer+`","entrypoint":"tether","effort":"low","requestedModel":"claude-sonnet-5-5","message":{"model":"claude-sonnet-5-5"}}`,
+		`{"type":"assistant","timestamp":"`+newer+`","entrypoint":"ducorin","effort":"low","requestedModel":"claude-sonnet-5-5","message":{"model":"claude-sonnet-5-5"}}`,
 	)
 
 	f.runner.Adopt(testProject, testSession)
@@ -77,7 +77,7 @@ func TestAdoptSavedPlusNewerTetherTurnSavedWins(t *testing.T) {
 		return a.run.Model == "opus" && a.run.Mode == "acceptEdits" && a.run.Effort == "high"
 	})
 	if !ok {
-		t.Fatalf("saved settings should win over newer tether turn, got %+v", f.attention.run)
+		t.Fatalf("saved settings should win over newer ducorin turn, got %+v", f.attention.run)
 	}
 }
 

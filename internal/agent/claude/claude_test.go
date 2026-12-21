@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
-	"tether/internal/sessions"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
 )
 
 // The test binary doubles as a fake claude: run with this variable set, it speaks stream-json instead of testing.
-const fakeVariable = "TETHER_FAKE_CLAUDE_LOG"
+const fakeVariable = "DUCORIN_FAKE_CLAUDE_LOG"
 
 func TestMain(m *testing.M) {
 	if logPath := os.Getenv(fakeVariable); logPath != "" {
@@ -108,7 +108,7 @@ func fakeClaude(logPath string) {
 type fakeAttention struct {
 	mutex    sync.Mutex
 	activity []hooks.Status
-	tether   bool
+	ducorin  bool
 	problem  string
 	asked    []hooks.Input
 	decision hooks.Decision
@@ -152,9 +152,9 @@ func (attention *fakeAttention) SetActivity(project, session string, status hook
 	attention.mutex.Unlock()
 }
 
-func (attention *fakeAttention) SetTetherProcess(project, session string, running bool) {
+func (attention *fakeAttention) SetDucorinProcess(project, session string, running bool) {
 	attention.mutex.Lock()
-	attention.tether = running
+	attention.ducorin = running
 	attention.mutex.Unlock()
 }
 
@@ -228,7 +228,7 @@ func TestSendResumesInTheProjectFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the turn to end", func() bool {
-		return fixture.attention.read(func(a *fakeAttention) bool { return a.tether && lastActivity(a) == hooks.StatusIdle })
+		return fixture.attention.read(func(a *fakeAttention) bool { return a.ducorin && lastActivity(a) == hooks.StatusIdle })
 	})
 	logged, _ := os.ReadFile(fixture.logPath)
 	folder, arguments, _ := strings.Cut(string(logged), "\n")
@@ -284,7 +284,7 @@ func TestCrashIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the problem", func() bool {
-		return fixture.attention.read(func(a *fakeAttention) bool { return !a.tether && strings.Contains(a.problem, "boom") })
+		return fixture.attention.read(func(a *fakeAttention) bool { return !a.ducorin && strings.Contains(a.problem, "boom") })
 	})
 	// The next message starts a new process and clears the problem.
 	if err := fixture.runner.Send(testProject, testSession, text("hello")); err != nil {
@@ -336,8 +336,8 @@ func TestNextState(t *testing.T) {
 func TestChildEnvironmentEntrypoint(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")
 	env := childEnvironment("/usr/bin")
-	if len(env) == 0 || env[len(env)-1] != "CLAUDE_CODE_ENTRYPOINT=tether" {
-		t.Fatalf("env = %v, want last entry CLAUDE_CODE_ENTRYPOINT=tether", env)
+	if len(env) == 0 || env[len(env)-1] != "CLAUDE_CODE_ENTRYPOINT=ducorin" {
+		t.Fatalf("env = %v, want last entry CLAUDE_CODE_ENTRYPOINT=ducorin", env)
 	}
 	count := 0
 	for _, entry := range env {

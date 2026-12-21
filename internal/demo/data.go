@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"tether/internal/hooks"
-	"tether/internal/store"
+	"ducorin/internal/hooks"
+	"ducorin/internal/store"
 )
 
 const (

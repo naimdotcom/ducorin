@@ -12,7 +12,7 @@ import (
 )
 
 func TestParseListeningSkipsSystemHiddenAndRepeatedPorts(t *testing.T) {
-	output := "p100\ncnode\nf20\nn127.0.0.1:5173\nf21\nn[::1]:5173\np200\ncsystemd\nn*:80\np300\ntether\nn127.0.0.1:7878\np400\ncpython3\nn*:8000\n"
+	output := "p100\ncnode\nf20\nn127.0.0.1:5173\nf21\nn[::1]:5173\np200\ncsystemd\nn*:80\np300\nducorin\nn127.0.0.1:7878\np400\ncpython3\nn*:8000\n"
 	ports := parseListening([]byte(output), []int{7878})
 	if len(ports) != 2 || ports[0].Port != 5173 || ports[0].Process != "node" || ports[0].PID != 100 || ports[1].Port != 8000 {
 		t.Fatalf("ports = %+v", ports)
@@ -23,7 +23,7 @@ func newTestProxy(loggedIn bool, refused ...int) *Proxy {
 	return &Proxy{
 		LoggedIn:       func(*http.Request) bool { return loggedIn },
 		Refused:        refused,
-		PrivateCookies: []string{"tether_session"},
+		PrivateCookies: []string{"ducorin_session"},
 	}
 }
 
@@ -44,7 +44,7 @@ func TestProxyNeedsLogin(t *testing.T) {
 	}
 }
 
-func TestProxyRefusesTethersOwnPorts(t *testing.T) {
+func TestProxyRefusesDucorinsOwnPorts(t *testing.T) {
 	proxy := newTestProxy(true, 7878, 7879)
 	recorder := httptest.NewRecorder()
 	proxy.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, OpenPath+"?port=7878", nil))
@@ -60,7 +60,7 @@ func TestProxyRefusesTethersOwnPorts(t *testing.T) {
 	}
 }
 
-func TestProxyForwardsWithoutTethersCookies(t *testing.T) {
+func TestProxyForwardsWithoutDucorinsCookies(t *testing.T) {
 	var gotCookie, gotHost, gotPath string
 	devServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		gotCookie, gotHost, gotPath = request.Header.Get("Cookie"), request.Host, request.URL.Path
@@ -82,7 +82,7 @@ func TestProxyForwardsWithoutTethersCookies(t *testing.T) {
 
 	request := httptest.NewRequest(http.MethodGet, "/assets/app.js", nil)
 	request.AddCookie(picked[0])
-	request.AddCookie(&http.Cookie{Name: "tether_session", Value: "secret-token"})
+	request.AddCookie(&http.Cookie{Name: "ducorin_session", Value: "secret-token"})
 	request.AddCookie(&http.Cookie{Name: "app", Value: "kept"})
 	recorder := httptest.NewRecorder()
 	proxy.ServeHTTP(recorder, request)

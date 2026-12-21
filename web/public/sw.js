@@ -1,16 +1,52 @@
-// Tether service worker: shows push notifications and opens the page they point to. It has no fetch
-// handler on purpose, so every page load comes from the Mac and is never an outdated cached copy.
+// Ducorin service worker: shows push notifications, opens the page they point to, and shows a static
+// "can't reach your computer" page when a page load fails. It caches only that page and its icon, never the
+// app or any data, so every page load that does connect comes from the Mac and is never an outdated copy.
+// Change OFFLINE_CACHE's name whenever offline.html changes, so phones fetch the new page.
 
-self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+const OFFLINE_CACHE = 'ducorin-offline-v1'
+const OFFLINE_URL = '/offline.html'
+const OFFLINE_FILES = [OFFLINE_URL, '/icon-192.png']
+// What a proxy in front of a switched-off or sleeping Mac answers with, instead of a network error.
+const UNREACHABLE_STATUSES = [502, 503, 504]
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(OFFLINE_CACHE)
+      .then((cache) => cache.addAll(OFFLINE_FILES.map((file) => new Request(file, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  )
+})
+
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.filter((name) => name !== OFFLINE_CACHE).map((name) => caches.delete(name))))
+      .then(() => self.clients.claim()),
+  ),
+)
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode !== 'navigate') return
+  event.respondWith(
+    (async () => {
+      try {
+        const response = await fetch(event.request)
+        if (!UNREACHABLE_STATUSES.includes(response.status)) return response
+      } catch {}
+      return (await caches.match(OFFLINE_URL)) ?? Response.error()
+    })(),
+  )
+})
 
 self.addEventListener('push', (event) => {
-  const message = event.data ? event.data.json() : { title: 'Tether', body: '', kind: 'test' }
+  const message = event.data ? event.data.json() : { title: 'Ducorin', body: '', kind: 'test' }
   const needsYou = message.kind === 'attention'
   // Only a plain yes/no request gets buttons; questions and plans open the chat. iPhone shows no buttons.
   const answerable = needsYou && message.answerable === true && typeof message.permissionId === 'string'
   event.waitUntil(
-    self.registration.showNotification(message.title || 'Tether', {
+    self.registration.showNotification(message.title || 'Ducorin', {
       body: message.body,
       tag: message.tag,
       // Replacing a notification with the same tag still rings and vibrates again.

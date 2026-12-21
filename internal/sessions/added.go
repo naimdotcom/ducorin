@@ -15,7 +15,7 @@ func folderID(path string) string {
 	return notInFolderID.ReplaceAllString(path, "-")
 }
 
-// added are the folders added in Tether, keyed by project ID.
+// added are the folders added in Ducorin, keyed by project ID.
 func (library *Library) added() map[string]Project {
 	projects := map[string]Project{}
 	if library.store == nil {

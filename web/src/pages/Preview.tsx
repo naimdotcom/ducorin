@@ -63,7 +63,7 @@ export default function Preview({ projectId }: { projectId?: string }) {
 
   const openPort = (port: number) => {
     if (!origin) return
-    const url = `${origin}/.tether-preview/open?port=${port}`
+    const url = `${origin}/.ducorin-preview/open?port=${port}`
     window.open(url, '_blank', 'noopener')
   }
 
@@ -219,7 +219,7 @@ export default function Preview({ projectId }: { projectId?: string }) {
       </section>
 
       <p className="hint preview-hint">
-        Opens in a new tab. Your Tether login is used; the dev server never sees it.
+        Opens in a new tab. Your Ducorin login is used; the dev server never sees it.
       </p>
     </main>
   )

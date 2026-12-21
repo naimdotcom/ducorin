@@ -1,20 +1,22 @@
-# Tether
+<p align="center"><img src="packaging/icons/ducorin.svg" width="96" alt="Ducorin logo"></p>
 
-> **Note:** Tether is a working name and will change before the final release.
+<h1 align="center">Ducorin</h1>
+
+<p align="center">Made by <a href="https://github.com/naimdotcom">Naim AK (@naimdotcom)</a></p>
 
 See and control your Claude Code sessions from your phone, and get notified when Claude finishes or needs permission.
 
-![Tether demo showing a permission request on the phone, tapping Yes, and Claude continuing](docs/images/demo.gif)
+![Ducorin demo showing a permission request on the phone, tapping Yes, and Claude continuing](docs/images/demo.gif)
 
-Tether is a small menu bar / system tray app that runs on your computer and serves a mobile web app (PWA) over your own Tailscale network.
+Ducorin is a small menu bar / system tray app that runs on your computer and serves a mobile web app (PWA) over your own Tailscale network.
 
 ## Try it in one minute
 
-You can try Tether with sample data without Claude Code or Tailscale:
+You can try Ducorin with sample data without Claude Code or Tailscale:
 
 ```sh
 make build
-./bin/tether --demo
+./bin/ducorin --demo
 ```
 
 Then open [http://127.0.0.1:7879](http://127.0.0.1:7879) in your browser. Use `--port` if you want a different port.
@@ -43,7 +45,7 @@ On a wide screen:
 - **Menu bar / tray app:** Start or stop the server, open the local or phone URL, toggle Keep Awake (macOS), and toggle Launch at Login (macOS `.app`).
 - **Themes:** Light, dark, and system themes.
 
-## Why choose Tether
+## Why choose Ducorin
 
 - **Self-hosted:** Runs as a single binary on your own computer.
 - **Private:** Traffic stays inside your own Tailscale network (tailnet).
@@ -63,41 +65,41 @@ Clone the repository and build the binary:
 
 ```sh
 make build
-./bin/tether
+./bin/ducorin
 ```
 
-`make build` builds the React UI into `web/dist` and embeds it into `bin/tether`. On first run, Tether opens `http://127.0.0.1:7878/setup` in your browser so you can set a password and pair an authenticator app.
+`make build` builds the React UI into `web/dist` and embeds it into `bin/ducorin`. On first run, Ducorin opens `http://127.0.0.1:7878/setup` in your browser so you can set a password and pair an authenticator app.
 
 On macOS, you can also build a menu bar `.app` bundle (signed ad-hoc so macOS allows notifications):
 
 ```sh
 make app
-open bin/Tether.app
+open bin/Ducorin.app
 ```
 
 ## Phone setup with Tailscale and HTTPS
 
 1. Install [Tailscale](https://tailscale.com/) on both your computer and your phone, and sign in to the same Tailscale account.
-2. In your Tailscale admin console, enable **MagicDNS** and **HTTPS Certificates**. This lets Tether serve `https://<machine>.<tailnet>.ts.net:7878`, which is required for Web Push notifications and secure cookies.
-3. Click the Tether tray icon on your computer and choose **Open on phone…** (or open `/connect` locally) to view the QR code.
+2. In your Tailscale admin console, enable **MagicDNS** and **HTTPS Certificates**. This lets Ducorin serve `https://<machine>.<tailnet>.ts.net:7878`, which is required for Web Push notifications and secure cookies.
+3. Click the Ducorin tray icon on your computer and choose **Open on phone…** (or open `/connect` locally) to view the QR code.
 4. Scan the QR code with your phone and sign in with your password or an authenticator code.
-5. On iOS, use Safari's **Share → Add to Home Screen** so Tether can send Web Push notifications as an installed PWA.
-6. In **Settings → Claude Code**, connect Tether's hooks to `~/.claude/settings.json` (a backup is saved first).
+5. On iOS, use Safari's **Share → Add to Home Screen** so Ducorin can send Web Push notifications as an installed PWA.
+6. In **Settings → Claude Code**, connect Ducorin's hooks to `~/.claude/settings.json` (a backup is saved first).
 
 ## Configuration (`config.json`)
 
-Tether stores its configuration and database outside the repository so secrets are never committed:
+Ducorin stores its configuration and database outside the repository so secrets are never committed:
 
-- **macOS:** `~/Library/Application Support/Tether/config.json`
-- **Windows:** `%APPDATA%\Tether\config.json`
-- **Linux:** `$XDG_CONFIG_HOME/Tether/config.json` (or `~/.config/Tether/config.json`)
+- **macOS:** `~/Library/Application Support/Ducorin/config.json`
+- **Windows:** `%APPDATA%\Ducorin\config.json`
+- **Linux:** `$XDG_CONFIG_HOME/Ducorin/config.json` (or `~/.config/Ducorin/config.json`)
 
 See [config.example.json](config.example.json) for an example. All fields are optional:
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `port` | integer | `7878` | TCP port for both `127.0.0.1` and Tailscale (`1`–`65535`). Can also be set with `--port`. |
-| `allowedRoots` | string[] | `["~/Developer"]` | Folders (and subfolders) where Tether may run Claude Code or read/commit git repositories. Symlinks are resolved before checking. |
+| `allowedRoots` | string[] | `["~/Developer"]` | Folders (and subfolders) where Ducorin may run Claude Code or read/commit git repositories. Symlinks are resolved before checking. |
 | `hiddenFolders` | string[] | `[]` | Folder paths (`~/...` or absolute) or plain folder names to hide from the project list and usage analytics. |
 
 ## Platform support
@@ -122,7 +124,7 @@ See [SECURITY.md](SECURITY.md) for the full threat model and vulnerability repor
 Run the Go backend and the Vite dev server (with hot reload on `http://localhost:5173`) in two terminals:
 
 ```sh
-go run ./cmd/tether
+go run ./cmd/ducorin
 ```
 
 ```sh
@@ -140,15 +142,21 @@ npm --prefix web run build
 
 ## Repository layout
 
-- `cmd/tether/`: Application entry point
+- `cmd/ducorin/`: Application entry point
 - `internal/`: Go packages (`auth`, `autostart`, `browser`, `config`, `demo`, `git`, `hooks`, `network`, `notify`, `power`, `runner`, `secrets`, `server`, `sessions`, `store`, `tray`)
 - `web/`: React + TypeScript + Vite UI, embedded into the Go binary via `web/embed.go`
 - `packaging/macos/`: macOS `.app` bundle metadata
 - `docs/images/`: Screenshots and demo GIF
 - `config.example.json`: Example configuration file
 
+## Contributors
+
+Thanks to everyone who has helped build Ducorin. See [CONTRIBUTING.md](CONTRIBUTING.md) to join them.
+
+<a href="https://github.com/naimdotcom/ducorin/graphs/contributors"><img src="https://contrib.rocks/image?repo=naimdotcom/ducorin" alt="Contributors to Ducorin"></a>
+
 ## License
 
-Tether is open source under the [Apache License 2.0](LICENSE). You can use, modify and distribute it for any purpose, including commercial use.
+Ducorin is open source under the [Apache License 2.0](LICENSE). You can use, modify and distribute it for any purpose, including commercial use.
 
-Tether is not affiliated with or endorsed by Anthropic or any other AI provider. It never reads, stores or sends your provider credentials: you log in to your own agent CLI, and you are responsible for following that provider's terms.
+Ducorin is not affiliated with or endorsed by Anthropic or any other AI provider. It never reads, stores or sends your provider credentials: you log in to your own agent CLI, and you are responsible for following that provider's terms.

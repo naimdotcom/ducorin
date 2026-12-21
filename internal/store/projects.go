@@ -2,7 +2,7 @@ package store
 
 import "time"
 
-// AddedProject is a folder added in Tether, which need not have any chat yet.
+// AddedProject is a folder added in Ducorin, which need not have any chat yet.
 type AddedProject struct {
 	Path    string
 	AddedAt time.Time

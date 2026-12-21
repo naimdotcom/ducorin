@@ -48,8 +48,8 @@ export default function You() {
   )
   const runningAgents = new Set<string>()
   if (attention.data) {
-    for (const [key, isTether] of Object.entries(attention.data.tether)) {
-      if (!isTether) continue
+    for (const [key, isDucorin] of Object.entries(attention.data.ducorin)) {
+      if (!isDucorin) continue
       runningAgents.add(attention.data.runs[key]?.agent || 'claude')
     }
   }

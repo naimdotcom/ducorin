@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"tether/internal/sessions"
+	"ducorin/internal/sessions"
 )
 
 const testProject, testSession = "-work-app", "abc-123"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApi } from './api'
 
-// Tether's own Ember pair (the default), the same choices Claude Code offers in /theme, and following the
+// Ducorin's own Ember pair (the default), the same choices Claude Code offers in /theme, and following the
 // phone's own light/dark setting.
 export const themeChoices = [
   { id: 'auto', label: 'Auto (match device)' },
@@ -49,8 +49,8 @@ export function customChoice(theme: CustomTheme): ThemeChoice {
 }
 
 // index.html reads these keys before the page draws, so the first paint already has the right colors.
-const storageKey = 'tether.theme'
-const customStorageKey = 'tether.theme.custom'
+const storageKey = 'ducorin.theme'
+const customStorageKey = 'ducorin.theme.custom'
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
 export function resolveTheme(choice: BuiltinTheme): Exclude<BuiltinTheme, 'auto'> {

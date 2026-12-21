@@ -6,15 +6,15 @@ import (
 	"strings"
 	"testing"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func TestConfigurePersistsAcrossRunnerRestart(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	dbPath := filepath.Join(t.TempDir(), "tether.db")
+	dbPath := filepath.Join(t.TempDir(), "ducorin.db")
 	database, err := store.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +28,7 @@ func TestConfigurePersistsAcrossRunnerRestart(t *testing.T) {
 
 	// Setting a stopped session updates the UI immediately without starting a process.
 	got := fixture.attention.read(func(a *fakeAttention) bool {
-		return a.run.Model == "sonnet" && a.run.Mode == "acceptEdits" && a.run.Effort == "high" && !a.tether
+		return a.run.Model == "sonnet" && a.run.Mode == "acceptEdits" && a.run.Effort == "high" && !a.ducorin
 	})
 	if !got {
 		t.Fatalf("attention run = %+v, want sonnet/acceptEdits/high without running process", fixture.attention.run)
@@ -56,7 +56,7 @@ func TestConfigurePersistsAcrossRunnerRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the turn to end", func() bool {
-		return restartedAttention.read(func(a *fakeAttention) bool { return a.tether && lastActivity(a) == hooks.StatusIdle })
+		return restartedAttention.read(func(a *fakeAttention) bool { return a.ducorin && lastActivity(a) == hooks.StatusIdle })
 	})
 	logged, _ := os.ReadFile(fixture.logPath)
 	for _, want := range []string{"--model=sonnet", "--permission-mode=acceptEdits", "--effort=high"} {
@@ -68,7 +68,7 @@ func TestConfigurePersistsAcrossRunnerRestart(t *testing.T) {
 
 func TestNewSessionPersistsAcrossRunnerRestart(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	dbPath := filepath.Join(t.TempDir(), "tether.db")
+	dbPath := filepath.Join(t.TempDir(), "ducorin.db")
 	database, err := store.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestNewSessionPersistsAcrossRunnerRestart(t *testing.T) {
 
 func TestUnofferedReportedModeIsNotPersisted(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	dbPath := filepath.Join(t.TempDir(), "tether.db")
+	dbPath := filepath.Join(t.TempDir(), "ducorin.db")
 	database, err := store.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +117,7 @@ func TestUnofferedReportedModeIsNotPersisted(t *testing.T) {
 	}
 
 	proc := &process{project: testProject, session: testSession, state: stateIdle}
-	// bypassPermissions is not offered by Tether, so it must not overwrite the stored mode.
+	// bypassPermissions is not offered by Ducorin, so it must not overwrite the stored mode.
 	fixture.runner.handle(proc, []byte(`{"type":"system","subtype":"init","model":"claude-opus-4-8","permissionMode":"bypassPermissions"}`))
 
 	projectsDir := filepath.Join(filepath.Dir(fixture.logPath), "projects")
@@ -139,7 +139,7 @@ func TestUnofferedReportedModeIsNotPersisted(t *testing.T) {
 
 func TestChoosingDefaultsPersistsOverEarlierChoice(t *testing.T) {
 	fixture := newFixture(t, insideRoot)
-	dbPath := filepath.Join(t.TempDir(), "tether.db")
+	dbPath := filepath.Join(t.TempDir(), "ducorin.db")
 	database, err := store.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)

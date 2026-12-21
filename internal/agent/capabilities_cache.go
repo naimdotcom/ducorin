@@ -11,7 +11,7 @@ import (
 // After a failed refresh, wait this long before starting the agent again for the same folder.
 const capabilitiesRetryDelay = 5 * time.Minute
 
-// CapabilitiesStore keeps what agents offered on disk, so the list survives a restart of Tether.
+// CapabilitiesStore keeps what agents offered on disk, so the list survives a restart of Ducorin.
 type CapabilitiesStore interface {
 	AgentCapabilities(agentID, folder string) ([]byte, time.Time, bool, error)
 	SaveAgentCapabilities(agentID, folder string, encoded []byte, fetchedAt time.Time) error

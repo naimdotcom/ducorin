@@ -12,7 +12,7 @@ import ScheduleForm from './ScheduleForm'
 import './settings.css'
 import './schedules.css'
 
-const fileSourceLabel = 'from .tether/schedules.json'
+const fileSourceLabel = 'from .ducorin/schedules.json'
 
 type SchedulesResponse = {
   schedules: Schedule[]
@@ -266,7 +266,7 @@ export default function Schedules({ projectId }: { projectId: string }) {
       <div className="settings-section-label">Let your agent make schedules</div>
       <section className="ui-group schedules-skill-card" aria-label="Let your agent make schedules">
         <p className="hint schedules-skill-text">
-          Ask your coding agent, for example: &quot;Every morning at 8, give me the AI news.&quot; It writes the schedule into .tether/schedules.json, and it appears here for you to approve.
+          Ask your coding agent, for example: &quot;Every morning at 8, give me the AI news.&quot; It writes the schedule into .ducorin/schedules.json, and it appears here for you to approve.
         </p>
 
         {skillApi.data && !skillApi.data.installed && (

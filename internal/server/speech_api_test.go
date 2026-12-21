@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"tether/internal/speech"
+	"ducorin/internal/speech"
 )
 
 func TestSpeechEndpoints(t *testing.T) {

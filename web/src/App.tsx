@@ -83,7 +83,7 @@ export default function App() {
     if (local) return <Setup onDone={status.reload} />
     return (
       <main className="placeholder">
-        <h1>Tether</h1>
+        <h1>Ducorin</h1>
         <p className="hint">Finish setup on your computer first.</p>
       </main>
     )

@@ -11,12 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"tether/internal/hooks"
-	"tether/internal/notify"
-	"tether/internal/server"
-	"tether/internal/sessions"
-	"tether/internal/speech"
-	"tether/internal/store"
+	"ducorin/internal/hooks"
+	"ducorin/internal/notify"
+	"ducorin/internal/server"
+	"ducorin/internal/sessions"
+	"ducorin/internal/speech"
+	"ducorin/internal/store"
 )
 
 const DefaultPort = 7879
@@ -47,7 +47,7 @@ func NewEnvironment(ui fs.FS, port int) (*Environment, error) {
 	if port <= 0 {
 		port = DefaultPort
 	}
-	tempDir, err := os.MkdirTemp("", "tether-demo-*")
+	tempDir, err := os.MkdirTemp("", "ducorin-demo-*")
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +58,7 @@ func NewEnvironment(ui fs.FS, port int) (*Environment, error) {
 		}
 	}()
 
-	database, err := store.Open(filepath.Join(tempDir, "tether.db"))
+	database, err := store.Open(filepath.Join(tempDir, "ducorin.db"))
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +173,7 @@ func (env *Environment) startPendingPermission() {
 	env.permCancel = permCancel
 	env.permMutex.Unlock()
 
-	env.Hub.SetTetherProcess(weatherProjectID, weatherSessionID, true)
+	env.Hub.SetDucorinProcess(weatherProjectID, weatherSessionID, true)
 	input := pendingPermissionInput(env.SessionsRoot)
 	signals, stop := env.Hub.Subscribe()
 	defer stop()
@@ -200,7 +200,7 @@ func demoDiagnosticsReport() server.DiagnosticsReport {
 		GeneratedAt: time.Now(),
 		Hostname:    "Demo MacBook Pro",
 		Checks: []server.DiagnosticCheck{
-			{ID: "tether", Label: "Tether & OS", Status: server.DiagnosticOK, Detail: "demo mode"},
+			{ID: "ducorin", Label: "Ducorin & OS", Status: server.DiagnosticOK, Detail: "demo mode"},
 			{ID: "claude", Label: "Claude Code CLI", Status: server.DiagnosticOK, Detail: "2.1.202 (demo)"},
 			{ID: "hooks", Label: "Claude Code hooks", Status: server.DiagnosticOK, Detail: "Connected (demo)"},
 			{ID: "tailscale", Label: "Tailscale address", Status: server.DiagnosticOK, Detail: "100.64.0.10 (demo)"},
@@ -210,7 +210,7 @@ func demoDiagnosticsReport() server.DiagnosticsReport {
 			{ID: "notification_failures", Label: "Notification delivery", Status: server.DiagnosticOK, Detail: "No recent failures"},
 		},
 		RecentFailures: []notify.SendFailure{},
-		LogTail:        []string{"Tether demo mode active (no private data or real processes)."},
+		LogTail:        []string{"Ducorin demo mode active (no private data or real processes)."},
 	}
 }
 
@@ -225,11 +225,11 @@ func Run(ui fs.FS, port int) error {
 	if err := env.Server.Start(); err != nil {
 		return err
 	}
-	log.Printf("Tether demo running at %s (press Ctrl+C to stop)", env.Server.LocalURL())
+	log.Printf("Ducorin demo running at %s (press Ctrl+C to stop)", env.Server.LocalURL())
 
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	<-sigCtx.Done()
-	log.Printf("stopping Tether demo")
+	log.Printf("stopping Ducorin demo")
 	return nil
 }

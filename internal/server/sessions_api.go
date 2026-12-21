@@ -2,6 +2,8 @@ package server
 
 import (
 	"compress/gzip"
+	"ducorin/internal/agent"
+	"ducorin/internal/auth"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,13 +12,11 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"tether/internal/agent"
-	"tether/internal/auth"
 	"time"
 
-	"tether/internal/hooks"
-	"tether/internal/notify"
-	"tether/internal/sessions"
+	"ducorin/internal/hooks"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
 )
 
 // Phones and proxies drop connections that stay silent, and a half-open stream gives the browser no error

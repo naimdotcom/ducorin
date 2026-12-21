@@ -54,7 +54,7 @@ export function workingAgentIds(attention: Attention | undefined): Set<string> {
     if (status !== 'working') continue
     const agent = attention.runs[key]?.agent
     if (agent) result.add(agent)
-    else if (attention.tether[key]) result.add('claude')
+    else if (attention.ducorin[key]) result.add('claude')
   }
   return result
 }
@@ -69,7 +69,7 @@ export function projectStatusForAgent(
   const prefix = projectId + '/'
   for (const [key, status] of Object.entries(attention?.sessions ?? {})) {
     if (!key.startsWith(prefix) || status !== 'working') continue
-    const agent = attention?.runs[key]?.agent || (attention?.tether[key] ? 'claude' : undefined)
+    const agent = attention?.runs[key]?.agent || (attention?.ducorin[key] ? 'claude' : undefined)
     if (agent === agentFilter) return 'working'
   }
   return undefined

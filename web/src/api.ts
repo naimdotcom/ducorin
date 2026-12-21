@@ -56,7 +56,7 @@ export class ApiError extends Error {
   }
 }
 
-// Status 0 means the request never reached the computer running Tether.
+// Status 0 means the request never reached the computer running Ducorin.
 const unreachableMessage = "Can't reach your computer. Check that it's awake and Tailscale is connected."
 
 async function reach(path: string, init: RequestInit): Promise<Response> {
@@ -88,7 +88,7 @@ function fallbackMessage(status: number): string {
   if (status === 413) return 'That is too large to send.'
   if (status === 429) return 'Too many tries. Wait a moment and try again.'
   if (status >= 500) return 'Something went wrong on your computer. Try again, and open Diagnostics if it keeps happening.'
-  return "Tether couldn't do that. Reload the page and try again."
+  return "Ducorin couldn't do that. Reload the page and try again."
 }
 
 // The one way components send changes to the Go side. Throws ApiError with the server's message.

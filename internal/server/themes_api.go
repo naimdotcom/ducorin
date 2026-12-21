@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"tether/internal/theme"
+	"ducorin/internal/theme"
 )
 
 type themesAPI struct {

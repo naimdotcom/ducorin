@@ -13,12 +13,12 @@ const DefaultPort = 7878
 
 // Settings are the user-editable options in config.json inside Dir (see config.example.json).
 type Settings struct {
-	// Port is the TCP port Tether listens on for both localhost and Tailscale (default 7878).
+	// Port is the TCP port Ducorin listens on for both localhost and Tailscale (default 7878).
 	Port int `json:"port"`
 	// PreviewPort is where the phone opens a dev server running on this computer, over Tailscale HTTPS
 	// only (default: Port + 1).
 	PreviewPort int `json:"previewPort"`
-	// AllowedRoots are the folders Tether may start Claude in, with everything below them.
+	// AllowedRoots are the folders Ducorin may start Claude in, with everything below them.
 	AllowedRoots []string `json:"allowedRoots"`
 	// HiddenFolders lists folder paths or folder names to exclude from the project list and usage analytics.
 	// An entry containing a path separator (or starting with "~/") is cleaned and matches that folder path

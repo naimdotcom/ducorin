@@ -172,7 +172,7 @@ export default function Sessions({ projectId }: { projectId: string }) {
           <div className="ui-row-title">{title}</div>
           <div className="ui-row-sub">
             {importing.kind === 'opening' && importing.chat === chat.id
-              ? 'Copying to Tether…'
+              ? 'Copying to Ducorin…'
               : `${formatAgo(chat.updatedAt)} · ${note}`}
           </div>
         </div>

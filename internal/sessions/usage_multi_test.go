@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 func TestParseCodexUsageFile(t *testing.T) {
@@ -56,7 +56,7 @@ func TestParseCodexUsageFile(t *testing.T) {
 
 func TestMultiAgentUsageFilteringAndOpenRouterCache(t *testing.T) {
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	db, err := store.Open(filepath.Join(t.TempDir(), "tether.db"))
+	db, err := store.Open(filepath.Join(t.TempDir(), "ducorin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,8 +101,8 @@ func TestMultiAgentUsageFilteringAndOpenRouterCache(t *testing.T) {
 	lib := NewLibrary(t.TempDir())
 	lib.SetStore(db)
 	saved, err := lib.syncWantedPrices(context.Background(), server.URL, map[string]string{
-		"gpt-5-codex":    "codex",
-		"gemini-2-5-pro": "antigravity",
+		"gpt-5-codex":     "codex",
+		"gemini-2-5-pro":  "antigravity",
 		"openrouter/auto": "other",
 	}, now)
 	if err != nil {
@@ -125,8 +125,8 @@ func TestMultiAgentUsageFilteringAndOpenRouterCache(t *testing.T) {
 	}
 
 	events := []store.UsageEvent{
-		{DedupKey: "c1", Agent: "claude", ProjectID: "p1", ProjectName: "Tether", Timestamp: now, Model: "claude-sonnet-4-6", InputTokens: 1_000_000, OutputTokens: 0},
-		{DedupKey: "x1", Agent: "codex", ProjectID: "p1", ProjectName: "Tether", Timestamp: now, Model: "gpt-5-codex", InputTokens: 1_000_000, OutputTokens: 1_000_000},
+		{DedupKey: "c1", Agent: "claude", ProjectID: "p1", ProjectName: "Ducorin", Timestamp: now, Model: "claude-sonnet-4-6", InputTokens: 1_000_000, OutputTokens: 0},
+		{DedupKey: "x1", Agent: "codex", ProjectID: "p1", ProjectName: "Ducorin", Timestamp: now, Model: "gpt-5-codex", InputTokens: 1_000_000, OutputTokens: 1_000_000},
 		{DedupKey: "a1", Agent: "antigravity", ProjectID: "p2", ProjectName: "Docs", Timestamp: now, Model: "mystery-internal-model", InputTokens: 500_000, OutputTokens: 100_000},
 	}
 
@@ -142,7 +142,7 @@ func TestMultiAgentUsageFilteringAndOpenRouterCache(t *testing.T) {
 		t.Fatalf("unpriced tokens = %d, want 600000", all.AllTime.UnpricedTokens)
 	}
 	if len(all.Projects[0].Agents) != 2 {
-		t.Fatalf("expected Tether project to list 2 agents, got %v", all.Projects[0].Agents)
+		t.Fatalf("expected Ducorin project to list 2 agents, got %v", all.Projects[0].Agents)
 	}
 
 	codexOnly := buildUsageAnalyticsFor(events, priceMap, now, "codex", UsageAllTime)

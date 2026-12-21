@@ -14,17 +14,17 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
-	"tether/internal/agent"
-	"tether/internal/auth"
-	"tether/internal/git"
-	"tether/internal/hooks"
-	"tether/internal/network"
-	"tether/internal/notify"
-	"tether/internal/preview"
-	"tether/internal/schedule"
-	"tether/internal/sessions"
-	"tether/internal/speech"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/auth"
+	"ducorin/internal/git"
+	"ducorin/internal/hooks"
+	"ducorin/internal/network"
+	"ducorin/internal/notify"
+	"ducorin/internal/preview"
+	"ducorin/internal/schedule"
+	"ducorin/internal/sessions"
+	"ducorin/internal/speech"
+	"ducorin/internal/store"
 )
 
 // Server serves the same handler on localhost and, when connected, on the Tailscale address.
@@ -73,7 +73,7 @@ type Services struct {
 	Runner  agent.Agent
 	// Capabilities tells the live stream when an agent's commands or models changed.
 	Capabilities *agent.CapabilitiesCache
-	// Quit ends Tether the same way its Quit menu item does; nil when it cannot (tests, demo).
+	// Quit ends Ducorin the same way its Quit menu item does; nil when it cannot (tests, demo).
 	Quit func()
 	// PreviewPort is where the phone opens dev servers on this computer; 0 turns preview off.
 	PreviewPort        int
@@ -171,7 +171,7 @@ func New(ui fs.FS, port int, services Services) *Server {
 	return server
 }
 
-// requireKnownHost answers only to the addresses Tether listens on. This stops DNS rebinding:
+// requireKnownHost answers only to the addresses Ducorin listens on. This stops DNS rebinding:
 // a website pointing its own domain at this computer would arrive with that domain as Host.
 func (server *Server) requireKnownHost(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -238,15 +238,15 @@ func (server *Server) PhoneURL() string {
 	return fmt.Sprintf("https://%s:%d", server.certificates.Domain(), server.port)
 }
 
-// unknownHostMessage answers a request for a name Tether doesn't serve, such as a renamed computer.
-const unknownHostMessage = "Open Tether with the address shown on its Connect page."
+// unknownHostMessage answers a request for a name Ducorin doesn't serve, such as a renamed computer.
+const unknownHostMessage = "Open Ducorin with the address shown on its Connect page."
 
 // PhoneProblem explains, in words for the user, why the phone cannot connect; "" when it can.
 func (server *Server) PhoneProblem() string {
 	return phoneProblems[server.PhoneState()]
 }
 
-// Phone setup states beyond Tailscale's own: Tether waiting for its certificate, or phone access off.
+// Phone setup states beyond Tailscale's own: Ducorin waiting for its certificate, or phone access off.
 const (
 	phoneCertificatePending network.TailscaleState = "certificatePending"
 	phoneOff                network.TailscaleState = "off"
@@ -262,7 +262,7 @@ var phoneProblems = map[network.TailscaleState]string{
 	network.TailscaleReady:        "",
 }
 
-// PhoneState is the next phone setup step, from the last Tailscale check and Tether's own listeners.
+// PhoneState is the next phone setup step, from the last Tailscale check and Ducorin's own listeners.
 func (server *Server) PhoneState() network.TailscaleState {
 	if server.demo || server.certificates == nil {
 		return phoneOff
@@ -327,7 +327,7 @@ func (server *Server) phoneHasSignedIn() bool {
 	return false
 }
 
-const httpsOffMessage = "Turn on HTTPS Certificates in the Tailscale admin console (DNS page), then wait a minute. Tether only lets your phone in over HTTPS."
+const httpsOffMessage = "Turn on HTTPS Certificates in the Tailscale admin console (DNS page), then wait a minute. Ducorin only lets your phone in over HTTPS."
 
 func (server *Server) Running() bool {
 	server.mutex.Lock()
@@ -415,7 +415,7 @@ func (server *Server) syncTailscaleLocked() {
 	}
 	server.tailscaleHost = current
 	if server.preview != nil {
-		// Preview is optional: Tether works without it if its port is taken.
+		// Preview is optional: Ducorin works without it if its port is taken.
 		if err := server.listenPreview(current); err != nil {
 			log.Printf("could not open preview on Tailscale %s: %v", current, err)
 		}

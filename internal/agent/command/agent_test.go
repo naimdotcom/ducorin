@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/agent/shared"
-	"tether/internal/hooks"
-	"tether/internal/sessions"
+	"ducorin/internal/agent"
+	"ducorin/internal/agent/shared"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
 )
 
 // The test binary doubles as the CLI: started with this variable set, it answers and exits.
-const fakeCLIVariable = "TETHER_FAKE_CLI"
+const fakeCLIVariable = "DUCORIN_FAKE_CLI"
 
 func TestMain(testingMain *testing.M) {
 	if os.Getenv(fakeCLIVariable) == "" {
@@ -52,7 +52,7 @@ func (attention fakeAttention) SetProblem(_, _, message string) {
 	}
 }
 func (attention fakeAttention) SetActivity(string, string, hooks.Status) {}
-func (attention fakeAttention) SetTetherProcess(string, string, bool)    {}
+func (attention fakeAttention) SetDucorinProcess(string, string, bool)   {}
 func (attention fakeAttention) SetRun(string, string, hooks.Run)         {}
 
 const testProject = "-test-project"

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 
-	"tether/internal/agent"
+	"ducorin/internal/agent"
 )
 
 const protocolVersion = 1

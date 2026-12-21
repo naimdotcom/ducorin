@@ -92,7 +92,7 @@ export default function Passkeys() {
 
       {!supported && (
         <p className="hint settings-row-message">
-          To add a passkey, open Tether on your phone at its https address from the Connect page.
+          To add a passkey, open Ducorin on your phone at its https address from the Connect page.
         </p>
       )}
 

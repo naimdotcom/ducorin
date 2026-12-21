@@ -70,7 +70,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const waiting = attention.data?.permissions.filter((request) => request.project === projectId && request.session === sessionId) ?? []
   const status = attention.data?.sessions[key]
   const effectiveStatus: SessionStatus = status ?? 'idle'
-  const tether = attention.data?.tether[key] ?? false
+  const ducorin = attention.data?.ducorin[key] ?? false
   const elsewhereAt = attention.data?.elsewhere[key]
   const problem = attention.data?.problems[key]
   const run = attention.data?.runs[key]
@@ -83,10 +83,10 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
   const isClaude = agentId === claudeAgentId
   const queue = attention.data?.queues?.[key]
   const busy = status === 'working' || status === 'needs_you'
-  const canStop = tether && chatAgent.kind === 'ready' && offers(chatAgent.agent, 'stop')
+  const canStop = ducorin && chatAgent.kind === 'ready' && offers(chatAgent.agent, 'stop')
   const preview = busy ? run?.preview : undefined
   // A chat just started from the phone has no file until Claude writes its first line.
-  const starting = tether && transcript.error === 'not found'
+  const starting = ducorin && transcript.error === 'not found'
   const title = session?.title ?? transcript.items.find((item) => item.kind === 'user')?.text ?? 'New chat'
   const muted = project?.muted ?? false
 
@@ -162,7 +162,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
     }
   }
 
-  const usedElsewhere = !tether && elsewhereAt !== undefined
+  const usedElsewhere = !ducorin && elsewhereAt !== undefined
   // A second Claude on the same chat would write into the same file at the same time.
   const blockedByElsewhere = usedElsewhere && busy
   const notes: ComposerNote[] = []
@@ -284,7 +284,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
             key={key}
             projectId={projectId}
             agent={chatAgent.agent}
-            draftKey={`tether.draft.${key}`}
+            draftKey={`ducorin.draft.${key}`}
             settings={run ?? defaultSettings}
             activeModel={run?.activeModel}
             context={run && run.contextWindow > 0 ? { used: run.contextUsed, window: run.contextWindow } : undefined}
@@ -299,7 +299,7 @@ export default function Chat({ projectId, sessionId }: { projectId: string; sess
         )}
         {(chatAgent.kind === 'unavailable' || chatAgent.kind === 'missing') && (
           <p className="hint chat-unavailable">
-            {chatAgent.kind === 'unavailable' ? unavailableReason(chatAgent.agent) : 'This chat’s agent is no longer in Tether.'} You can still read the
+            {chatAgent.kind === 'unavailable' ? unavailableReason(chatAgent.agent) : 'This chat’s agent is no longer in Ducorin.'} You can still read the
             chat.
           </p>
         )}

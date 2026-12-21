@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/schedule"
-	"tether/internal/sessions"
+	"ducorin/internal/agent"
+	"ducorin/internal/schedule"
+	"ducorin/internal/sessions"
 )
 
 type usageAPI struct {

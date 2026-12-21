@@ -11,15 +11,15 @@ import (
 	"os"
 	"path/filepath"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 // FilePath is where a project keeps schedules its agent wrote, relative to the project folder.
-const FilePath = ".tether/schedules.json"
+const FilePath = ".ducorin/schedules.json"
 
 const maxFileBytes = 64 << 10
 
-// FileEntry is one schedule in .tether/schedules.json.
+// FileEntry is one schedule in .ducorin/schedules.json.
 type FileEntry struct {
 	Name           string `json:"name"`
 	Description    string `json:"description,omitempty"`
@@ -52,7 +52,7 @@ func (scheduler *Scheduler) SyncFiles() {
 	}
 }
 
-// SyncFile reads a project's .tether/schedules.json into the schedule list. A new or changed entry
+// SyncFile reads a project's .ducorin/schedules.json into the schedule list. A new or changed entry
 // waits for approval in the app, because a file in a cloned repository must never start an agent by itself.
 func (scheduler *Scheduler) SyncFile(project string) error {
 	if scheduler.ProjectFolder == nil {

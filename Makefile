@@ -1,5 +1,5 @@
-NAME := tether
-APP_NAME := Tether
+NAME := ducorin
+APP_NAME := Ducorin
 APP_BUNDLE := bin/$(APP_NAME).app
 
 .PHONY: build app windows linux web run dev clean
@@ -24,8 +24,9 @@ web:
 # Signed ad-hoc because macOS lets only a signed bundle ask to show notifications.
 app: build
 	rm -rf $(APP_BUNDLE)
-	mkdir -p $(APP_BUNDLE)/Contents/MacOS
+	mkdir -p $(APP_BUNDLE)/Contents/MacOS $(APP_BUNDLE)/Contents/Resources
 	cp packaging/macos/Info.plist $(APP_BUNDLE)/Contents/Info.plist
+	cp packaging/macos/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/AppIcon.icns
 	cp bin/$(NAME) $(APP_BUNDLE)/Contents/MacOS/$(NAME)
 	codesign --force --sign - $(APP_BUNDLE)
 

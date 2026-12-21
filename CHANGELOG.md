@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Tether will be documented in this file.
+All notable changes to Ducorin will be documented in this file.
 
 ## [Unreleased]
 
@@ -14,7 +14,7 @@ All notable changes to Tether will be documented in this file.
 - **Remote permissions:** Approve or deny tool permission requests and `AskUserQuestion` prompts from your phone or from macOS notifications.
 - **Chat composer & controls:** Start new chats, send and queue messages, attach images, use `@` file mentions and `/` commands, switch model/effort/permission mode, interrupt running sessions, and dictate with voice (Browser Web Speech API or optional on-device Whistle WebAssembly model).
 - **Side drawer:** On a phone, a menu button opens a drawer with plan limits, links to the main pages, and every project with its chats, git changes, and new chat.
-- **Organization & search:** Pin and archive chats, manage saved prompt templates, and search across all projects or inside one. Each chat shows and continues with the last model, permission mode, and effort it used, whether chosen in Tether, VS Code, or a terminal.
+- **Organization & search:** Pin and archive chats, manage saved prompt templates, and search across all projects or inside one. Each chat shows and continues with the last model, permission mode, and effort it used, whether chosen in Ducorin, VS Code, or a terminal.
 - **Git changes:** Every repository inside a project (up to three folders deep) with its branch status and file diffs; commit selected files per repository within `allowedRoots`, with an optional message written by Claude Haiku.
 - **Usage & cost estimates:** Track token usage, daily API-price estimates (today, 7 days, 30 days), and plan limits.
 - **Notifications:** Web Push notifications (with quiet hours and per-project muting) and native macOS notifications.
@@ -22,15 +22,15 @@ All notable changes to Tether will be documented in this file.
 - **Themes:** Light, dark, and system themes, plus colorblind, ANSI, Catppuccin (Mocha, Macchiato, Latte), and Tokyo Night variants.
 - **Several coding agents (add-ons):** Claude Code, Codex, and Antigravity come built in. Any other coding CLI can be added with one JSON manifest that uses the `acp` or `command` protocol. Agents that speak ACP can ask your phone before running tools.
 - **Add-ons settings:** Add an agent from a manifest file, turn agents on or off, remove and restore them, and copy a ready-made prompt that has your own AI write the manifest. See [docs/addons/make-an-agent-addon.md](docs/addons/make-an-agent-addon.md).
-- **`tether addon check <file>`** validates an add-on manifest from the command line.
+- **`ducorin addon check <file>`** validates an add-on manifest from the command line.
 - **Chats per agent:** Each chat stays with the agent that started it and is labelled with it. New chat lets you pick the agent, and the model, effort, and permission-mode controls show only what that agent supports. Agents that are off or not installed, and having no agent at all, each get a clear message.
-- **Projects from Tether:** Add a project folder from Tether itself, and copy in Codex and Antigravity chats that were started outside Tether.
+- **Projects from Ducorin:** Add a project folder from Ducorin itself, and copy in Codex and Antigravity chats that were started outside Ducorin.
 - **Message queue and Stop all:** Messages sent while an agent is busy wait in a queue: send the next one now, remove one, or clear them all. One button stops every running agent.
 - **Plan review:** Plans an agent submits for approval (`ExitPlanMode`) open as a readable plan that you can approve or reject.
-- **Claude Code hooks from Settings:** Connect or disconnect the hooks that tell Tether when Claude needs you, and follow a setup checklist.
+- **Claude Code hooks from Settings:** Connect or disconnect the hooks that tell Ducorin when Claude needs you, and follow a setup checklist.
 - **Git branches and history:** List and switch branches; fetch, pull, and push; browse the commit graph and commit details; stage, unstage, and discard files; and stash or pop changes.
 - **Waiting page and navigation:** A Waiting page lists every request across projects. Phones get a bottom tab bar (Projects, Waiting, Changes, Usage, More), and wide screens get a sidebar with a chat list.
-- **Security settings:** See signed-in devices and sign out one or all of the others. Change your password, and reset the authenticator from the computer that runs Tether.
+- **Security settings:** See signed-in devices and sign out one or all of the others. Change your password, and reset the authenticator from the computer that runs Ducorin.
 - **API additions for the redesign:** Projects list the agents with chats in them, pending requests carry their agent and chat title, diagnostics include the computer's name, approval history includes the agent, and `PUT /api/permissions/{id}/draft` keeps unfinished answers to a question set.
 - **Windows and Linux builds** (`make windows`, `make linux`), a `--port` flag, and one-time login links for the local computer.
 
@@ -38,7 +38,7 @@ All notable changes to Tether will be documented in this file.
 
 - **Redesign v2:** Four tabs on the phone (Home, Waiting, Changes, You), a colour tile for each agent, and one look for needs you, working, and idle everywhere. The chat composer is a single row, with model, effort, and mode in one Chat settings sheet. Questions from agents are answered one at a time with a progress bar and a review screen, and can be saved for later. Changes, Usage, Settings (now split into pages), Agents, Search, Approval history, Diagnostics, Setup, Login, and Connect are all rebuilt.
 - **Ember themes:** New warm Ember Dark and Ember Light themes are the default; Auto picks between them. Claude Code's own colours are still under More themes as Claude Dark and Claude Light.
-- **License:** Tether is now open source under the Apache License 2.0.
+- **License:** Ducorin is now open source under the Apache License 2.0.
 - **New look:** New palette, fonts, header, drawer, and empty and loading states across projects, chats, new chat, git, usage, search, history, Waiting, and Settings.
 - **Chat composer:** The input stays wide, `@` files and saved prompts sit on the chips row, and the mic is inside the input.
 - Live updates now follow the chat folders of every agent, not only Claude Code's.

@@ -9,7 +9,7 @@ const codeLength = 6
 
 type LoginProps = {
   factors: 'both' | 'either'
-  // passkeys is true when at least one passkey is set up on this computer's Tether.
+  // passkeys is true when at least one passkey is set up on this computer's Ducorin.
   passkeys: boolean
   onLoggedIn: () => void
 }
@@ -94,7 +94,7 @@ export default function Login({ factors, passkeys, onLoggedIn }: LoginProps) {
         <div className="auth-screen-main">
           <div className="auth-tile" aria-hidden="true">T</div>
           <h1 className="auth-large-title">Welcome back</h1>
-          <p className="auth-subtitle">Sign in to Tether on this computer</p>
+          <p className="auth-subtitle">Sign in to Ducorin on this computer</p>
 
           {showPassword && (
             <label className="login-field">

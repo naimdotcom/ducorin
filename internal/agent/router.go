@@ -221,7 +221,7 @@ func (router *Router) Import(agentID, project, chat string) (string, error) {
 	}
 	importer, ok := chosen.(Importer)
 	if !ok {
-		return "", Refusal(chosen.Manifest().Name + " chats cannot be copied into Tether")
+		return "", Refusal(chosen.Manifest().Name + " chats cannot be copied into Ducorin")
 	}
 	return importer.Import(project, chat)
 }

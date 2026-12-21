@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"tether/internal/sessions"
+	"ducorin/internal/sessions"
 )
 
 const (
@@ -30,7 +30,7 @@ const (
 var commitHashPattern = regexp.MustCompile("^[0-9a-f]{7,40}$")
 
 var (
-	ErrOutsideRoots  = errors.New("this folder is outside the folders Tether may access (allowedRoots in Tether's config.json)")
+	ErrOutsideRoots  = errors.New("this folder is outside the folders Ducorin may access (allowedRoots in Ducorin's config.json)")
 	ErrFolderMissing = errors.New("the project folder no longer exists")
 	ErrNotRepo       = errors.New("this folder is not a git repository")
 	ErrInvalidRepo   = errors.New("repository not found in project")

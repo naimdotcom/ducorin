@@ -42,8 +42,8 @@ type LoginSession = { id: number; method: 'password' | 'totp' | 'local' }
 function countRunningByAgent(attention: ReturnType<typeof useAttention>['data']): Map<string, number> {
   const counts = new Map<string, number>()
   if (!attention) return counts
-  for (const [key, isTether] of Object.entries(attention.tether)) {
-    if (!isTether) continue
+  for (const [key, isDucorin] of Object.entries(attention.ducorin)) {
+    if (!isDucorin) continue
     const status = attention.sessions[key]
     if (status !== 'working' && status !== 'needs_you') continue
     const agentId = attention.runs[key]?.agent || claudeAgentId
@@ -434,7 +434,7 @@ export default function Addons({ local }: { local: boolean }) {
                 <p className="hint addon-preview-note">
                   {draft.addon.protocol === 'command'
                     ? 'This agent cannot ask you before it runs tools. Add it only if you trust this manifest.'
-                    : 'Tether can only ask you about what the agent asks about. Add it only if you trust this manifest.'}
+                    : 'Ducorin can only ask you about what the agent asks about. Add it only if you trust this manifest.'}
                 </p>
                 {draft.addon.unavailableFeatures && draft.addon.unavailableFeatures.length > 0 && (
                   <p className="hint addon-preview-note">

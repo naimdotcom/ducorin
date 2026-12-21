@@ -3,7 +3,7 @@ package claude
 import (
 	"testing"
 
-	"tether/internal/hooks"
+	"ducorin/internal/hooks"
 )
 
 func TestStopAllInterruptsAndStopsProcesses(t *testing.T) {
@@ -17,7 +17,7 @@ func TestStopAllInterruptsAndStopsProcesses(t *testing.T) {
 	}
 	eventually(t, "working", func() bool {
 		return fixture.attention.read(func(a *fakeAttention) bool {
-			return a.tether && lastActivity(a) == hooks.StatusWorking
+			return a.ducorin && lastActivity(a) == hooks.StatusWorking
 		})
 	})
 
@@ -26,7 +26,7 @@ func TestStopAllInterruptsAndStopsProcesses(t *testing.T) {
 	}
 	eventually(t, "process exited and idle", func() bool {
 		return fixture.attention.read(func(a *fakeAttention) bool {
-			return !a.tether && lastActivity(a) == hooks.StatusIdle
+			return !a.ducorin && lastActivity(a) == hooks.StatusIdle
 		})
 	})
 }
@@ -44,7 +44,7 @@ func TestStopAllKeepsQueuedMessagesUnsent(t *testing.T) {
 
 	eventually(t, "process gone with the message still queued", func() bool {
 		return fixture.attention.read(func(a *fakeAttention) bool {
-			return !a.tether && a.queue.Paused && len(a.queue.Items) == 1
+			return !a.ducorin && a.queue.Paused && len(a.queue.Items) == 1
 		})
 	})
 }

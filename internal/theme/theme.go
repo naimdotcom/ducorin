@@ -1,4 +1,4 @@
-// Package theme reads the color themes a user adds as JSON files, one theme per file, in Tether's
+// Package theme reads the color themes a user adds as JSON files, one theme per file, in Ducorin's
 // themes folder.
 package theme
 

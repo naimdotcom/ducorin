@@ -10,8 +10,8 @@ import (
 )
 
 func TestDesktopExecEscape(t *testing.T) {
-	got := desktopExecEscape(`/opt/My App/$bin/tether%1`)
-	want := `"/opt/My App/\$bin/tether%%1"`
+	got := desktopExecEscape(`/opt/My App/$bin/ducorin%1`)
+	want := `"/opt/My App/\$bin/ducorin%%1"`
 	if got != want {
 		t.Errorf("desktopExecEscape = %q, want %q", got, want)
 	}
@@ -31,7 +31,7 @@ func TestLinuxAutostartLifecycle(t *testing.T) {
 		t.Fatal("Enabled() = false after Enable()")
 	}
 
-	desktopFile := filepath.Join(configHome, "autostart", "tether.desktop")
+	desktopFile := filepath.Join(configHome, "autostart", "ducorin.desktop")
 	content, err := os.ReadFile(desktopFile)
 	if err != nil {
 		t.Fatalf("ReadFile(%s) error = %v", desktopFile, err)

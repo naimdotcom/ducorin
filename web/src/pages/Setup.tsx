@@ -56,7 +56,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
         <div className="auth-screen-inner">
           <div className="auth-screen-main">
             <div className="auth-tile" aria-hidden="true">T</div>
-            <h1 className="auth-large-title">Set up Tether on this computer</h1>
+            <h1 className="auth-large-title">Set up Ducorin on this computer</h1>
             <p className="auth-subtitle">
               Four quick steps. You can finish Tailscale and hooks after signing in.
             </p>

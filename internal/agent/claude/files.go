@@ -3,12 +3,12 @@ package claude
 import (
 	"bytes"
 	"context"
+	"ducorin/internal/agent"
 	"io/fs"
 	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
-	"tether/internal/agent"
 	"time"
 )
 

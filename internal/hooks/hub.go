@@ -16,13 +16,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"tether/internal/notify"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 // Claude Code shows its own permission notification only after about six seconds, so whoever answers at
-// the Mac right away is not disturbed. Tether waits the same way before notifying.
+// the Mac right away is not disturbed. Ducorin waits the same way before notifying.
 const attentionDelay = 5 * time.Second
 
 // Hook events from VS Code or a terminal are remembered this long, to warn before the phone sends to the
@@ -45,7 +45,7 @@ const (
 	StatusIdle     Status = "idle"
 )
 
-// Input is the JSON Claude Code posts for every hook event (only the fields Tether uses).
+// Input is the JSON Claude Code posts for every hook event (only the fields Ducorin uses).
 type Input struct {
 	SessionID            string          `json:"session_id"`
 	TranscriptPath       string          `json:"transcript_path"`
@@ -60,7 +60,7 @@ type Input struct {
 	PermissionSuggestions []json.RawMessage `json:"permission_suggestions"`
 }
 
-// Permission is a tool call (or an AskUserQuestion) waiting for an answer from Tether.
+// Permission is a tool call (or an AskUserQuestion) waiting for an answer from Ducorin.
 type Permission struct {
 	ID           string          `json:"id"`
 	Project      string          `json:"project"`
@@ -84,23 +84,23 @@ type Permission struct {
 type Snapshot struct {
 	Permissions []Permission      `json:"permissions"`
 	Sessions    map[string]Status `json:"sessions"`
-	// Tether lists the sessions Tether runs a Claude Code process for.
-	Tether map[string]bool `json:"tether"`
-	// Elsewhere is the last hook event from a Claude Code that Tether does not run (VS Code, a terminal).
+	// Ducorin lists the sessions Ducorin runs a Claude Code process for.
+	Ducorin map[string]bool `json:"ducorin"`
+	// Elsewhere is the last hook event from a Claude Code that Ducorin does not run (VS Code, a terminal).
 	Elsewhere map[string]time.Time `json:"elsewhere"`
-	// Problems is why Tether's process for a session stopped unexpectedly.
+	// Problems is why Ducorin's process for a session stopped unexpectedly.
 	Problems map[string]string `json:"problems"`
-	// Runs are the settings and live state of sessions Tether runs or was told how to run.
+	// Runs are the settings and live state of sessions Ducorin runs or was told how to run.
 	Runs map[string]Run `json:"runs"`
 	// Queues are the in-memory queued messages for sessions, keyed "project/session".
 	Queues map[string]QueueState `json:"queues"`
-	// UpdatePending means a new version is installed and Tether restarts once no chat it runs is busy.
+	// UpdatePending means a new version is installed and Ducorin restarts once no chat it runs is busy.
 	UpdatePending bool `json:"updatePending"`
-	// PhoneSetup is how far this computer is from letting a phone in; nil until Tether has checked.
+	// PhoneSetup is how far this computer is from letting a phone in; nil until Ducorin has checked.
 	PhoneSetup *PhoneSetup `json:"phoneSetup,omitempty"`
 }
 
-// Run is how Tether runs Claude for a session and what that process last reported.
+// Run is how Ducorin runs Claude for a session and what that process last reported.
 // Empty settings mean Claude Code's own default.
 type Run struct {
 	// Agent is who runs the chat; "" is Claude Code.
@@ -115,7 +115,7 @@ type Run struct {
 	Preview string `json:"preview"`
 }
 
-// QueueItem is a message waiting in Tether's in-memory queue for a session.
+// QueueItem is a message waiting in Ducorin's in-memory queue for a session.
 type QueueItem struct {
 	ID         string `json:"id"`
 	Text       string `json:"text"`
@@ -137,7 +137,7 @@ type Hub struct {
 	permissions map[string]*Permission
 	activity    map[string]Status
 	activityAt  map[string]time.Time
-	tether      map[string]bool
+	ducorin     map[string]bool
 	elsewhere   map[string]time.Time
 	problems    map[string]string
 	runs        map[string]Run
@@ -157,7 +157,7 @@ func NewHub(library *sessions.Library, notifier *notify.Notifier) *Hub {
 		permissions: map[string]*Permission{},
 		activity:    map[string]Status{},
 		activityAt:  map[string]time.Time{},
-		tether:      map[string]bool{},
+		ducorin:     map[string]bool{},
 		elsewhere:   map[string]time.Time{},
 		problems:    map[string]string{},
 		runs:        map[string]Run{},
@@ -262,8 +262,8 @@ func (hub *Hub) notifyAttention(current session, headline, detail, permissionID 
 	hub.notifier.Send(notify.Message{Kind: notify.KindAttention, Title: hub.notificationTitle(current), Body: body, URL: current.url(), Tag: "session-" + current.id, PermissionID: permissionID, Answerable: answerable, ProjectID: current.project})
 }
 
-// RequestPermission holds Claude Code's permission request until Tether answers, the request is
-// answered at the Mac, or Claude Code gives up. ok is false when Tether does not answer.
+// RequestPermission holds Claude Code's permission request until Ducorin answers, the request is
+// answered at the Mac, or Claude Code gives up. ok is false when Ducorin does not answer.
 func (hub *Hub) RequestPermission(ctx context.Context, input Input) (decision Decision, ok bool) {
 	current, known := hub.sessionOf(input)
 	if !known {
@@ -276,7 +276,7 @@ func (hub *Hub) RequestPermission(ctx context.Context, input Input) (decision De
 	return hub.hold(ctx, current, input)
 }
 
-// HoldForPhone holds a permission request from a Claude Code process Tether runs. Nobody sits at a
+// HoldForPhone holds a permission request from a Claude Code process Ducorin runs. Nobody sits at a
 // terminal for those, so the phone answers whatever the "answer from the phone" preference says.
 func (hub *Hub) HoldForPhone(ctx context.Context, input Input) (decision Decision, ok bool) {
 	current, known := hub.sessionOf(input)
@@ -419,7 +419,7 @@ func (hub *Hub) StopAll(answeredBy string) int {
 	hub.mutex.Unlock()
 	stopped := 0
 	for _, id := range ids {
-		decision := Decision{Behavior: "deny", Message: "Stopped from Tether."}
+		decision := Decision{Behavior: "deny", Message: "Stopped from Ducorin."}
 		if hub.resolve(id, &decision, "stopped", answeredBy) {
 			stopped++
 		}
@@ -505,11 +505,11 @@ func (hub *Hub) hasPermission(current session) bool {
 	return false
 }
 
-// noteUse remembers that a Claude Code Tether does not run used this session just now.
+// noteUse remembers that a Claude Code Ducorin does not run used this session just now.
 func (hub *Hub) noteUse(current session) {
 	now := hub.now()
 	hub.mutex.Lock()
-	if hub.tether[current.key()] {
+	if hub.ducorin[current.key()] {
 		hub.mutex.Unlock()
 		return
 	}
@@ -521,25 +521,25 @@ func (hub *Hub) noteUse(current session) {
 	}
 }
 
-// SetActivity records what a session Tether runs is doing.
+// SetActivity records what a session Ducorin runs is doing.
 func (hub *Hub) SetActivity(project, id string, status Status) {
 	hub.setActivity(session{project: project, id: id}, status)
 }
 
-// SetTetherProcess records whether Tether runs a Claude Code process for a session.
-func (hub *Hub) SetTetherProcess(project, id string, running bool) {
+// SetDucorinProcess records whether Ducorin runs a Claude Code process for a session.
+func (hub *Hub) SetDucorinProcess(project, id string, running bool) {
 	key := session{project: project, id: id}.key()
 	hub.mutex.Lock()
 	if running {
-		hub.tether[key] = true
+		hub.ducorin[key] = true
 	} else {
-		delete(hub.tether, key)
+		delete(hub.ducorin, key)
 	}
 	hub.mutex.Unlock()
 	hub.broadcast()
 }
 
-// SetProblem records why Tether's process for a session stopped; an empty message clears it.
+// SetProblem records why Ducorin's process for a session stopped; an empty message clears it.
 func (hub *Hub) SetProblem(project, id, message string) {
 	key := session{project: project, id: id}.key()
 	hub.mutex.Lock()
@@ -555,7 +555,7 @@ func (hub *Hub) SetProblem(project, id, message string) {
 	}
 }
 
-// SetRun records how Tether runs a session and what its process reported.
+// SetRun records how Ducorin runs a session and what its process reported.
 func (hub *Hub) SetRun(project, id string, run Run) {
 	key := session{project: project, id: id}.key()
 	hub.mutex.Lock()
@@ -610,7 +610,7 @@ func (hub *Hub) setActivity(current session, status Status) {
 	}
 }
 
-// SetUpdatePending records that a new version waits for the chats Tether runs to finish.
+// SetUpdatePending records that a new version waits for the chats Ducorin runs to finish.
 func (hub *Hub) SetUpdatePending(pending bool) {
 	hub.mutex.Lock()
 	changed := hub.updatePending != pending
@@ -621,7 +621,7 @@ func (hub *Hub) SetUpdatePending(pending bool) {
 	}
 }
 
-// PhoneSetup is the next step to reach Tether from a phone, worded for the person setting it up.
+// PhoneSetup is the next step to reach Ducorin from a phone, worded for the person setting it up.
 type PhoneSetup struct {
 	State         string `json:"state"`
 	Problem       string `json:"problem,omitempty"`
@@ -640,14 +640,14 @@ func (hub *Hub) SetPhoneSetup(setup PhoneSetup) {
 	}
 }
 
-// BusyChats counts the chats Tether runs that quitting now would cut off: mid-turn, waiting for an
+// BusyChats counts the chats Ducorin runs that quitting now would cut off: mid-turn, waiting for an
 // answer, or with messages queued to run next. Chats run elsewhere (a terminal, VS Code) don't count.
 func (hub *Hub) BusyChats() int {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
 	count := 0
 	for key := range hub.busyKeysLocked() {
-		if hub.tether[key] {
+		if hub.ducorin[key] {
 			count++
 		}
 	}
@@ -689,7 +689,7 @@ func (hub *Hub) Snapshot() Snapshot {
 	snapshot := Snapshot{
 		Permissions:   []Permission{},
 		Sessions:      map[string]Status{},
-		Tether:        map[string]bool{},
+		Ducorin:       map[string]bool{},
 		Elsewhere:     map[string]time.Time{},
 		Problems:      map[string]string{},
 		Runs:          map[string]Run{},
@@ -705,7 +705,7 @@ func (hub *Hub) Snapshot() Snapshot {
 		snapshot.Sessions[key] = StatusNeedsYou
 	}
 	for key, status := range hub.activity {
-		if status != StatusIdle && !hub.tether[key] && !held[key] {
+		if status != StatusIdle && !hub.ducorin[key] && !held[key] {
 			if at, ok := hub.activityAt[key]; ok && now.Sub(at) > externalActivityTimeout {
 				delete(hub.activity, key)
 				delete(hub.activityAt, key)
@@ -716,8 +716,8 @@ func (hub *Hub) Snapshot() Snapshot {
 			snapshot.Sessions[key] = status
 		}
 	}
-	for key := range hub.tether {
-		snapshot.Tether[key] = true
+	for key := range hub.ducorin {
+		snapshot.Ducorin[key] = true
 	}
 	for key, at := range hub.elsewhere {
 		if now.Sub(at) > elsewhereMemory {

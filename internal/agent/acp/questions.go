@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
 )
 
 // askQuestionTool is the tool Antigravity calls to ask the person something. ACP has no request for it:

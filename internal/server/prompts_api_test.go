@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 func TestPromptsEndpoints(t *testing.T) {

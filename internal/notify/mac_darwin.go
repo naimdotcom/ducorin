@@ -6,9 +6,9 @@ package notify
 #include <stdbool.h>
 #include <stdlib.h>
 
-bool tetherMacNotificationsAvailable(void);
-void tetherMacNotificationsStart(void);
-void tetherMacNotify(const char *identifier, const char *title, const char *body, const char *permissionID, const char *path);
+bool ducorinMacNotificationsAvailable(void);
+void ducorinMacNotificationsStart(void);
+void ducorinMacNotify(const char *identifier, const char *title, const char *body, const char *permissionID, const char *path);
 */
 import "C"
 
@@ -24,17 +24,17 @@ import (
 
 const macSupported = true
 
-// Native notifications need the app's identity, which only the Tether.app bundle has; a bare
-// ./bin/tether (make run) shows them through AppleScript instead.
+// Native notifications need the app's identity, which only the Ducorin.app bundle has; a bare
+// ./bin/ducorin (make run) shows them through AppleScript instead.
 var (
-	macNative     = bool(C.tetherMacNotificationsAvailable())
+	macNative     = bool(C.ducorinMacNotificationsAvailable())
 	macNativeOnce sync.Once
 )
 
-// startMac asks macOS for permission once, as Tether, and starts listening for clicks.
+// startMac asks macOS for permission once, as Ducorin, and starts listening for clicks.
 func startMac() {
 	if macNative {
-		macNativeOnce.Do(func() { C.tetherMacNotificationsStart() })
+		macNativeOnce.Do(func() { C.ducorinMacNotificationsStart() })
 	}
 }
 
@@ -52,21 +52,21 @@ func showOnMac(message Message) error {
 		values = append(values, pointer)
 		return pointer
 	}
-	C.tetherMacNotify(cString(identifier), cString(message.Title), cString(message.Body), cString(message.PermissionID), cString(message.URL))
+	C.ducorinMacNotify(cString(identifier), cString(message.Title), cString(message.Body), cString(message.PermissionID), cString(message.URL))
 	for _, pointer := range values {
 		C.free(unsafe.Pointer(pointer))
 	}
 	return nil
 }
 
-//export tetherMacNotificationAction
-func tetherMacNotificationAction(action, permissionID, path *C.char) {
+//export ducorinMacNotificationAction
+func ducorinMacNotificationAction(action, permissionID, path *C.char) {
 	// Off the main thread, so a slow answer never stalls the menu bar.
 	go handleMacAction(C.GoString(action), C.GoString(permissionID), C.GoString(path))
 }
 
-//export tetherMacNotificationError
-func tetherMacNotificationError(message *C.char) {
+//export ducorinMacNotificationError
+func ducorinMacNotificationError(message *C.char) {
 	log.Printf("mac notification: %s", C.GoString(message))
 }
 

@@ -191,7 +191,7 @@ func Open(path string) (*Store, error) {
 	return store, nil
 }
 
-// enforceDatabasePermissions ensures tether.db and its WAL/SHM sidecar files are 0600.
+// enforceDatabasePermissions ensures ducorin.db and its WAL/SHM sidecar files are 0600.
 func enforceDatabasePermissions(path string) error {
 	for _, target := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Chmod(target, 0o600); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -419,15 +419,15 @@ type UsageEvent struct {
 }
 
 type ModelPrice struct {
-	ModelKey       string
-	OpenRouterID   string
-	InputPerM      float64
-	OutputPerM     float64
-	CacheReadPerM  float64
-	CacheWrite5mM  float64
-	CacheWrite1hM  float64
-	Source         string
-	UpdatedAt      time.Time
+	ModelKey      string
+	OpenRouterID  string
+	InputPerM     float64
+	OutputPerM    float64
+	CacheReadPerM float64
+	CacheWrite5mM float64
+	CacheWrite1hM float64
+	Source        string
+	UpdatedAt     time.Time
 }
 
 func (event UsageEvent) TotalTokens() int64 {

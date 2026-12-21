@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/git"
-	"tether/internal/hooks"
-	"tether/internal/sessions"
+	"ducorin/internal/agent"
+	"ducorin/internal/git"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
 )
 
 type demoRunner struct {
@@ -55,7 +55,7 @@ func (r *demoRunner) NewSession(project string, settings agent.Settings, message
 	if err := writeJSONL(path, []sampleLine{userLine("u-"+randomID(), now, cwd, message.Text)}, now); err != nil {
 		return "", err
 	}
-	r.hub.SetTetherProcess(project, sessionID, true)
+	r.hub.SetDucorinProcess(project, sessionID, true)
 	r.hub.SetActivity(project, sessionID, hooks.StatusWorking)
 	go r.replyAfterDelay(project, sessionID, path, cwd, message.Text)
 	return sessionID, nil
@@ -74,7 +74,7 @@ func (r *demoRunner) Send(project, session string, message agent.Message) error 
 	if err := appendJSONL(path, []sampleLine{userLine("u-"+randomID(), now, cwd, message.Text)}); err != nil {
 		return err
 	}
-	r.hub.SetTetherProcess(project, session, true)
+	r.hub.SetDucorinProcess(project, session, true)
 	r.hub.SetActivity(project, session, hooks.StatusWorking)
 	go r.replyAfterDelay(project, session, path, cwd, message.Text)
 	return nil
@@ -87,7 +87,7 @@ func (r *demoRunner) replyAfterDelay(project, session, path, cwd, prompt string)
 		return
 	}
 	reply := fmt.Sprintf(
-		"Demo mode reply to: **%s**\n\nIn a live Tether session, Claude Code runs in `%s` and streams tool calls, diffs, and responses here in real time.",
+		"Demo mode reply to: **%s**\n\nIn a live Ducorin session, Claude Code runs in `%s` and streams tool calls, diffs, and responses here in real time.",
 		strings.TrimSpace(prompt),
 		cwd,
 	)

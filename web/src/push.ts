@@ -33,7 +33,7 @@ export async function turnOnPush(publicKey: string): Promise<void> {
   const registration = await navigator.serviceWorker.ready
   const key = base64UrlToBytes(publicKey)
   let subscription = await registration.pushManager.getSubscription()
-  // A subscription made for an older key (Tether's database was reset) can't receive anything.
+  // A subscription made for an older key (Ducorin's database was reset) can't receive anything.
   if (subscription && !sameBytes(subscription.options.applicationServerKey, key)) {
     await subscription.unsubscribe()
     subscription = null

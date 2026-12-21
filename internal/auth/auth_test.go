@@ -12,7 +12,7 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 const testPassword = "correct horse battery"

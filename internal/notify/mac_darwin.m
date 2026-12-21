@@ -9,12 +9,12 @@ static NSString *text(const char *value) {
 	return string ?: @"";
 }
 
-@interface TetherNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
+@interface DucorinNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
 @end
 
-@implementation TetherNotificationDelegate
+@implementation DucorinNotificationDelegate
 
-// Tether is a menu bar app, so it often counts as frontmost; show the banner anyway.
+// Ducorin is a menu bar app, so it often counts as frontmost; show the banner anyway.
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
@@ -31,21 +31,21 @@ static NSString *text(const char *value) {
 	}
 	NSString *permissionID = [info[@"permissionID"] isKindOfClass:[NSString class]] ? info[@"permissionID"] : @"";
 	NSString *path = [info[@"path"] isKindOfClass:[NSString class]] ? info[@"path"] : @"";
-	tetherMacNotificationAction((char *)action.UTF8String, (char *)permissionID.UTF8String, (char *)path.UTF8String);
+	ducorinMacNotificationAction((char *)action.UTF8String, (char *)permissionID.UTF8String, (char *)path.UTF8String);
 	completionHandler();
 }
 
 @end
 
-static TetherNotificationDelegate *delegate;
+static DucorinNotificationDelegate *delegate;
 
-bool tetherMacNotificationsAvailable(void) {
+bool ducorinMacNotificationsAvailable(void) {
 	return NSBundle.mainBundle.bundleIdentifier != nil;
 }
 
-void tetherMacNotificationsStart(void) {
+void ducorinMacNotificationsStart(void) {
 	UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
-	delegate = [TetherNotificationDelegate new];
+	delegate = [DucorinNotificationDelegate new];
 	center.delegate = delegate;
 
 	UNNotificationAction *allow = [UNNotificationAction actionWithIdentifier:@"allow" title:@"Allow" options:UNNotificationActionOptionNone];
@@ -59,14 +59,14 @@ void tetherMacNotificationsStart(void) {
 	[center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)
 	                      completionHandler:^(BOOL granted, NSError *error) {
 		                      if (error != nil) {
-			                      tetherMacNotificationError((char *)error.localizedDescription.UTF8String);
+			                      ducorinMacNotificationError((char *)error.localizedDescription.UTF8String);
 		                      } else if (!granted) {
-			                      tetherMacNotificationError((char *)"notifications are turned off for Tether in System Settings");
+			                      ducorinMacNotificationError((char *)"notifications are turned off for Ducorin in System Settings");
 		                      }
 	                      }];
 }
 
-void tetherMacNotify(const char *identifier, const char *title, const char *body, const char *permissionID, const char *path) {
+void ducorinMacNotify(const char *identifier, const char *title, const char *body, const char *permissionID, const char *path) {
 	UNMutableNotificationContent *content = [UNMutableNotificationContent new];
 	content.title = text(title);
 	content.body = text(body);
@@ -80,7 +80,7 @@ void tetherMacNotify(const char *identifier, const char *title, const char *body
 	[UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:request
 	                                                     withCompletionHandler:^(NSError *error) {
 		                                                     if (error != nil) {
-			                                                     tetherMacNotificationError((char *)error.localizedDescription.UTF8String);
+			                                                     ducorinMacNotificationError((char *)error.localizedDescription.UTF8String);
 		                                                     }
 	                                                     }];
 }

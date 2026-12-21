@@ -24,4 +24,4 @@ Run what applies and report the result (say which you skipped and why):
 
 - `go vet ./...` and `go test ./...`
 - `npm --prefix web run lint` and `npm --prefix web run build` (type-checks with `tsc -b`)
-- `make build`, then run `./bin/tether` and check the change works at http://127.0.0.1:7878 (open it in the browser for UI changes, `curl` for API changes).
+- `make build`, then run `./bin/ducorin` and check the change works at http://127.0.0.1:7878 (open it in the browser for UI changes, `curl` for API changes).

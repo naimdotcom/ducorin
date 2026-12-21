@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-// The parts of the Web Speech API Tether uses; TypeScript's DOM types don't include it.
+// The parts of the Web Speech API Ducorin uses; TypeScript's DOM types don't include it.
 type SpeechResult = { isFinal: boolean; 0: { transcript: string } }
 type SpeechEvent = { results: ArrayLike<SpeechResult> }
 type Recognition = {
@@ -42,8 +42,8 @@ export type DictationState =
   | { kind: 'transcribing' }
   | { kind: 'failed'; message: string }
 
-const voiceEngineStorageKey = 'tether.voiceEngine'
-const speechCachePrefix = 'tether-speech-'
+const voiceEngineStorageKey = 'ducorin.voiceEngine'
+const speechCachePrefix = 'ducorin-speech-'
 const speechFileNames = ['cactus.js', 'cactus.wasm', 'whistle.cact']
 const maxRecordingMs = 5 * 60 * 1000
 const noAudioTimeoutMs = 3000

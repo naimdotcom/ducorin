@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 const (
@@ -26,7 +26,7 @@ const (
 // Library reads Claude Code's session files from ~/.claude/projects. It only ever reads.
 type Library struct {
 	root string
-	// extraRoots hold the chats Tether records itself, in the same layout.
+	// extraRoots hold the chats Ducorin records itself, in the same layout.
 	extraRoots    []string
 	codexRoot     string
 	store         *store.Store
@@ -50,10 +50,10 @@ type fileSummary struct {
 	title      string
 	firstText  string
 	entrypoint string
-	// agent and agentSession are set in chats Tether records for another agent.
+	// agent and agentSession are set in chats Ducorin records for another agent.
 	agent        string
 	agentSession string
-	// imported marks a chat that was started outside Tether.
+	// imported marks a chat that was started outside Ducorin.
 	imported bool
 }
 
@@ -600,7 +600,8 @@ func sourceName(entrypoint string) string {
 		return "CLI"
 	case "sdk-cli", "sdk-ts", "sdk-py":
 		return "SDK"
-	case "tether":
+	// "tether" is the app's old name, still written in transcripts made before the rename.
+	case "ducorin", "tether":
 		return "Phone"
 	case "":
 		return "Unknown"
@@ -617,7 +618,7 @@ func shorten(text string, limit int) string {
 	return string(runes[:limit-1]) + "…"
 }
 
-// AgentChats maps each agent's own chat IDs in a project to Tether's session IDs, keyed "agent/id".
+// AgentChats maps each agent's own chat IDs in a project to Ducorin's session IDs, keyed "agent/id".
 func (library *Library) AgentChats(projectID string) map[string]string {
 	files, err := library.projectFiles(projectID)
 	if err != nil {

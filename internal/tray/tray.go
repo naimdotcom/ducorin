@@ -8,11 +8,11 @@ import (
 
 	"fyne.io/systray"
 
-	"tether/internal/autostart"
-	"tether/internal/browser"
-	"tether/internal/power"
-	"tether/internal/server"
-	"tether/internal/store"
+	"ducorin/internal/autostart"
+	"ducorin/internal/browser"
+	"ducorin/internal/power"
+	"ducorin/internal/server"
+	"ducorin/internal/store"
 )
 
 //go:embed trayicon.png
@@ -44,7 +44,7 @@ func onReady(appName string, appServer *server.Server, database *store.Store) {
 	openPhoneItem := systray.AddMenuItem("Open on phone…", "")
 	settingsItem := systray.AddMenuItem("Security settings…", "")
 	systray.AddSeparator()
-	keepAwakeItem := systray.AddMenuItemCheckbox(keepAwakeLabel, "Stops sleep while plugged in, so Tether and Claude keep working", false)
+	keepAwakeItem := systray.AddMenuItemCheckbox(keepAwakeLabel, "Stops sleep while plugged in, so Ducorin and Claude keep working", false)
 	if !power.Supported() {
 		keepAwakeItem.Hide()
 	} else if value, _, _ := database.Setting(settingKeepAwake); value == "true" {

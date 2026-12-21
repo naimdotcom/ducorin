@@ -9,7 +9,7 @@ const macSupported = true
 func startMac() {}
 
 func showOnMac(message Message) error {
-	args := []string{"--app-name=Tether"}
+	args := []string{"--app-name=Ducorin"}
 	if message.Tag != "" {
 		args = append(args, "--hint=string:x-canonical-private-synchronous:"+message.Tag)
 	}

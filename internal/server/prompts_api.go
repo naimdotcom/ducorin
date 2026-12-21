@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 const maxPromptBodyBytes = 64 << 10

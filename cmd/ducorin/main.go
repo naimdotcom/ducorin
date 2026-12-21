@@ -11,29 +11,29 @@ import (
 	"path/filepath"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/agent/claude"
-	"tether/internal/agent/shared"
-	"tether/internal/auth"
-	"tether/internal/autostart"
-	"tether/internal/browser"
-	"tether/internal/config"
-	"tether/internal/demo"
-	"tether/internal/git"
-	"tether/internal/hooks"
-	"tether/internal/network"
-	"tether/internal/notify"
-	"tether/internal/schedule"
-	"tether/internal/secrets"
-	"tether/internal/server"
-	"tether/internal/sessions"
-	"tether/internal/speech"
-	"tether/internal/store"
-	"tether/internal/tray"
-	"tether/web"
+	"ducorin/internal/agent"
+	"ducorin/internal/agent/claude"
+	"ducorin/internal/agent/shared"
+	"ducorin/internal/auth"
+	"ducorin/internal/autostart"
+	"ducorin/internal/browser"
+	"ducorin/internal/config"
+	"ducorin/internal/demo"
+	"ducorin/internal/git"
+	"ducorin/internal/hooks"
+	"ducorin/internal/network"
+	"ducorin/internal/notify"
+	"ducorin/internal/schedule"
+	"ducorin/internal/secrets"
+	"ducorin/internal/server"
+	"ducorin/internal/sessions"
+	"ducorin/internal/speech"
+	"ducorin/internal/store"
+	"ducorin/internal/tray"
+	"ducorin/web"
 )
 
-const AppName = "Tether"
+const AppName = "Ducorin"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "addon" {
@@ -76,7 +76,7 @@ func main() {
 	if *portOverride > 0 {
 		settings.Port = *portOverride
 	}
-	database, err := store.Open(filepath.Join(configDir, "tether.db"))
+	database, err := store.Open(filepath.Join(configDir, "ducorin.db"))
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
@@ -120,7 +120,7 @@ func main() {
 	}
 	hub := hooks.NewHub(library, notifier)
 	hub.SetStore(database)
-	// Claude processes end with Tether: their input closes when it exits, and Claude Code then exits too.
+	// Claude processes end with Ducorin: their input closes when it exits, and Claude Code then exits too.
 	claudeRunner := claude.New(library, hub, settings.AllowedRoots, "")
 	claudeRunner.SetStore(database)
 	capabilities := agent.NewCapabilitiesCache(database)
@@ -245,7 +245,7 @@ func setupLogging() string {
 	if err != nil {
 		return ""
 	}
-	logPath := filepath.Join(configDir, "tether.log")
+	logPath := filepath.Join(configDir, "ducorin.log")
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return ""

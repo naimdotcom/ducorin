@@ -13,12 +13,12 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/secrets"
-	"tether/internal/store"
+	"ducorin/internal/secrets"
+	"ducorin/internal/store"
 )
 
 const (
-	cookieName = "tether_session"
+	cookieName = "ducorin_session"
 	// Chrome caps cookie lifetime at 400 days; the database enforces the real limit (sessionIdleLimit).
 	cookieMaxAgeSeconds = 400 * 24 * 60 * 60
 	sessionIdleLimit    = 30 * 24 * time.Hour
@@ -33,7 +33,7 @@ const (
 	settingTOTPLastStep = "totp_last_step"
 )
 
-// Auth decides who may use Tether: this computer before setup, any device only with a login session after.
+// Auth decides who may use Ducorin: this computer before setup, any device only with a login session after.
 type Auth struct {
 	store   *store.Store
 	secrets secrets.Store
@@ -148,7 +148,7 @@ var publicAPIPaths = map[string]bool{
 func (auth *Auth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !sameOriginOrSafe(request) {
-			writeError(writer, http.StatusForbidden, "This request came from another website, so Tether refused it.")
+			writeError(writer, http.StatusForbidden, "This request came from another website, so Ducorin refused it.")
 			return
 		}
 		isHook := request.Method == http.MethodPost && request.URL.Path == "/api/hook"
@@ -190,8 +190,8 @@ const SessionCookieName = cookieName
 
 // Messages people may see in the app, shared so the same problem is worded the same everywhere.
 const (
-	LocalOnlyMessage  = "This can only be done on the computer running Tether."
-	BadRequestMessage = "Tether couldn't read that request. Reload the page and try again."
+	LocalOnlyMessage  = "This can only be done on the computer running Ducorin."
+	BadRequestMessage = "Ducorin couldn't read that request. Reload the page and try again."
 )
 
 // LoggedIn says whether the request carries a valid login session.

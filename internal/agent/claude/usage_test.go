@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/agent"
+	"ducorin/internal/agent"
 )
 
 func TestParsePlanLimits(t *testing.T) {

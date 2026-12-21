@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 type historyAPI struct {

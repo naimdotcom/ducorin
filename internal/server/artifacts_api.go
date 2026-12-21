@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"tether/internal/agent"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/store"
 )
 
 const (

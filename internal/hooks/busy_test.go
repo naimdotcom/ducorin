@@ -2,22 +2,22 @@ package hooks
 
 import "testing"
 
-func TestBusyChatsCountsOnlyChatsTetherRuns(t *testing.T) {
+func TestBusyChatsCountsOnlyChatsDucorinRuns(t *testing.T) {
 	hub, _ := newTestHub(t)
 	if busy := hub.BusyChats(); busy != 0 {
 		t.Fatalf("empty hub busy = %d", busy)
 	}
 
-	hub.SetTetherProcess("app", "working", true)
+	hub.SetDucorinProcess("app", "working", true)
 	hub.SetActivity("app", "working", StatusWorking)
-	hub.SetTetherProcess("app", "idle", true)
+	hub.SetDucorinProcess("app", "idle", true)
 	hub.SetActivity("app", "idle", StatusIdle)
-	hub.SetTetherProcess("app", "queued", true)
+	hub.SetDucorinProcess("app", "queued", true)
 	hub.SetActivity("app", "queued", StatusIdle)
 	hub.SetQueue("app", "queued", QueueState{Items: []QueueItem{{ID: "1", Text: "next"}}})
-	hub.SetTetherProcess("app", "paused", true)
+	hub.SetDucorinProcess("app", "paused", true)
 	hub.SetQueue("app", "paused", QueueState{Paused: true, Items: []QueueItem{{ID: "2", Text: "later"}}})
-	// A Claude Code in a terminal: Tether quitting does not stop it.
+	// A Claude Code in a terminal: Ducorin quitting does not stop it.
 	hub.SetActivity("app", "terminal", StatusWorking)
 
 	if busy := hub.BusyChats(); busy != 2 {

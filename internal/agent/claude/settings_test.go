@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
-	"tether/internal/sessions"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -48,7 +48,7 @@ func TestConfigureRunningSessionSendsControlRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the turn to end", func() bool {
-		return fixture.attention.read(func(a *fakeAttention) bool { return a.tether && lastActivity(a) == hooks.StatusIdle })
+		return fixture.attention.read(func(a *fakeAttention) bool { return a.ducorin && lastActivity(a) == hooks.StatusIdle })
 	})
 	if err := fixture.runner.Configure(testProject, testSession, agent.Settings{Model: "haiku", Mode: "acceptEdits", Effort: "max"}); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestConfigureStoppedSessionAppliesAtNextStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the turn to end", func() bool {
-		return fixture.attention.read(func(a *fakeAttention) bool { return a.tether && lastActivity(a) == hooks.StatusIdle })
+		return fixture.attention.read(func(a *fakeAttention) bool { return a.ducorin && lastActivity(a) == hooks.StatusIdle })
 	})
 	logged, _ := os.ReadFile(fixture.logPath)
 	if !strings.Contains(string(logged), "--model=sonnet") || !strings.Contains(string(logged), "--effort=low") {

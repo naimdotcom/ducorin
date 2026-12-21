@@ -13,7 +13,7 @@ import (
 
 const (
 	runKeyPath = `Software\Microsoft\Windows\CurrentVersion\Run`
-	valueName  = "Tether"
+	valueName  = "Ducorin"
 )
 
 func executablePath() string {

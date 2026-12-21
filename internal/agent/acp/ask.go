@@ -8,12 +8,12 @@ import (
 	"strings"
 	"sync"
 
-	"tether/internal/agent"
+	"ducorin/internal/agent"
 )
 
 // Ask runs a single prompt in a throwaway temp folder with no project access or session persistence.
 func (driver *Agent) Ask(ctx context.Context, prompt, model string) (string, error) {
-	tempDir, err := os.MkdirTemp("", "tether-commit-msg-*")
+	tempDir, err := os.MkdirTemp("", "ducorin-commit-msg-*")
 	if err != nil {
 		return "", err
 	}
@@ -89,7 +89,7 @@ func (c *textCollector) request(method string, _ json.RawMessage) (any, error) {
 		denied.Outcome.Outcome = "cancelled"
 		return denied, nil
 	}
-	return nil, &rpcError{Code: methodNotFound, Message: "Tether does not handle " + method}
+	return nil, &rpcError{Code: methodNotFound, Message: "Ducorin does not handle " + method}
 }
 
 func (c *textCollector) text() string {

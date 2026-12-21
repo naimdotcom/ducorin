@@ -16,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/agent/shared"
-	"tether/internal/hooks"
+	"ducorin/internal/agent"
+	"ducorin/internal/agent/shared"
+	"ducorin/internal/hooks"
 )
 
 const (
@@ -145,7 +145,7 @@ type session struct {
 	options choices
 	// replaying is set while session/load sends the history that is already saved.
 	replaying bool
-	// importing is set while that history is being copied from a chat made outside Tether.
+	// importing is set while that history is being copied from a chat made outside Ducorin.
 	importing   bool
 	said        []map[string]any
 	working     bool
@@ -235,7 +235,7 @@ func (driver *Agent) neverOffer() []string {
 }
 
 // apply switches the running session to the chosen settings. An empty model or effort keeps the agent's
-// own; an empty mode is the first one Tether offers, which is what the phone shows as selected.
+// own; an empty mode is the first one Ducorin offers, which is what the phone shows as selected.
 func (chat *session) apply(settings agent.Settings) error {
 	chat.mutex.Lock()
 	options := maps.Clone(chat.options)
@@ -320,7 +320,7 @@ func (driver *Agent) register(chat *session) *session {
 	chat.mutex.Lock()
 	chat.idleTimer = time.AfterFunc(idleTimeout, chat.closeIfIdle)
 	chat.mutex.Unlock()
-	driver.host.Attention.SetTetherProcess(chat.project, chat.id, true)
+	driver.host.Attention.SetDucorinProcess(chat.project, chat.id, true)
 	return chat
 }
 
@@ -683,10 +683,10 @@ func mergeCall(known *toolCall, update toolCall) {
 	}
 }
 
-// request answers the only thing Tether lets an agent ask of it: permission to run a tool.
+// request answers the only thing Ducorin lets an agent ask of it: permission to run a tool.
 func (chat *session) request(method string, params json.RawMessage) (any, error) {
 	if method != "session/request_permission" {
-		return nil, &rpcError{Code: methodNotFound, Message: "Tether does not handle " + method}
+		return nil, &rpcError{Code: methodNotFound, Message: "Ducorin does not handle " + method}
 	}
 	var asked permissionParams
 	if err := json.Unmarshal(params, &asked); err != nil {
@@ -749,7 +749,7 @@ func (chat *session) exited(running *client, waitError error) {
 	if !registered {
 		return
 	}
-	driver.host.Attention.SetTetherProcess(chat.project, chat.id, false)
+	driver.host.Attention.SetDucorinProcess(chat.project, chat.id, false)
 	driver.host.Attention.SetActivity(chat.project, chat.id, hooks.StatusIdle)
 	if !stopping {
 		problem := running.stderr.LastLine()
@@ -874,7 +874,7 @@ func (listener *probe) notify(_ string, params json.RawMessage) {
 }
 
 func (listener *probe) request(method string, _ json.RawMessage) (any, error) {
-	return nil, &rpcError{Code: methodNotFound, Message: "Tether does not handle " + method}
+	return nil, &rpcError{Code: methodNotFound, Message: "Ducorin does not handle " + method}
 }
 
 // Version returns the program's path and what it says its version is.

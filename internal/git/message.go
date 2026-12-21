@@ -15,11 +15,11 @@ import (
 )
 
 const (
-	messageTimeout         = 60 * time.Second
-	maxCommitDiffBytes     = 30 * 1024
-	defaultClaudeMsgModel  = "haiku"
-	SettingCommitMsgAgent  = "commit_message.agent"
-	SettingCommitMsgModel  = "commit_message.model"
+	messageTimeout        = 60 * time.Second
+	maxCommitDiffBytes    = 30 * 1024
+	defaultClaudeMsgModel = "haiku"
+	SettingCommitMsgAgent = "commit_message.agent"
+	SettingCommitMsgModel = "commit_message.model"
 )
 
 // CommitMessageSettings chooses which agent and model draft commit messages.
@@ -114,7 +114,7 @@ func ClaudeMessageArgs(model string) []string {
 
 // RunClaudeMessagePrompt runs claude -p in an isolated temp folder and returns stdout.
 func RunClaudeMessagePrompt(ctx context.Context, claudePath string, env []string, model, prompt string) (string, error) {
-	tempDir, err := os.MkdirTemp("", "tether-commit-msg-*")
+	tempDir, err := os.MkdirTemp("", "ducorin-commit-msg-*")
 	if err != nil {
 		return "", err
 	}

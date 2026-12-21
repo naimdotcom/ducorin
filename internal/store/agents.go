@@ -3,7 +3,7 @@ package store
 import (
 	"time"
 
-	"tether/internal/agent"
+	"ducorin/internal/agent"
 )
 
 type AgentRecord = agent.Record

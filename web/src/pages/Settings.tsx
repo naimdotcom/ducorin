@@ -17,6 +17,7 @@ import { apiPost, useApi } from '../api'
 import type { ArtifactSettings } from '../chat/artifactHelpers'
 import { agentName, useAgents } from '../chat/useAgent'
 import IconLink from '../components/IconLink'
+import { InstallRow } from '../components/InstallPrompt'
 import Appearance from '../settings/Appearance'
 import type { ThemeState } from '../theme'
 import type { CommitMessageSettings } from '../types'
@@ -108,6 +109,8 @@ export default function Settings({ onSignedOut, theme }: SettingsProps) {
         </IconLink>
         <h1>Settings</h1>
       </header>
+
+      <InstallRow />
 
       <div className="settings-section-label">Appearance</div>
       <Appearance theme={theme} />

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// ScheduleSource says where a schedule was made: in the app, or in a project's .tether/schedules.json.
+// ScheduleSource says where a schedule was made: in the app, or in a project's .ducorin/schedules.json.
 type ScheduleSource string
 
 const (

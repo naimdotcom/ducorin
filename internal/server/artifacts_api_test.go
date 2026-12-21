@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 func TestArtifactsAPIAllowsOnlyMDAndHTMLInAllowedRoots(t *testing.T) {
@@ -48,7 +48,7 @@ func TestArtifactsAPIAllowsOnlyMDAndHTMLInAllowedRoots(t *testing.T) {
 	_ = os.WriteFile(outsideMD, []byte("# Outside"), 0o600)
 	_ = os.Symlink(outsideMD, symlinkMD)
 
-	db, err := store.Open(filepath.Join(root, "tether.db"))
+	db, err := store.Open(filepath.Join(root, "ducorin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,13 +115,13 @@ func TestEnsureGitInfoExclude(t *testing.T) {
 	if err := os.WriteFile(excludeFile, []byte("# existing"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ensureGitInfoExclude(project, ".tether-artifacts/")
-	ensureGitInfoExclude(project, ".tether-artifacts/")
+	ensureGitInfoExclude(project, ".ducorin-artifacts/")
+	ensureGitInfoExclude(project, ".ducorin-artifacts/")
 	got, err := os.ReadFile(excludeFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "# existing\n.tether-artifacts/\n"
+	want := "# existing\n.ducorin-artifacts/\n"
 	if string(got) != want {
 		t.Fatalf("got %q, want %q", string(got), want)
 	}

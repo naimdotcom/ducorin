@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 const maxSearchResults = 50

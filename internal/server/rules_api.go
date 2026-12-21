@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"tether/internal/hooks"
-	"tether/internal/store"
+	"ducorin/internal/hooks"
+	"ducorin/internal/store"
 )
 
 const maxRuleBodyBytes = 8 << 10

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/hooks"
-	"tether/internal/notify"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/hooks"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func newUpdateTestHub(t *testing.T) *hooks.Hub {
@@ -31,7 +31,7 @@ func newUpdateTestHub(t *testing.T) *hooks.Hub {
 
 func TestRestartWhenIdleWaitsForBusyChats(t *testing.T) {
 	hub := newUpdateTestHub(t)
-	hub.SetTetherProcess("app", "chat", true)
+	hub.SetDucorinProcess("app", "chat", true)
 	hub.SetActivity("app", "chat", hooks.StatusWorking)
 	quit := make(chan struct{}, 1)
 	mux := http.NewServeMux()

@@ -1,7 +1,7 @@
-// Package secrets keeps the authenticator secret in Tether's own 0600 database inside the 0700 data folder.
+// Package secrets keeps the authenticator secret in Ducorin's own 0600 database inside the 0700 data folder.
 package secrets
 
-import "tether/internal/store"
+import "ducorin/internal/store"
 
 // Store holds the one authenticator (TOTP) secret. Load returns "" when none is saved yet.
 type Store interface {

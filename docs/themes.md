@@ -1,9 +1,9 @@
 # Custom themes
 
-A theme is one JSON file, like an agent add-on. Put it in Tether's themes folder on the computer:
+A theme is one JSON file, like an agent add-on. Put it in Ducorin's themes folder on the computer:
 
-- macOS: `~/Library/Application Support/Tether/themes/`
-- Windows: `%APPDATA%\Tether\themes\`
+- macOS: `~/Library/Application Support/Ducorin/themes/`
+- Windows: `%APPDATA%\Ducorin\themes\`
 
 Then open **Settings → Appearance → More themes** on any device and tap **Reload**. Your theme shows under
 **Your themes**; a file with a mistake shows the reason there instead.

@@ -43,7 +43,7 @@ jobs:
       - if: runner.os != 'Windows'
         run: go test ./...
       - if: runner.os == 'Windows'
-        run: go build -trimpath -ldflags="-s -w -H=windowsgui" -o bin/tether.exe ./cmd/tether
+        run: go build -trimpath -ldflags="-s -w -H=windowsgui" -o bin/ducorin.exe ./cmd/ducorin
 
   cross-compile:
     name: Cross-compile
@@ -65,13 +65,13 @@ jobs:
           CGO_ENABLED: "0"
           GOOS: linux
           GOARCH: amd64
-        run: go build -trimpath -ldflags="-s -w" -o bin/tether-linux ./cmd/tether
+        run: go build -trimpath -ldflags="-s -w" -o bin/ducorin-linux ./cmd/ducorin
       - name: Build Windows amd64
         env:
           CGO_ENABLED: "0"
           GOOS: windows
           GOARCH: amd64
-        run: go build -trimpath -ldflags="-s -w -H=windowsgui" -o bin/tether.exe ./cmd/tether
+        run: go build -trimpath -ldflags="-s -w -H=windowsgui" -o bin/ducorin.exe ./cmd/ducorin
 
   govulncheck:
     name: Vulnerability check

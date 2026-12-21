@@ -456,7 +456,7 @@ func TestParseRefusals(t *testing.T) {
 	}
 }
 
-func TestParseRefusesPromisesTetherCannotKeep(t *testing.T) {
+func TestParseRefusesPromisesDucorinCannotKeep(t *testing.T) {
 	const base = `{"format":1,"id":"x","name":"X","protocol":"command",`
 	tests := map[string]string{
 		"command.installHelp": base + `"command":{"name":"x","installHelp":"javascript:alert(1)"},"features":{}}`,

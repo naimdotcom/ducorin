@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/network"
-	"tether/internal/notify"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/network"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func TestRedactLogLine(t *testing.T) {
@@ -69,7 +69,7 @@ func TestRedactLogLine(t *testing.T) {
 
 func TestReadLogTail(t *testing.T) {
 	dir := t.TempDir()
-	logPath := filepath.Join(dir, "tether.log")
+	logPath := filepath.Join(dir, "ducorin.log")
 	var builder strings.Builder
 	for i := 1; i <= 150; i++ {
 		builder.WriteString("line ")
@@ -97,7 +97,7 @@ func TestHandleDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logPath := filepath.Join(dir, "tether.log")
+	logPath := filepath.Join(dir, "ducorin.log")
 	if err := os.WriteFile(logPath, []byte("2026/12/16 login http://127.0.0.1:7878/api/auth/local?token=secret123&next=%2F\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

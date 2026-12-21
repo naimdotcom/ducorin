@@ -3,6 +3,7 @@ package claude
 import (
 	"bufio"
 	"context"
+	"ducorin/internal/agent"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"tether/internal/agent"
 	"time"
 )
 

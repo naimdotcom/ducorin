@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 // SettingAutoRules turns auto-rules on; they are off until the user turns them on.

@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 // Kind says why a notification is sent; preferences can switch kinds off.

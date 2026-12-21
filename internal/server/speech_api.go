@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"tether/internal/speech"
+	"ducorin/internal/speech"
 )
 
 const speechInstallTimeout = 5 * time.Minute

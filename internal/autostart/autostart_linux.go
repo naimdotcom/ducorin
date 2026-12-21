@@ -12,7 +12,7 @@ import (
 
 const desktopTemplate = `[Desktop Entry]
 Type=Application
-Name=Tether
+Name=Ducorin
 Comment=Remote control for Claude Code
 Exec=%s
 Terminal=false
@@ -24,7 +24,7 @@ func desktopPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "autostart", "tether.desktop"), nil
+	return filepath.Join(dir, "autostart", "ducorin.desktop"), nil
 }
 
 func executablePath() string {

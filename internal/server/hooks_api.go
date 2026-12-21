@@ -6,8 +6,8 @@ import (
 	"log"
 	"net/http"
 
-	"tether/internal/auth"
-	"tether/internal/hooks"
+	"ducorin/internal/auth"
+	"ducorin/internal/hooks"
 )
 
 // hookPath receives every Claude Code hook event (configured as an "http" hook in Claude Code's settings).

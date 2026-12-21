@@ -1,6 +1,6 @@
-# Contributing to Tether
+# Contributing to Ducorin
 
-Thank you for your interest in contributing to Tether.
+Thank you for your interest in contributing to Ducorin.
 
 ## Setup
 
@@ -19,7 +19,7 @@ make build
 For local development with UI hot reload, run the Go server and Vite in two terminals:
 
 ```sh
-go run ./cmd/tether
+go run ./cmd/ducorin
 ```
 
 ```sh
@@ -30,7 +30,7 @@ Or run the self-contained demo mode without Claude Code or Tailscale:
 
 ```sh
 make build
-./bin/tether --demo
+./bin/ducorin --demo
 ```
 
 ## Checks to run
@@ -62,4 +62,4 @@ Please follow the project rules in [CLAUDE.md](CLAUDE.md):
 - Explain what changed and why.
 - Include screenshots or a short recording for UI changes.
 - Verify that all checks above pass.
-- Note that Tether is open source under the [Apache License 2.0](LICENSE), and contributions are licensed under the same terms.
+- Note that Ducorin is open source under the [Apache License 2.0](LICENSE), and contributions are licensed under the same terms.

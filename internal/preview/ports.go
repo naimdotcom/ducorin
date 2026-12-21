@@ -35,7 +35,7 @@ const firstUserPort = 1024
 
 const listTimeout = 5 * time.Second
 
-// ListPorts lists ports this user's programs listen on, leaving out the ports in hidden (Tether's own).
+// ListPorts lists ports this user's programs listen on, leaving out the ports in hidden (Ducorin's own).
 func ListPorts(ctx context.Context, hidden ...int) ([]Port, error) {
 	if runtime.GOOS == "windows" {
 		return nil, ErrUnsupported

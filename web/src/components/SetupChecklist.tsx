@@ -6,7 +6,7 @@ import { useAgents } from '../chat/useAgent'
 import { currentSubscription, pushSupport, turnOnPush } from '../push'
 import './setupChecklist.css'
 
-const dismissedStorageKey = 'tether.setupChecklistDismissed'
+const dismissedStorageKey = 'ducorin.setupChecklistDismissed'
 
 type DiagnosticStatus = 'ok' | 'warning' | 'problem'
 
@@ -194,7 +194,7 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
       done: phoneSignedIn,
       fix: (
         <>
-          <span>Open Tether on your phone over Tailscale and sign in.</span>
+          <span>Open Ducorin on your phone over Tailscale and sign in.</span>
           <Link className="setup-checklist-link" href="/connect">
             Show QR code
           </Link>
@@ -220,8 +220,8 @@ export default function SetupChecklist({ local, alwaysShow = false }: { local: b
             {!local && devicePush === 'blocked'
               ? 'Allow notifications for this site in your browser settings.'
               : !local && devicePush === 'insecure'
-                ? 'Open Tether over HTTPS so your browser allows notifications.'
-                : 'Open Tether on your phone over HTTPS and enable notifications.'}
+                ? 'Open Ducorin over HTTPS so your browser allows notifications.'
+                : 'Open Ducorin on your phone over HTTPS and enable notifications.'}
           </span>
           <Link className="setup-checklist-link" href="/settings/notifications">
             Notification settings

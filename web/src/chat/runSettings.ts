@@ -5,7 +5,7 @@ export function offeredModes(modes: Choice[], model: ModelOption | undefined, cu
   return modes.filter((mode) => mode.id !== 'auto' || (model?.supportsAutoMode ?? false) || currentMode === 'auto')
 }
 
-// Modes set outside Tether, which no add-on file offers.
+// Modes set outside Ducorin, which no add-on file offers.
 const outsideModeLabels: Record<string, string> = { bypassPermissions: 'Bypass permissions', dontAsk: "Don't ask" }
 
 export function modeLabel(mode: string, modes: Choice[]): string {
@@ -17,7 +17,7 @@ export function effortLabel(effort: string, efforts: Choice[]): string {
   return efforts.find((choice) => choice.id === effort)?.label ?? effort
 }
 
-// The model list names Claude Code's default "default"; Tether stores it as '' so no --model is passed.
+// The model list names Claude Code's default "default"; Ducorin stores it as '' so no --model is passed.
 export function modelValue(option: ModelOption): string {
   return option.value === 'default' ? '' : option.value
 }
@@ -64,8 +64,8 @@ export function shortModelName(id: string): string {
 
 export const defaultSettings: RunSettings = { model: '', mode: '', effort: '' }
 
-const newChatSettingsKey = 'tether.newChatSettings'
-const newChatAgentKey = 'tether.newChatAgent'
+const newChatSettingsKey = 'ducorin.newChatSettings'
+const newChatAgentKey = 'ducorin.newChatAgent'
 
 // The agent last used in this project, else the last one used anywhere.
 export function loadNewChatAgent(projectId: string): string | undefined {

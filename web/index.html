@@ -7,14 +7,14 @@
     <meta name="theme-color" content="#161412" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <title>Tether</title>
+    <title>Ducorin</title>
     <script>
       // Pick the saved theme before the first paint (theme.ts does the same once the app runs).
       try {
         var root = document.documentElement
-        var theme = localStorage.getItem('tether.theme') || 'auto'
+        var theme = localStorage.getItem('ducorin.theme') || 'auto'
         if (theme.indexOf('custom:') === 0) {
-          var custom = JSON.parse(localStorage.getItem('tether.theme.custom') || 'null')
+          var custom = JSON.parse(localStorage.getItem('ducorin.theme.custom') || 'null')
           if (custom && 'custom:' + custom.id === theme) {
             theme = custom.base === 'light' ? 'ember-light' : 'ember-dark'
             for (var name in custom.colors) root.style.setProperty('--' + name, custom.colors[name])

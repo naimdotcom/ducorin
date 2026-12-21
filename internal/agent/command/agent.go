@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/agent/shared"
-	"tether/internal/hooks"
+	"ducorin/internal/agent"
+	"ducorin/internal/agent/shared"
+	"ducorin/internal/hooks"
 )
 
 const (
@@ -260,7 +260,7 @@ func (driver *Agent) start(project, id string, chat shared.Transcript, run hooks
 	opened()
 	chat.Message("user", []map[string]any{{"type": "text", "text": prompt}})
 	attention := driver.host.Attention
-	attention.SetTetherProcess(project, id, true)
+	attention.SetDucorinProcess(project, id, true)
 	attention.SetProblem(project, id, "")
 	attention.SetRun(project, id, run)
 	attention.SetActivity(project, id, hooks.StatusWorking)
@@ -297,7 +297,7 @@ func (driver *Agent) finish(key string, current *turn, failure error, stopped bo
 
 	attention := driver.host.Attention
 	attention.SetRun(current.project, current.id, run)
-	attention.SetTetherProcess(current.project, current.id, false)
+	attention.SetDucorinProcess(current.project, current.id, false)
 	switch {
 	case stopped:
 		attention.SetActivity(current.project, current.id, hooks.StatusIdle)

@@ -1,4 +1,4 @@
-module tether
+module ducorin
 
 go 1.26.0
 

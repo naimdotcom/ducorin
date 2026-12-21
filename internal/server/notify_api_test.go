@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/auth"
-	"tether/internal/network"
-	"tether/internal/notify"
-	"tether/internal/store"
+	"ducorin/internal/auth"
+	"ducorin/internal/network"
+	"ducorin/internal/notify"
+	"ducorin/internal/store"
 )
 
 type memorySecrets struct{ secret string }

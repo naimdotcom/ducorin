@@ -45,7 +45,7 @@ function runningCountForAgent(
 ): number {
   if (!attention) return 0
   let count = 0
-  for (const [key, isRunning] of Object.entries(attention.tether)) {
+  for (const [key, isRunning] of Object.entries(attention.ducorin)) {
     if (!isRunning) continue
     const status = attention.sessions[key]
     if (status === 'idle') continue
@@ -66,7 +66,7 @@ function agentStateLabel(agent: Agent, runningCount: number): { text: string; to
 export default function NewChat({ projectId }: { projectId: string }) {
   const encodedProject = encodeURIComponent(projectId)
   const projectPath = `/p/${encodedProject}`
-  const draftKey = `tether.draft.${projectId}/new`
+  const draftKey = `ducorin.draft.${projectId}/new`
   const projects = useApi<Project[]>('/api/projects')
   const prompts = useApi<SavedPrompt[]>('/api/prompts')
   const attention = useAttention()

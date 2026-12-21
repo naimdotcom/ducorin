@@ -2,7 +2,7 @@ package store
 
 import "time"
 
-// PermissionRule lets Tether allow a permission request by itself. Project "" means every project;
+// PermissionRule lets Ducorin allow a permission request by itself. Project "" means every project;
 // Pattern is how the request's command starts (for tools that run commands).
 type PermissionRule struct {
 	ID        int64     `json:"id"`

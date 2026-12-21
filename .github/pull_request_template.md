@@ -8,7 +8,7 @@ What does this pull request change and why?
 - [ ] `go test ./...`
 - [ ] `npm --prefix web run lint`
 - [ ] `npm --prefix web run build`
-- [ ] `make build` (verified locally with `./bin/tether` or `./bin/tether --demo`)
+- [ ] `make build` (verified locally with `./bin/ducorin` or `./bin/ducorin --demo`)
 
 ## UI changes (if any)
 

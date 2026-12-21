@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 const (

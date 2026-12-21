@@ -18,13 +18,13 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 const (
-	// settingPasskeyUser is the random user handle passkeys are registered under; Tether has one user.
+	// settingPasskeyUser is the random user handle passkeys are registered under; Ducorin has one user.
 	settingPasskeyUser    = "passkey_user_id"
-	ceremonyCookieName    = "tether_passkey"
+	ceremonyCookieName    = "ducorin_passkey"
 	ceremonyLifetime      = 5 * time.Minute
 	maxPasskeyNameRunes   = 60
 	passkeyOnlyOverHTTPS  = "Passkeys only work on your phone's https address from the Connect page."
@@ -78,15 +78,15 @@ func (list *ceremonies) finish(request *http.Request, now time.Time) (ceremony, 
 	return found, ok && now.Before(found.expires)
 }
 
-// passkeyUser is Tether's single user as the WebAuthn library sees it.
+// passkeyUser is Ducorin's single user as the WebAuthn library sees it.
 type passkeyUser struct {
 	id          []byte
 	credentials []webauthn.Credential
 }
 
 func (user passkeyUser) WebAuthnID() []byte                         { return user.id }
-func (user passkeyUser) WebAuthnName() string                       { return "Tether" }
-func (user passkeyUser) WebAuthnDisplayName() string                { return "Tether" }
+func (user passkeyUser) WebAuthnName() string                       { return "Ducorin" }
+func (user passkeyUser) WebAuthnDisplayName() string                { return "Ducorin" }
 func (user passkeyUser) WebAuthnCredentials() []webauthn.Credential { return user.credentials }
 
 func (auth *Auth) passkeyUser() (passkeyUser, error) {
@@ -134,7 +134,7 @@ func relyingParty(request *http.Request) (*webauthn.WebAuthn, error) {
 	}
 	return webauthn.New(&webauthn.Config{
 		RPID:          host,
-		RPDisplayName: "Tether",
+		RPDisplayName: "Ducorin",
 		RPOrigins:     []string{"https://" + request.Host},
 	})
 }

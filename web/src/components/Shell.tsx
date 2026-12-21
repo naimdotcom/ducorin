@@ -253,7 +253,7 @@ function DesktopSidebar({
       <div className="sidebar-brand">
         <Link className="sidebar-brand-link" href="/">
           <AppMark />
-          <span>Tether</span>
+          <span>Ducorin</span>
         </Link>
       </div>
 

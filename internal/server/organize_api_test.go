@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func TestOrganizeAndSearchEndpoints(t *testing.T) {

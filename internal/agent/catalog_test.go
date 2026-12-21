@@ -236,7 +236,7 @@ func TestPromptIncludesRequiredGuidanceAndValidExample(t *testing.T) {
 	prompt := Prompt()
 	for _, want := range []string{
 		"https://agentclientprotocol.com/get-started/registry",
-		"tether addon check <file>",
+		"ducorin addon check <file>",
 		"Settings > Add-ons",
 		`"acp"`,
 	} {

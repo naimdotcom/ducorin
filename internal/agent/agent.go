@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Agent is one coding agent that Tether can start and drive.
+// Agent is one coding agent that Ducorin can start and drive.
 type Agent interface {
 	Manifest() Manifest
 	NewSession(project string, settings Settings, message Message) (string, error)
@@ -49,9 +49,9 @@ func (message notInstalledError) Is(target error) bool { return target == ErrNot
 func NotInstalled(message string) error { return notInstalledError(message) }
 
 var (
-	ErrOutsideRoots  = errors.New("this folder is outside the folders Tether may run Claude in (allowedRoots in Tether's config.json)")
+	ErrOutsideRoots  = errors.New("this folder is outside the folders Ducorin may run Claude in (allowedRoots in Ducorin's config.json)")
 	ErrFolderMissing = errors.New("the project folder no longer exists")
-	ErrNotRunning    = errors.New("Tether is not running Claude for this session")
+	ErrNotRunning    = errors.New("Ducorin is not running Claude for this session")
 	ErrStopping      = errors.New("Claude is stopping for this session; try again in a moment")
 	ErrStopped       = errors.New("Claude stopped for this session; send the message again")
 )
@@ -152,18 +152,18 @@ type Refusal string
 
 func (refusal Refusal) Error() string { return string(refusal) }
 
-// OutsideChat is a chat an agent keeps that was started, or has grown, outside Tether.
+// OutsideChat is a chat an agent keeps that was started, or has grown, outside Ducorin.
 type OutsideChat struct {
 	Agent     string    `json:"agent"`
 	ID        string    `json:"id"`
 	Title     string    `json:"title"`
 	Folder    string    `json:"-"`
 	UpdatedAt time.Time `json:"updatedAt"`
-	// Session is Tether's copy when there is one, which is then behind.
+	// Session is Ducorin's copy when there is one, which is then behind.
 	Session string `json:"session,omitempty"`
 }
 
-// Importer is an agent whose own chats Tether can show and copy in.
+// Importer is an agent whose own chats Ducorin can show and copy in.
 type Importer interface {
 	OutsideChats(project string) ([]OutsideChat, error)
 	Import(project, chat string) (string, error)

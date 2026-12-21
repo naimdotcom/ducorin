@@ -9,6 +9,7 @@ import AgentFilterChips from '../components/AgentFilterChips'
 import EmptyState from '../components/EmptyState'
 import IconLink from '../components/IconLink'
 import NoAgent from '../components/NoAgent'
+import { InstallPopup } from '../components/InstallPrompt'
 import OfflineBanner from '../components/OfflineBanner'
 import PhoneSetupGuide from '../components/PhoneSetupGuide'
 import { HomeSkeleton } from '../components/Skeleton'
@@ -79,6 +80,8 @@ export default function Projects({ local = true }: { local?: boolean }) {
           <OfflineBanner />
         </div>
       )}
+
+      {!isOffline && <InstallPopup />}
 
       {local && attention.data?.phoneSetup && (
         <PhoneSetupGuide setup={attention.data.phoneSetup} />

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 func bashInput(command string) json.RawMessage {

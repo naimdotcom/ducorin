@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"tether/internal/agent"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func TestProjectsCanOnlyBeAddedInsideAllowedFolders(t *testing.T) {
@@ -23,7 +23,7 @@ func TestProjectsCanOnlyBeAddedInsideAllowedFolders(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(root, "escape")); err != nil {
 		t.Fatal(err)
 	}
-	database, err := store.Open(filepath.Join(t.TempDir(), "tether.db"))
+	database, err := store.Open(filepath.Join(t.TempDir(), "ducorin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestProjectsCanOnlyBeAddedInsideAllowedFolders(t *testing.T) {
 }
 
 func TestAgentsListSaysWhichAreNotReady(t *testing.T) {
-	database, err := store.Open(filepath.Join(t.TempDir(), "tether.db"))
+	database, err := store.Open(filepath.Join(t.TempDir(), "ducorin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

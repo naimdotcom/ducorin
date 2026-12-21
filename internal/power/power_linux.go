@@ -28,8 +28,8 @@ func KeepAwake(on bool) error {
 		command := exec.Command(
 			"systemd-inhibit",
 			"--what=idle:sleep",
-			"--who=Tether",
-			"--why=Keep computer awake for Tether",
+			"--who=Ducorin",
+			"--why=Keep computer awake for Ducorin",
 			"--mode=block",
 			"cat",
 		)

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 // CodexRateLimitWindow is one rate limit bucket extracted from Codex token_count events.

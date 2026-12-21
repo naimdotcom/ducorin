@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"tether/internal/agent"
+	"ducorin/internal/agent"
 )
 
 type agentState string

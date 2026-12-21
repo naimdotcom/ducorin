@@ -296,7 +296,7 @@ function DevicePushRow({
           <div className="ui-row-title">Push on this phone</div>
           <div className="ui-row-sub settings-wrap-sub">
             {status.tailscaleHttps
-              ? 'Open Tether over HTTPS to enable push'
+              ? 'Open Ducorin over HTTPS to enable push'
               : 'Enable HTTPS Certificates in Tailscale DNS'}
           </div>
         </div>

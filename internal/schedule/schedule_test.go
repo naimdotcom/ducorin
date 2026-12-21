@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/store"
 )
 
 type fakeRunner struct {
@@ -34,7 +34,7 @@ func (runner *fakeRunner) Send(project, session string, message agent.Message) e
 
 func openStore(t *testing.T) *store.Store {
 	t.Helper()
-	database, err := store.Open(filepath.Join(t.TempDir(), "tether.db"))
+	database, err := store.Open(filepath.Join(t.TempDir(), "ducorin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestFileSchedulesWaitForApproval(t *testing.T) {
 	scheduler := New(database, &fakeRunner{})
 	scheduler.ProjectFolder = func(string) (string, error) { return folder, nil }
 	write := func(content string) {
-		os.MkdirAll(filepath.Join(folder, ".tether"), 0o755)
+		os.MkdirAll(filepath.Join(folder, ".ducorin"), 0o755)
 		if err := os.WriteFile(filepath.Join(folder, FilePath), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}

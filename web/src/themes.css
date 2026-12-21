@@ -1,4 +1,4 @@
-/* Themes follow Claude Code's /theme choices, plus Tether's own Ember pair. <html data-theme> picks one
+/* Themes follow Claude Code's /theme choices, plus Ducorin's own Ember pair. <html data-theme> picks one
    (see theme.ts); Ember is the default. Accent, permission, success, error, warning and diff colors are
    Claude Code's; backgrounds are Claude's warm neutrals, because a terminal has none of its own to borrow. */
 
@@ -91,7 +91,7 @@
   --syntax-meta: #af00db;
 }
 
-/* Ember: Tether's own warm palette from the redesign, and the default. */
+/* Ember: Ducorin's own warm palette from the redesign, and the default. */
 [data-theme='ember-dark'] {
   color-scheme: dark;
   --background: #161412;

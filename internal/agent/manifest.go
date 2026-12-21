@@ -35,7 +35,7 @@ var allowedArgTokens = map[string]bool{
 // Modes with these in their name skip approvals, so they stay hidden even when an add-on forgets to say so.
 var unsafeModeNames = []string{"full-access", "full_access", "fullaccess", "yolo", "bypass", "dangerously"}
 
-// ForbiddenMode reports whether Tether must never offer or start a mode.
+// ForbiddenMode reports whether Ducorin must never offer or start a mode.
 func ForbiddenMode(mode string, neverOffer []string) bool {
 	lower := strings.ToLower(mode)
 	return slices.Contains(neverOffer, mode) || slices.ContainsFunc(unsafeModeNames, func(name string) bool { return strings.Contains(lower, name) })
@@ -212,7 +212,7 @@ func Parse(data []byte) (Manifest, error) {
 	return manifest, nil
 }
 
-// UnavailableFeatures returns the sorted names of features in the manifest that Tether does not know.
+// UnavailableFeatures returns the sorted names of features in the manifest that Ducorin does not know.
 func (manifest Manifest) UnavailableFeatures() []string {
 	if len(manifest.Features.unavailable) == 0 {
 		return nil
@@ -250,7 +250,7 @@ func validateManifest(manifest Manifest) error {
 	return validatePlaceholders(manifest)
 }
 
-// validatePlaceholders checks that Tether has a value for everything the arguments ask for.
+// validatePlaceholders checks that Ducorin has a value for everything the arguments ask for.
 func validatePlaceholders(manifest Manifest) error {
 	used := map[string]bool{}
 	for _, arg := range manifest.Command.Args {

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 func almostEqual(a, b float64) bool {

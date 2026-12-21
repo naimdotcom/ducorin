@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	"tether/internal/auth"
-	"tether/internal/network"
-	"tether/internal/notify"
-	"tether/internal/store"
+	"ducorin/internal/auth"
+	"ducorin/internal/network"
+	"ducorin/internal/notify"
+	"ducorin/internal/store"
 )
 
 type notifyAPI struct {
@@ -121,7 +121,7 @@ func (api *notifyAPI) handleUnsubscribe(writer http.ResponseWriter, request *htt
 func (api *notifyAPI) handleTest(writer http.ResponseWriter, request *http.Request) {
 	report := api.notifier.SendSync(notify.Message{
 		Kind:  notify.KindTest,
-		Title: "Tether",
+		Title: "Ducorin",
 		Body:  "Notifications work. You'll hear this when an agent needs you.",
 		URL:   "/settings",
 		Tag:   "test",

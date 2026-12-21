@@ -9,12 +9,12 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"tether/internal/auth"
-	"tether/internal/hooks"
-	"tether/internal/network"
-	"tether/internal/notify"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/auth"
+	"ducorin/internal/hooks"
+	"ducorin/internal/network"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 type stubSecrets struct{ secret string }
@@ -136,7 +136,7 @@ func TestLocalOnlyEndpointsRequireSessionAndRejectProxy(t *testing.T) {
 	}
 	var cookie *http.Cookie
 	for _, c := range loginRec.Result().Cookies() {
-		if c.Name == "tether_session" {
+		if c.Name == "ducorin_session" {
 			cookie = c
 			break
 		}

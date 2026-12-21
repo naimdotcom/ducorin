@@ -9,9 +9,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"tether/internal/hooks"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func testUI() fstest.MapFS {

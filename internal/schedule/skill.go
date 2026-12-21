@@ -6,19 +6,19 @@ import (
 )
 
 // SkillName is the folder the skill is installed in, under ~/.claude/skills.
-const SkillName = "tether-schedule"
+const SkillName = "ducorin-schedule"
 
-// Skill teaches a coding agent to write .tether/schedules.json, which Tether then shows for approval.
+// Skill teaches a coding agent to write .ducorin/schedules.json, which Ducorin then shows for approval.
 const Skill = `---
-name: tether-schedule
-description: Create or change a Tether schedule that runs a coding agent on a timetable (every morning, every hour, every Monday...). Use when the user asks to schedule, repeat or automate a prompt with Tether.
+name: ducorin-schedule
+description: Create or change a Ducorin schedule that runs a coding agent on a timetable (every morning, every hour, every Monday...). Use when the user asks to schedule, repeat or automate a prompt with Ducorin.
 ---
 
-# Tether schedules
+# Ducorin schedules
 
-Tether runs a coding agent in a project on a timetable. Schedules live in the project, in
-` + "`.tether/schedules.json`" + `. Tether reads the file and lists each schedule in the project's
-Schedules screen. **A new or changed schedule does not run until the user approves it in Tether.**
+Ducorin runs a coding agent in a project on a timetable. Schedules live in the project, in
+` + "`.ducorin/schedules.json`" + `. Ducorin reads the file and lists each schedule in the project's
+Schedules screen. **A new or changed schedule does not run until the user approves it in Ducorin.**
 
 ## File format
 
@@ -39,7 +39,7 @@ Schedules screen. **A new or changed schedule does not run until the user approv
 }
 ` + "```" + `
 
-- ` + "`name`" + ` (required): unique in this file, under 80 characters. Tether matches schedules by name.
+- ` + "`name`" + ` (required): unique in this file, under 80 characters. Ducorin matches schedules by name.
 - ` + "`cron`" + ` (required): five fields, minute hour day-of-month month day-of-week, in the computer's time zone.
   - Every day at 8:00: ` + "`0 8 * * *`" + `
   - Every hour: ` + "`0 * * * *`" + `
@@ -49,17 +49,17 @@ Schedules screen. **A new or changed schedule does not run until the user approv
   - First day of each month at 6:00: ` + "`0 6 1 * *`" + `
 - ` + "`prompt`" + ` (required): exactly what the agent is asked each run. Write it so it works without
   anyone answering questions, since nobody may be watching.
-- ` + "`agent`" + `: claude, codex, gemini, antigravity... Leave empty for Tether's default agent.
+- ` + "`agent`" + `: claude, codex, gemini, antigravity... Leave empty for Ducorin's default agent.
 - ` + "`model`" + `, ` + "`mode`" + `: leave empty for the agent's defaults unless the user asked.
 - ` + "`newChatEachRun`" + `: false (default) keeps every run in one chat, so the agent can compare with
   earlier runs ("since yesterday..."). true starts a fresh chat each time.
 
 ## Steps
 
-1. Read ` + "`.tether/schedules.json`" + ` if it exists, and keep every other schedule in it unchanged.
+1. Read ` + "`.ducorin/schedules.json`" + ` if it exists, and keep every other schedule in it unchanged.
 2. Add or edit the one schedule the user asked for. Ask about the time and time zone if unclear.
 3. Write valid JSON (two-space indent).
-4. Tell the user: "Open this project in Tether, tap ⋯ → Schedules, and approve **<name>**. It runs
+4. Tell the user: "Open this project in Ducorin, tap ⋯ → Schedules, and approve **<name>**. It runs
    only after you approve it, and again needs approval whenever the file changes."
 `
 

@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a problem in Tether
+about: Report a problem in Ducorin
 title: ""
 labels: bug
 ---

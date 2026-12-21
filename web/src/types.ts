@@ -100,19 +100,19 @@ export type PhoneSetup = {
 export type Attention = {
   permissions: PermissionRequest[]
   sessions: Record<string, SessionStatus>
-  tether: Record<string, boolean> // sessions Tether runs a Claude process for
+  ducorin: Record<string, boolean> // sessions Ducorin runs a Claude process for
   elsewhere: Record<string, string> // use from VS Code or a terminal in the last 10 minutes
-  problems: Record<string, string> // why Tether's Claude process stopped
+  problems: Record<string, string> // why Ducorin's Claude process stopped
   runs: Record<string, Run>
   queues?: Record<string, QueueState>
-  updatePending?: boolean // a new version restarts Tether once no chat it runs is busy
+  updatePending?: boolean // a new version restarts Ducorin once no chat it runs is busy
   phoneSetup?: PhoneSetup // Tailscale and HTTPS readiness for connecting a phone
 }
 
-// How Tether runs a session; '' means Claude Code's own default (internal/runner/settings.go).
+// How Ducorin runs a session; '' means Claude Code's own default (internal/runner/settings.go).
 export type RunSettings = { model: string; mode: string; effort: string; agent?: string }
 
-// A session's settings and what Tether's Claude process last reported (internal/hooks/hub.go Run).
+// A session's settings and what Ducorin's Claude process last reported (internal/hooks/hub.go Run).
 export type Run = RunSettings & {
   activeModel: string
   contextUsed: number
@@ -159,7 +159,7 @@ export type Agent = {
   default: boolean
 }
 
-// A chat an agent keeps that Tether has no copy of; session is set when its copy is behind.
+// A chat an agent keeps that Ducorin has no copy of; session is set when its copy is behind.
 export type OutsideChat = { agent: string; id: string; title: string; updatedAt: string; session?: string }
 
 export type FolderList = { path: string; parent: string; folders: { name: string; path: string }[] }

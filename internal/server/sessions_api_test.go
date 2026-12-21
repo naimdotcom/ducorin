@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/hooks"
-	"tether/internal/notify"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/hooks"
+	"ducorin/internal/notify"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 func TestEventsHeartbeatIsObservableEvent(t *testing.T) {

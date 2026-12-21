@@ -13,25 +13,25 @@ import (
 
 // OpenPath is served by the preview door itself: it remembers the picked port and opens the app.
 // The dot keeps it apart from any path a dev server uses.
-const OpenPath = "/.tether-preview/open"
+const OpenPath = "/.ducorin-preview/open"
 
 // portCookie remembers, per browser, which port the preview door forwards to.
-const portCookie = "tether_preview_port"
+const portCookie = "ducorin_preview_port"
 
 // Proxy is the preview door: it forwards a logged-in browser's requests, path unchanged, to the port
 // it picked on this computer. It only ever forwards to 127.0.0.1.
 type Proxy struct {
-	// LoggedIn says whether the request carries a valid Tether login.
+	// LoggedIn says whether the request carries a valid Ducorin login.
 	LoggedIn func(*http.Request) bool
-	// Refused lists ports never forwarded to: Tether's own.
+	// Refused lists ports never forwarded to: Ducorin's own.
 	Refused []int
-	// PrivateCookies are Tether's own cookies; the dev server never sees them.
+	// PrivateCookies are Ducorin's own cookies; the dev server never sees them.
 	PrivateCookies []string
 }
 
 func (proxy *Proxy) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	if !proxy.LoggedIn(request) {
-		http.Error(writer, "Log in to Tether on this phone first, then open the preview again.", http.StatusUnauthorized)
+		http.Error(writer, "Log in to Ducorin on this phone first, then open the preview again.", http.StatusUnauthorized)
 		return
 	}
 	if request.URL.Path == OpenPath {
@@ -40,7 +40,7 @@ func (proxy *Proxy) ServeHTTP(writer http.ResponseWriter, request *http.Request)
 	}
 	cookie, err := request.Cookie(portCookie)
 	if err != nil {
-		http.Error(writer, "Pick a port in Tether's Preview screen first.", http.StatusBadRequest)
+		http.Error(writer, "Pick a port in Ducorin's Preview screen first.", http.StatusBadRequest)
 		return
 	}
 	port, ok := proxy.allowed(cookie.Value)

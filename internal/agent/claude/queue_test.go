@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
 )
 
 func TestQueueAutoSendsOnTurnEndAndAllowsRemove(t *testing.T) {
@@ -147,7 +147,7 @@ func TestQueuePausesOnProcessCrashAndResumesOnSendNext(t *testing.T) {
 
 	eventually(t, "process crash pauses remaining queue", func() bool {
 		return fixture.attention.read(func(a *fakeAttention) bool {
-			return !a.tether && a.queue.Paused && len(a.queue.Items) == 1 && a.queue.Items[0].Text == "after-crash"
+			return !a.ducorin && a.queue.Paused && len(a.queue.Items) == 1 && a.queue.Items[0].Text == "after-crash"
 		})
 	})
 
@@ -156,7 +156,7 @@ func TestQueuePausesOnProcessCrashAndResumesOnSendNext(t *testing.T) {
 	}
 	eventually(t, "restarted process finishes queued item", func() bool {
 		return fixture.attention.read(func(a *fakeAttention) bool {
-			return a.tether && len(a.queue.Items) == 0 && lastActivity(a) == hooks.StatusIdle
+			return a.ducorin && len(a.queue.Items) == 0 && lastActivity(a) == hooks.StatusIdle
 		})
 	})
 }

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { AgentFilterContext } from './agentFilterContext'
 
-const storageKey = 'tether.agentFilter'
+const storageKey = 'ducorin.agentFilter'
 
 function readStoredFilter(): string | undefined {
   const value = localStorage.getItem(storageKey)

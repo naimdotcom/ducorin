@@ -1,11 +1,11 @@
 package server
 
 import (
+	"ducorin/internal/agent"
 	"net/http"
-	"tether/internal/agent"
 
-	"tether/internal/auth"
-	"tether/internal/hooks"
+	"ducorin/internal/auth"
+	"ducorin/internal/hooks"
 )
 
 type stopAllAPI struct {

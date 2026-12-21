@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/store"
+	"ducorin/internal/store"
 )
 
 func writeTestSession(t *testing.T, dir, sessionID, cwd, userText, assistantText string, modTime time.Time) {

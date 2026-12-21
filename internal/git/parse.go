@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"tether/internal/sessions"
+	"ducorin/internal/sessions"
 )
 
 type numstat struct {

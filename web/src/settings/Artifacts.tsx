@@ -39,14 +39,14 @@ export default function Artifacts() {
       <section className="ui-group" aria-label="Artifact settings">
         <SwitchRow
           title="Artifact viewer (.md & .html)"
-          subtitle="Open markdown plans and HTML artifacts right inside Tether. New chats ask agents to save them in .tether-artifacts/ (excluded from git)."
+          subtitle="Open markdown plans and HTML artifacts right inside Ducorin. New chats ask agents to save them in .ducorin-artifacts/ (excluded from git)."
           checked={current.enabled}
           disabled={saving || !settings.data}
           onChange={(enabled) => void update({ ...current, enabled })}
         />
         <SwitchRow
           title="Allow scripts in HTML previews"
-          subtitle="Off by default. Even when enabled, HTML runs inside a sandboxed iframe with no access to your login or Tether API."
+          subtitle="Off by default. Even when enabled, HTML runs inside a sandboxed iframe with no access to your login or Ducorin API."
           checked={current.allowHtmlScripts}
           disabled={saving || !settings.data || !current.enabled}
           onChange={(allowHtmlScripts) => void update({ ...current, allowHtmlScripts })}

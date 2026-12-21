@@ -14,10 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 const (
@@ -33,14 +33,14 @@ const (
 	maxPreviewBytes = 4096
 )
 
-var errUnknownRequest = "Tether does not handle this request"
+var errUnknownRequest = "Ducorin does not handle this request"
 
 // Attention is where the runner reports what its sessions do and holds tool requests for the phone
 // (hooks.Hub in the app).
 type Attention interface {
 	HoldForPhone(ctx context.Context, input hooks.Input) (hooks.Decision, bool)
 	SetActivity(project, session string, status hooks.Status)
-	SetTetherProcess(project, session string, running bool)
+	SetDucorinProcess(project, session string, running bool)
 	SetProblem(project, session, message string)
 	SetRun(project, session string, run hooks.Run)
 	SetQueue(project, session string, queue hooks.QueueState)
@@ -99,7 +99,7 @@ func New(library *sessions.Library, attention Attention, allowedRoots []string, 
 	}
 }
 
-// SetCapabilitiesCache shares one saved list of commands and models with the rest of Tether.
+// SetCapabilitiesCache shares one saved list of commands and models with the rest of Ducorin.
 func (runner *Runner) SetCapabilitiesCache(cache *agent.CapabilitiesCache) {
 	runner.capabilities = cache
 }
@@ -182,7 +182,7 @@ func (runner *Runner) ClaudeCommand() (string, []string, error) {
 }
 
 // Send gives Claude a message in a session, starting a process for it when none runs. While Claude is
-// working (or a paused queue already holds messages), the message is added to Tether's in-memory queue.
+// working (or a paused queue already holds messages), the message is added to Ducorin's in-memory queue.
 func (runner *Runner) Send(project, session string, message agent.Message) error {
 	if err := message.Validate(); err != nil {
 		return err
@@ -221,7 +221,7 @@ func (runner *Runner) Send(project, session string, message agent.Message) error
 	runner.mutex.Unlock()
 
 	if started {
-		runner.attention.SetTetherProcess(project, session, true)
+		runner.attention.SetDucorinProcess(project, session, true)
 		go runner.follow(proc, proc.stdout)
 	}
 	return runner.deliverStarted(proc, message)
@@ -339,8 +339,8 @@ func (runner *Runner) saveSettings(project, session string, settings agent.Setti
 	}
 }
 
-// Adopt reads the session transcript's last turn and updates run settings when no Tether process is
-// running and either nothing is saved or a newer non-Tether turn occurred.
+// Adopt reads the session transcript's last turn and updates run settings when no Ducorin process is
+// running and either nothing is saved or a newer non-Ducorin turn occurred.
 func (runner *Runner) Adopt(project, session string) {
 	key := project + "/" + session
 	runner.mutex.Lock()
@@ -453,7 +453,7 @@ func (runner *Runner) Interrupt(project, session string) error {
 	return proc.write(newControlRequest(subtypeOnly{Subtype: "interrupt"}))
 }
 
-// StopAll interrupts and stops every Claude process Tether currently runs, returning how many were stopped.
+// StopAll interrupts and stops every Claude process Ducorin currently runs, returning how many were stopped.
 func (runner *Runner) StopAll() int {
 	runner.mutex.Lock()
 	procs := make([]*process, 0, len(runner.processes))
@@ -507,7 +507,7 @@ func (runner *Runner) processFor(project, session string, fresh bool) (*process,
 	if err != nil {
 		return nil, err
 	}
-	runner.attention.SetTetherProcess(project, session, true)
+	runner.attention.SetDucorinProcess(project, session, true)
 	go runner.follow(proc, proc.stdout)
 	return proc, nil
 }
@@ -569,7 +569,7 @@ func (runner *Runner) start(project, session string, fresh bool, run hooks.Run) 
 	return proc, nil
 }
 
-// projectFolder is the project's folder, if Tether may run Claude there.
+// projectFolder is the project's folder, if Ducorin may run Claude there.
 func (runner *Runner) projectFolder(project string) (string, error) {
 	folder, err := runner.library.ProjectPath(project)
 	if err != nil {
@@ -752,7 +752,7 @@ func (runner *Runner) ask(proc *process, requestID string, request toolRequest) 
 		return
 	}
 	if !answered {
-		decision = hooks.Decision{Behavior: "deny", Message: "The request was withdrawn before anyone answered it in Tether."}
+		decision = hooks.Decision{Behavior: "deny", Message: "The request was withdrawn before anyone answered it in Ducorin."}
 	}
 	if decision.Behavior == "allow" && len(decision.UpdatedInput) == 0 {
 		decision.UpdatedInput = request.Input
@@ -794,7 +794,7 @@ func (runner *Runner) exited(proc *process, waitError error) {
 	if queueSnapshot != nil {
 		runner.attention.SetQueue(proc.project, proc.session, *queueSnapshot)
 	}
-	runner.attention.SetTetherProcess(proc.project, proc.session, false)
+	runner.attention.SetDucorinProcess(proc.project, proc.session, false)
 	runner.attention.SetActivity(proc.project, proc.session, hooks.StatusIdle)
 	runner.update(proc.project, proc.session, func(run *hooks.Run) { run.Preview = "" })
 	if waitError != nil && !stopping {

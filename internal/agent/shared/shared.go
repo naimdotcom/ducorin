@@ -1,4 +1,4 @@
-// Package shared holds what every protocol driver needs from the rest of Tether.
+// Package shared holds what every protocol driver needs from the rest of Ducorin.
 package shared
 
 import (
@@ -11,15 +11,15 @@ import (
 	"sync"
 	"time"
 
-	"tether/internal/agent"
-	"tether/internal/hooks"
-	"tether/internal/sessions"
-	"tether/internal/store"
+	"ducorin/internal/agent"
+	"ducorin/internal/hooks"
+	"ducorin/internal/sessions"
+	"ducorin/internal/store"
 )
 
 const tailBytes = 2048
 
-// Host is what the drivers share with the rest of Tether.
+// Host is what the drivers share with the rest of Ducorin.
 type Host struct {
 	Library   *sessions.Library
 	Attention Attention
@@ -36,7 +36,7 @@ type Attention interface {
 	HoldForPhone(ctx context.Context, input hooks.Input) (hooks.Decision, bool)
 	Handle(input hooks.Input)
 	SetActivity(project, session string, status hooks.Status)
-	SetTetherProcess(project, session string, running bool)
+	SetDucorinProcess(project, session string, running bool)
 	SetProblem(project, session, message string)
 	SetRun(project, session string, run hooks.Run)
 }
@@ -75,7 +75,7 @@ func (host Host) SaveSettings(project, id string, settings agent.Settings) {
 	}
 }
 
-// Environment is Tether's own, changed the way the manifest asks, with the given PATH.
+// Environment is Ducorin's own, changed the way the manifest asks, with the given PATH.
 func Environment(configured agent.Environment, path string) []string {
 	var environment []string
 	for _, variable := range os.Environ() {

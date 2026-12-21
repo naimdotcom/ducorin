@@ -14,7 +14,7 @@ var totpOptions = totp.ValidateOpts{Period: totpPeriodSeconds, Digits: otp.Digit
 
 func newTOTPKey(accountName string) (*otp.Key, error) {
 	return totp.Generate(totp.GenerateOpts{
-		Issuer:      "Tether",
+		Issuer:      "Ducorin",
 		AccountName: accountName,
 		Period:      totpPeriodSeconds,
 		Digits:      otp.DigitsSix,

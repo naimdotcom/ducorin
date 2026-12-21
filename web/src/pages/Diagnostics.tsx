@@ -45,7 +45,7 @@ type DiagnosticsReport = {
 }
 
 const connectionIds = new Set([
-  'tether',
+  'ducorin',
   'tailscale',
   'certificate',
   'push_subscriptions',
@@ -89,7 +89,7 @@ function fixHref(check: DiagnosticCheck): string | undefined {
 
 function formatReportText(report: DiagnosticsReport, includeLogs: boolean): string {
   const lines: string[] = [
-    `Tether Diagnostics (${report.generatedAt})`,
+    `Ducorin Diagnostics (${report.generatedAt})`,
     '',
     ...report.checks.map((check) => {
       const base = `[${statusLabels[check.status]}] ${check.label}: ${check.detail}`

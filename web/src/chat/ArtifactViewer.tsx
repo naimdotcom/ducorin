@@ -52,7 +52,7 @@ export default function ArtifactViewer({ path, onClose, renderMarkdown }: Props)
             className={`chip chip-sm artifact-scripts-btn${allowScripts ? ' is-active' : ''}`}
             aria-pressed={allowScripts}
             onClick={() => setScriptsOverride(!allowScripts)}
-            title="Run scripts inside a sandboxed iframe with no access to Tether"
+            title="Run scripts inside a sandboxed iframe with no access to Ducorin"
           >
             <Code2 size={14} strokeWidth={1.8} aria-hidden="true" />
             <span>{allowScripts ? 'Scripts on' : 'Scripts off'}</span>

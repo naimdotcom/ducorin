@@ -55,7 +55,7 @@ export function repoDomId(repoName: string): string {
   return `repo-${encodeURIComponent(repoName)}`
 }
 
-const lastChangesProjectKey = 'tether.changes.lastProject'
+const lastChangesProjectKey = 'ducorin.changes.lastProject'
 
 export function readLastChangesProject(): string | null {
   try {
