@@ -11,7 +11,7 @@ export default function AppMark() {
       </defs>
       <rect width="100" height="100" rx="22" fill="#F7EBDD" />
       <path
-        transform="translate(50 50) translate(-0.75 0.75)"
+        transform="translate(50 50) scale(0.88) translate(-0.75 0.75)"
         fill="url(#ducorin-mark-gradient)"
         d="M-4.17 -26.37L26.37 4.17A28 28 0 1 1 -4.17 -26.37ZM7.2 -31H31V-7.2Z"
       />
